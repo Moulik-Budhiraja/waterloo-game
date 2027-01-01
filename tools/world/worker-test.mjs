@@ -4,7 +4,7 @@ import {realpathSync} from 'node:fs'
 import {createConnection} from 'node:net'
 import {basename,dirname} from 'node:path'
 import {once} from 'node:events'
-import {constants} from 'node:os'
+import {availableParallelism,constants} from 'node:os'
 
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
 const rejected='Stale or mismatched worker test handle'
@@ -14,6 +14,9 @@ const rejected='Stale or mismatched worker test handle'
 function socketPath(source,prefix,run){
  return '../.worker-'+createHash('sha256').update(source+'\0'+prefix+'\0'+run).digest('hex')
 }
+
+// Several workers can test at once. Left alone, Node uses every core but one.
+export const concurrency=(cores=availableParallelism())=>Math.min(3,Math.max(1,cores-1))
 
 async function stop(path,key){
  const socket=createConnection(path)
@@ -40,7 +43,7 @@ export async function workerTest(output,prefix,op,args){
  if(!args.length||args.some(file=>!/^tests\/[\w.-]+\.test\.mjs$/.test(file)))
   throw Error('Specify focused tests such as tests/world-sync.test.mjs')
  const run=randomUUID(),key=randomUUID()
- const child=fork(new URL('./worker-test-group.mjs',import.meta.url),args,{
+ const child=fork(new URL('./worker-test-group.mjs',import.meta.url),['--test-concurrency='+concurrency(),...args],{
   detached:true,stdio:['ignore','inherit','inherit','ipc'],execArgv:[]
  })
  let result,interrupted=false

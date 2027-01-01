@@ -192,9 +192,24 @@ export function repository(root=process.env.WORLD_SOURCE||process.cwd(),ref='ref
     env:{...process.env,GIT_CEILING_DIRECTORIES:dirname(source)}})
   }finally{rmSync(temp,{recursive:true,force:true})}
  }
+ // A new source folder borrows this checkout's node_modules. Compare npm's own
+ // record of what it installed with the lockfile the task will use.
+ function checkInstall(head){
+  let want,have
+  try{
+   want=JSON.parse(git(['show',head+':package-lock.json'])).packages
+   have=JSON.parse(readFileSync(join(cwd,'node_modules','.package-lock.json'),'utf8')).packages
+  }catch{return}
+  if(!want||!have)return
+  const wrong=Object.entries(want).filter(([path,p])=>path.startsWith('node_modules/')&&p.version&&
+   !p.optional&&!p.devOptional&&!p.peer&&!p.link&&!p.os&&!p.cpu&&have[path]?.version!==p.version)
+   .map(([path,p])=>path.slice(13)+' (needs '+p.version+', '+(have[path]?'has '+have[path].version:'not installed')+')')
+  if(wrong.length)throw Error('Installed packages do not match this task. Update '+cwd+' to the latest main, run npm ci there, then claim again.\n'+wrong.join('\n'))
+ }
  async function refresh(call,job,save,resolveConflict=false){
   if(!job.source){
    const {head}=await pull(call)
+   checkInstall(head)
    const output=job.output
    mkdirSync(output,{recursive:true})
    const source=mkdtempSync(join(output,'source-'))
