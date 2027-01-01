@@ -227,7 +227,11 @@ try{
       await click('Never mind');assert.equal(await page.evaluate(()=>walk.datingQA.service.partner('player')),'p0003')
       await click('End the relationship');await click('Yes, end it');assert.match(await text(),/Take care of yourself/);await snap('together-ended')
       assert.equal(await page.evaluate(()=>walk.datingQA.service.partner('player')??null),null)
-      await key('Escape');await key('e');assert.doesNotMatch(await text(),/Ask about going out.*Talk about us/s)
+      await key('Escape');await key('e');await click('Talk about us')
+      assert.doesNotMatch(await text(),/End the relationship|living together/);await snap('together-apart')
+      // The player may bring it up again. Nora has to like them enough first.
+      await key('Escape');await key('e');await say('Ask about going out',/I’d rather stay friends/,'together-again')
+      assert.equal(await page.evaluate(()=>walk.datingQA.service.partner('player')??null),null)
       await pair('together-after')
     }else if(mode==='models'){
       for(const variant of cases){

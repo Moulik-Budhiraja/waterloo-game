@@ -112,6 +112,22 @@ test('an agreement the relationship record never confirmed is dropped, and a con
   y.reload(agreed)
   same([y.d.partner(B),y.d.partner(C),y.d.save().couples.pacts],[undefined,undefined,{}])
 })
+for(const [liking,trust,answer] of [[2,1,'no'],[3,0,'no'],[3,1,'yes']])
+  test('an ex at '+liking+' liking and '+trust+' trust says '+answer+' to trying again',t=>{
+    // Ending it costs each of them 2 liking and clears the romance.
+    const x=world(t,{ties:known(A,B,[3,liking+2,trust,4,0],'partners')})
+    x.partners(A,B,U)
+    x.advance(1000);assert.equal(x.d.issue(A,'end',B),'committed')
+    same([x.score(A,B),x.score(B,A)],[[3,liking,trust,0,0],[3,liking,trust,0,0]])
+    x.reload();assert.equal(x.d.partner(A),undefined)
+    assert.equal(x.d.canAsk(B,A),false,'nobody asks the player first')
+    const said=[]
+    assert.equal(x.d.ask(A,B,()=>true,v=>said.push(v)),true)
+    x.advance(1566);same(said,['heard'])
+    x.advance(1567);same(said,['heard',answer])
+    assert.equal(x.d.partner(A),undefined,'a yes is only to going out')
+    assert.equal(x.d.canAsk(B,A),true,'the player brought it up')
+  })
 test('a date agreed out loud needs no phone, blocks the same half hour and survives a reload',t=>{
   const x=world(t,{ties:known(A,B,[2,3,1,0,0])}),said=[]
   const draft=x.d.planner(A,B)
