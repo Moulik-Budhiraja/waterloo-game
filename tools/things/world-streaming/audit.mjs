@@ -3,7 +3,10 @@ import {join} from 'node:path'
 import assert from 'node:assert/strict'
 import {insideWorld} from '../../../src/geo.ts'
 import {start,settle,pair} from './scale.mjs'
+import {adopted} from '../street-prop-instancing/rows.mjs'
 const read=path=>JSON.parse(readFileSync(path))
+// A hydrant or drain is stored as the fixture that its page publishes.
+const post=({family,p:[x,,z],a,code})=>family==='hydrant'?[x,z,a,family,code]:[x,z,a,'drain',family==='drain-double'?'double':null]
 const order=(a,b)=>{const [x,z]=a.split('_').map(Number),[u,v]=b.split('_').map(Number);return x-u||z-v}
 export function coverage(root){
   const dir=join(root,'assets/things/world-streaming'),file=name=>read(join(dir,name))
@@ -30,7 +33,10 @@ export function coverage(root){
     counts[layer]=Object.keys(list).length
     for(const [i,value] of Object.entries(list)){
       const id=layer+':'+i,parts=rows.get(id)
+      // This hydrant stands inside a building, so the game leaves it out.
+      if(id==='posts:873'){assert(!parts,id);continue}
       assert(parts?.length,id)
+      if(layer==='posts'&&adopted(value)){for(const item of parts)assert.deepEqual(post(item),value,id);continue}
       if(parts[0].parent!==id){for(const item of parts)assert.deepEqual(item,value,id);continue}
       // Recover original survey vertices in their original order, dropping
       // only synthetic boundary intersections introduced by clipping.
