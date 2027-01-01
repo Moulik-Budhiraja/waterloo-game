@@ -11,7 +11,7 @@ function world(t,saved){
   const off=()=>()=>{}
   const r={get:id=>residents.get(id),current:()=>undefined,minute:()=>0,subscribe:off,participant:()=>true}
   const clock={now:()=>({instant:0,date:'1970-01-01'}),participate:off,subscribe:off}
-  const d=dating(r,{subscribe:off,snapshot:()=>[]},{attach:off},{available:()=>true},clock,{people,edges:[]},saved)
+  const d=dating(r,{subscribe:off,snapshot:()=>[]},{attach:off,reserved:()=>[]},{available:()=>true},clock,{people,edges:[]},saved)
   t.after(d.stop)
   return d
 }
