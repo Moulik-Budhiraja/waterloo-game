@@ -127,6 +127,8 @@ async function build(out,view=false,verifyCopy){
     }
   }
   if(existsSync("tools/things/navigation/pack.mjs"))(await import("./things/navigation/pack.mjs")).pack(out)
+  // Empty until a release build records the programs its first visit links.
+  writeFileSync(out+'/assets/programs.json','{"build":"","blocks":[],"shaders":[],"programs":[]}')
   const stamp=createHash('sha256').update(readFileSync(out+'/main.js')).update(readFileSync(out+'/main.css')).digest('hex').slice(0,12)
   writeFileSync(out+'/index.html',readFileSync('index.html','utf8').replaceAll('__BUILD__',stamp))
   function compress(dir) {
@@ -167,7 +169,13 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   // module evaluation before awaiting either dynamic import. Fail closed
   // even if a check stalls without keeping an active event-loop handle.
   process.exitCode=1
-  promote('dist',build,async root=>{
+  promote('dist',async root=>{
+    await build(root)
+    if(!existsSync('tools/early-programs.mjs'))return
+    // Without the list a first visit links each program as it is drawn.
+    try{console.log('Early programs',await (await import('./early-programs.mjs')).record(root))}
+    catch(error){console.warn('Could not record the early programs.',error)}
+  },async root=>{
     // The isolated view test also copies this bundler into a bare non-game
     // project. A game checkout must always load the checker, even if damaged.
     if(!existsSync('package.json')&&!existsSync('src/things'))return 0

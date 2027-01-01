@@ -183,6 +183,7 @@ import {Motors,motorModels} from './motors.ts'
 import {addPorcellino} from './porcellino.ts'
 import {CampusProps} from './site.ts'
 import {getModels,humans,Person} from './people.ts'
+import {prelink} from './program-links.ts'
 import {reflectedPeople,streetReaders} from './vehicle-reflections.ts'
 import {Terrain} from './terrain.ts'
 import {Interiors} from './interiors.ts'
@@ -218,8 +219,12 @@ async function start(){
   const canvas=el<HTMLCanvasElement>('scene')
   // Lens owns scene antialiasing. The canvas only receives a fullscreen pass.
   const renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',alpha:false})
-  shareSceneUniforms(renderer)
   const mobile=matchMedia('(pointer:coarse)').matches
+  // A recorder drives its own clock, so it links in the usual order.
+  const early=recording?undefined:prelink(renderer,mobile,new URL(import.meta.url).searchParams.get('v'),
+    asset('programs.json').then(r=>r.json()))
+  Object.assign(renderer,{earlyPrograms:early})
+  shareSceneUniforms(renderer)
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFSoftShadowMap
   const sun=new T.DirectionalLight(0xffefdb,3.36)
@@ -1643,8 +1648,10 @@ async function start(){
       }
     }
   }
+  // Services check what they draw with as they start, and the first draw follows.
+  const begin=()=>early?early.settled().then(()=>host.start()):host.start()
   try{
-    const [,modelsAt,lampsAt]=await Promise.all([initial,installTerminalModels(scene,site.stopFaces,site.coachGroup),installLamps(scene,gfx.walls,site.lamps),site.parking.load(),site.furniture.load().then(model=>site.southTables.adopt(model)),site.waste.load(),site.edgeStones.load(),site.patioPosts.load(),site.couttsSteps.load(),site.artsSteps.load(),site.surrounds.load(),site.cage.load(),host.start().then(async()=>{
+    const [,modelsAt,lampsAt]=await Promise.all([initial,installTerminalModels(scene,site.stopFaces,site.coachGroup),installLamps(scene,gfx.walls,site.lamps),site.parking.load(),site.furniture.load().then(model=>site.southTables.adopt(model)),site.waste.load(),site.edgeStones.load(),site.patioPosts.load(),site.couttsSteps.load(),site.artsSteps.load(),site.surrounds.load(),site.cage.load(),begin().then(async()=>{
       if(qa&&new URLSearchParams(location.search).has('legacyCheckouts'))return
       try{await checkoutCase.start(rooms)}catch(error){console.warn('Using authored registers',error)}
     })])
@@ -1806,6 +1813,8 @@ async function start(){
     }else budget.reset()
     requestAnimationFrame(frame)
   }
+  // The first frames still add a screen or two. Free what nobody asked for.
+  if(early)setTimeout(early.stop,10000)
   document.body.classList.add('ready')
   if(!recording)requestAnimationFrame(frame)
 }

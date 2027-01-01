@@ -265,13 +265,32 @@ export function instanceBindings(source){
   return source
 }
 
+// Programs the game already started to link in the background. Three still
+// builds the full source, so a program is used only if every character and the
+// attribute bound to slot 0 match. See src/program-links.ts.
+export function earlyPrograms(source){
+  function replace(fragment,replacement){
+    if(source.split(fragment).length!==2)throw Error('Check the Three.js program adapter at '+fragment)
+    source=source.replace(fragment,()=>replacement)
+  }
+  replace('const program = gl.createProgram();','let program;')
+  replace('const glVertexShader = WebGLShader( gl, gl.VERTEX_SHADER, vertexGlsl );',`
+  const first = parameters.index0AttributeName !== undefined ? parameters.index0AttributeName : parameters.morphTargets === true ? 'position' : undefined;
+  const early = renderer.earlyPrograms?.take( gl, vertexGlsl, fragmentGlsl, first );
+  program = early ? early.program : gl.createProgram();
+  const glVertexShader = early ? early.vertex : WebGLShader( gl, gl.VERTEX_SHADER, vertexGlsl );`)
+  replace('const glFragmentShader = WebGLShader( gl, gl.FRAGMENT_SHADER, fragmentGlsl );',
+    'const glFragmentShader = early ? early.fragment : WebGLShader( gl, gl.FRAGMENT_SHADER, fragmentGlsl );\n\tif ( ! early ) {')
+  replace('gl.linkProgram( program );\n','gl.linkProgram( program );\n\t}\n')
+  return source
+}
 
 export function contextDisposals(){
   return {name:'context-disposals',setup(build){
     build.onLoad({filter:/three\/build\/three\.module\.js$/},({path})=>{
       const {version}=JSON.parse(readFileSync(resolve(path,'../../package.json'),'utf8'))
       if(version!=='0.180.0')throw Error('Check the Three.js disposal adapter for '+version)
-      return {contents:fixturePrograms(packedUniforms(restoreDisposals(instanceBindings(readFileSync(path,'utf8'))))),loader:'js'}
+      return {contents:earlyPrograms(fixturePrograms(packedUniforms(restoreDisposals(instanceBindings(readFileSync(path,'utf8')))))),loader:'js'}
     })
   }}
 }
