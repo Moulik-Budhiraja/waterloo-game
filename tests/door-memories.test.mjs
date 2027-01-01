@@ -77,15 +77,19 @@ test('an older save loads without its door memories and keeps every other one',a
   const time=Date.UTC(2026,11,30,19),origin=Math.floor(time/60000),w=street(origin)
   // What doors sent before their everyday sounds were marked.
   let serial=0
-  const sound=(actor,kind,subtype,x=0,role='leaf')=>assert.equal(w.p.emit({...base,owner:'old',serial:++serial,time:0,actor,action:subtype??'entry',
-    points:[{x,y:1,z:0,role,detail:'action'}],sound:{x,y:1,z:0,kind,subtype}}).status,'committed')
+  const sound=(actor,kind,subtype,x=0,role='leaf',R)=>assert.equal(w.p.emit({...base,owner:'old',serial:++serial,time:0,actor,action:subtype??'entry',
+    points:[{x,y:1,z:0,role,detail:'action'}],sound:{x,y:1,z:0,kind,subtype,R}}).status,'committed')
   const empty=size(w.r.save())
   for(let i=0;i<20;i++){sound('player','latch','release');sound('player','impact','slam');sound(undefined,'latch','wood-click')}
   const grown=size(w.r.save())-empty,first=w.r.save().sequence
   assert.equal(w.memories().length,60*12)
-  sound('player','latch',undefined,0,'door');w.punch();sound('player','impact','wood-torn');sound('player','latch',undefined,9)
+  sound('player','latch',undefined,0,'door');w.punch();sound('player','impact','wood-torn')
+  // Nobody near this one can hear, as if its only witness were deaf.
+  sound('player','impact','wood-torn',0,'leaf',0)
+  sound('player','latch',undefined,9)
   const old=w.r.save(),rest=w.memories().filter(m=>m.sequence>first)
   assert(rest.filter(m=>m.sequence===old.sequence).length>0,'a latch somebody heard without seeing it')
+  assert(rest.some(m=>{const {visible,heard}=JSON.parse(m.outcome);return visible?.points.every(p=>p.role==='leaf')&&!heard}),'a door somebody saw broken in and nobody heard')
   assert.ok(accepts(old))
 
   const records=new Map([['waterloo.thing.1.resident-model',JSON.stringify({version:1,data:old})]])
