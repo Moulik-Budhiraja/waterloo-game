@@ -123,10 +123,12 @@ export function bindLegacy(ctx:Context,inventory:Inventory,grips:Grips,sweep:Swe
       const s=pets.s,handler=s.pets[s.index].handler
       const holder=handler==='player'&&s.phase==='walking'?avatar:handler==='Mina'?pets.owner:undefined
       for(const person of [avatar,pets.owner]){
-        if(!person.group.visible){carry.delete(person);continue}
+        if(!person.group.visible)continue
         // Ease between the gait and the carry on both sides of an exchange.
+        // A new body, as after travel, starts from the gait.
         const on=person===holder&&!s.reach&&!s.fit
-        const weight=Math.min(1,Math.max(0,(carry.get(person)??0)+(on?dt:-dt)/.4))
+        const from=handlers.get(person)?.body===person.body?carry.get(person)??0:0
+        const weight=Math.min(1,Math.max(0,from+(on?dt:-dt)/.4))
         carry.set(person,weight)
         if(!weight)continue
         used.add(person)

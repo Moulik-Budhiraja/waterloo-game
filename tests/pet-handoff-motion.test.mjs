@@ -153,3 +153,12 @@ test('the player walks freely again once Fern is hurt on a walk',t=>{
   }
   assert(w.avatar.feet.steady<w.player.elapsed)
 })
+
+test('Mina takes up the lead smoothly after the player travels to her',t=>{
+  const w=outing(t)
+  w.run(60)
+  // Travel gives every resident a new body.
+  w.pets.owner.releaseRig();w.last=undefined
+  w.run(100)
+  w.smooth()
+})
