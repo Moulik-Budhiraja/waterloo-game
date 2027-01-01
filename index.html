@@ -39,6 +39,7 @@
       <div id="boundary" hidden data-copy="shell.play.boundary">Campus boundary</div>
     </div>
     <section id="phonePanel" role="dialog" data-name="shell.play.dialog" aria-label="City interactions" tabindex="-1" hidden></section>
+    <div id="updated" role="status" hidden><span data-copy="shell.release.updated">The game was updated. Reload to see the rest of the map.</span><button id="reload" data-copy="shell.release.reload">Reload</button></div>
     <section id="lift" role="dialog" aria-modal="true" data-name="lift.picker.name" aria-label="Elevator" hidden>
       <div class="mast"><h2 data-copy="lift.picker.title">SELECT FLOOR</h2><button id="closeLift" data-name="lift.picker.close" aria-label="Close elevator">×</button></div>
       <strong id="liftName"></strong><div id="stops"></div>
@@ -101,8 +102,18 @@
     retry.onclick=()=>location.reload()
   }
   if(fr)for(const n of document.querySelectorAll('[data-boot]'))n.textContent=copy[n.dataset.boot][1]
+  let tries=0
   window.addEventListener('error',event=>{
-    if(event.target?.id==='game-module'||!globalThis.Intl)fail()
+    const script=event.target
+    if(!globalThis.Intl||script?.id==='game-module'&&++tries>4)fail()
+    else if(script?.id==='game-module'){
+      // A browser may remember that an address failed, so each attempt has its own.
+      const next=document.createElement('script')
+      next.id=script.id
+      next.type='module'
+      next.src=script.src.replace(/&try=.*/,'')+'&try='+tries
+      setTimeout(()=>script.replaceWith(next),200*2**tries*(.5+Math.random()))
+    }
   },true)
   if(!globalThis.Intl?.NumberFormat||!Intl.DateTimeFormat||!Intl.PluralRules)fail()
 })(function accepts(data){

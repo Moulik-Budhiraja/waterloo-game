@@ -6,7 +6,7 @@ function mapKeyboard(t){
   const controller=new AbortController(),pins=[]
   const element=()=>Object.assign(new EventTarget(),{style:{},append(){},focus(){},setAttribute(){}})
   const full=element(),overlay=Object.assign(element(),{parentElement:{children:[]}})
-  const nodes={overlay,weather:{hidden:true},resume:element()}
+  const nodes={overlay,weather:{hidden:true},resume:element(),credit:element(),updated:element()}
   const rect={left:30,top:40,x:30,y:40,width:200,height:160}
   full.getBoundingClientRect=()=>rect
   for(const [name,value] of Object.entries({document:{body:{children:[]},activeElement:full,createElement:element},HTMLInputElement:class {}})){
@@ -24,7 +24,7 @@ function mapKeyboard(t){
     map.keyboard(e)
     return e.defaultPrevented
   }
-  return {full,overlay,pins,key,map,element}
+  return {full,overlay,pins,key,map,element,hud,nodes}
 }
 
 test('keypad Enter preserves destination and input defaults and pins once on the map cursor',t=>{
@@ -110,4 +110,22 @@ test('pin completion cannot revive a canvas press across map invalidation or dur
   weather.hidden=false;down(8);check()
   weather.hidden=true;down(9);event('pin')
   assert.deepEqual([...presses.keys()],[9])
+})
+
+test('Tab on the map page reaches the button of the update notice, which goes back when the map closes',t=>{
+  const {overlay,hud,nodes,key,element}=mapKeyboard(t),{resume,credit,updated}=nodes
+  const button=n=>Object.assign(n,{tabIndex:0,matches:()=>false,closest:()=>null,getClientRects:()=>[{}],focus(){document.activeElement=n}})
+  const reload=button(element())
+  button(resume)
+  overlay.append=(...added)=>{for(const n of added)n.parentNode=overlay}
+  overlay.after=n=>{n.parentNode='page'}
+  overlay.querySelectorAll=()=>updated.parentNode===overlay?[resume,reload]:[resume]
+  hud.mapEvent('open')
+  assert.ok(document.activeElement===resume)
+  assert.equal(key('Tab'),true)
+  assert.ok(document.activeElement===reload,'Tab did not reach Reload')
+  key('Tab')
+  assert.ok(document.activeElement===resume)
+  hud.mapEvent('close')
+  assert.ok(updated.parentNode==='page'&&credit.parentNode==='page')
 })

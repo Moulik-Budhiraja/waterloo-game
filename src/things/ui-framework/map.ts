@@ -13,7 +13,7 @@ export function invalidatePresses(presses:Map<number,Press>,revision:number,keep
 
 export function bindMap({hud,signal,onCleanup}:Context,node:(id:string)=>HTMLElement,
   invalidate:(keep?:HTMLElement)=>void,emit:(type:string)=>void){
-  const overlay=node('overlay'),weather=node('weather'),credit=node('credit'),resume=node('resume')
+  const overlay=node('overlay'),weather=node('weather'),credit=node('credit'),updated=node('updated'),resume=node('resume')
   const {full,chart}=hud,ring=document.createElement('span')
   const back=node('returnMap'),conditions=node('conditions'),clear=node('clearPin')
   const map=node('map'),pause=node('pause')
@@ -32,7 +32,7 @@ export function bindMap({hud,signal,onCleanup}:Context,node:(id:string)=>HTMLEle
     for(const n of inert)n.inert=false
     inert.clear()
     ring.hidden=true
-    if(credit.parentNode===overlay)overlay.after(credit)
+    for(const n of [credit,updated])if(n.parentNode===overlay)overlay.after(n)
     chart.inert=overlay.inert=pending=false
   }
   const event:NonNullable<typeof hud.mapEvent>=kind=>{
@@ -42,7 +42,7 @@ export function bindMap({hud,signal,onCleanup}:Context,node:(id:string)=>HTMLEle
     invalidate(keep?full:undefined)
     if(kind==='open'){
       point=[.5,.5]
-      overlay.append(credit)
+      overlay.append(credit,updated)
       for(const n of [...overlay.parentElement!.children,...document.body.children]){
         if(n instanceof HTMLElement&&!n.contains(overlay)&&!n.inert){n.inert=true;inert.add(n)}
       }

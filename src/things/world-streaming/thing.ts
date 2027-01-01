@@ -11,7 +11,7 @@ export default {
     const service=await session.adopt(ctx.player)
     return {service,update(frame){
       service.time=frame.elapsed
-      void session.move(ctx.player,'move',false).catch(e=>{if(e.name!=='AbortError')console.error(e)})
+      void session.move(ctx.player,'move',false).catch(e=>{if(e.name!=='AbortError'){console.error(e);session.onAhead?.(e)}})
     }}
   }
 } satisfies Thing
