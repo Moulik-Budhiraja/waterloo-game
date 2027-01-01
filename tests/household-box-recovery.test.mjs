@@ -7,6 +7,7 @@ import {registerHooks} from 'node:module'
 import {PerspectiveCamera,Scene} from 'three'
 import {phys,plan} from './world.mjs'
 import {nearLine} from '../src/geo.ts'
+import {Bounds} from '../src/physics.ts'
 import {action,clock,distance,path,start} from '../src/household.ts'
 // Stand in for the models, but only where the neighbours load them. The map
 // above has already imported the real modules.
@@ -273,5 +274,83 @@ test('the residents’ records and the porch label credit Ivo, whether he found 
     Object.assign(h.p,{x:path[6].x+1,z:path[6].z,y:plan.floor(path[6].x+1,path[6].z)})
     h.look({x:path[6].x-5,z:path[6].z})
     assert.equal(h.homes.offer()[1],'Books delivered by Ivo')
+  }
+})
+
+// A search for a way round starts by collecting the walls in a wide circle.
+// Count those circles, not milliseconds, so a busy computer cannot fail these.
+function searches(t){
+  const found=[],{grid}=phys.walls,{around}=grid
+  t.mock.method(grid,'around',function(x,z,r){
+    if(r>=15)found.push(r)
+    return around.call(this,x,z,r)
+  })
+  return found
+}
+// Saves made before Ivo kept off the road can have him on the far side of it.
+function across(box,carrying=false){
+  const s=start(local)
+  clock(s,local);action(s,'accept',s.revision)
+  s.position=s.ground={...box};clock(s,later)
+  s.ivo={x:426.1,z:-712};s.target=carrying?3:0
+  if(carrying)Object.assign(s,{phase:'primary',next:3,ground:null,position:{...s.ivo},inventory:{books:'p0001'}})
+  return s
+}
+
+test('a box left streets away never sets off a search of all the ground between',async t=>{
+  const found=searches(t)
+  for(const [x,z] of [[364,-513],[422,-380],[230,-1060]]){
+    const h=await open(t)
+    h.drop(x,z)
+    const trip=h.run()
+    h.finished()
+    assert.equal(trip.returned,true)
+    assert.ok(Math.max(0,...found)<=45,'searched '+Math.round(Math.max(...found))+' m around')
+  }
+})
+
+test('Ivo does not repeat a failed search every frame',async t=>{
+  const found=searches(t)
+  for(const [box,carrying] of [[{x:427,z:-712},true],[{x:439,z:-703},false]]){
+    const h=await open(t,across(box,carrying))
+    found.length=0
+    const trip=h.run()
+    h.finished()
+    assert.ok(found.length,'he has to look for a way')
+    assert.ok(found.length<trip.seconds,found.length+' searches in '+Math.round(trip.seconds)+' s')
+  }
+})
+
+test('a failed search does not hold up a box moved within reach, or the next errand',async t=>{
+  const found=searches(t),box={x:439,z:-703}
+  const h=await open(t,across(box)),{s}=h
+  h.run(1)
+  assert.deepEqual(s.ivo,{x:426.1,z:-712},'the road is in the way')
+  s.position=s.ground={x:427,z:-709}
+  h.run(.1)
+  assert.ok(distance(s.ivo,s.ground)<3.1,'he sets off at once')
+  const again=await open(t,across(box,true))
+  again.run(1)
+  again.s.phase='delivered'
+  again.homes.update(later,dt,false)
+  found.length=0;again.s.phase='primary'
+  again.homes.update(later,dt,false)
+  assert.ok(found.length,'the next errand starts with a fresh look')
+})
+
+test('a car parked on his walk does not trap Ivo',async t=>{
+  const was=phys.vehicles
+  t.after(()=>{phys.vehicles=was})
+  for(const at of [1,2,3,4])for(const [x,z] of [[path[2].x+.4,path[2].z+1.5],[path[0].x+.55,path[0].z-1.02]]){
+    phys.vehicles=new Bounds()
+    const h=await open(t),car=path[at]
+    h.drop(x,z)
+    phys.vehicles.box(car.x,car.z,4.6,1.9,0,plan.floor(car.x,car.z)-.2,1.6)
+    for(let i=0;i<900&&h.s.phase!=='delivered';i++){
+      h.run(1)
+      const {ivo}=h.s
+      assert.ok(Math.abs(ivo.x-car.x)>2.3||Math.abs(ivo.z-car.z)>.95,'inside the car at point '+at)
+    }
+    h.finished()
   }
 })

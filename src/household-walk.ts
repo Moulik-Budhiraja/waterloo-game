@@ -1,9 +1,12 @@
-import {bounds,distSq,inRing,nearLine,type Pt,type Ring} from './geo.ts'
-import {distance,path,type Point,type Save} from './household.ts'
+import {bounds,distSq,nearLine,type Pt,type Ring} from './geo.ts'
+import {collect,distance,path,type Point,type Save} from './household.ts'
 import type {Barrier,Physics} from './physics.ts'
 import {detour,touches} from './things/navigation/floor.ts'
 
 const radius=.26,height=1.6,margin=10
+// A search covers all the ground between him and the box, so a distant box
+// would freeze the game. One beyond this, in metres, goes back to Nora's.
+const limit=60
 const flat=(p:Point):Pt=>[p.x,p.z]
 const same=(a:Point,b:Point)=>distance(a,b)<1e-6
 // Nora, Bea and Maya each stand by a door. Leave them room beside the box.
@@ -29,6 +32,8 @@ export function ivoWalk(phys:Physics){
   }
   const roads=(x:number,z:number)=>(plan?.roads.at(x,z)??[]).filter(l=>l.type==='road'&&!l.sky)
   const onRoad=(p:Point)=>roads(p.x,p.z).some(l=>nearLine(p.x,p.z,l.p,l.w/2+radius))
+  // Only a car's sides are solid, so its middle would look clear.
+  const parked=(p:Point)=>[...phys.vehicles.grid.around(p.x,p.z,1.1)].some(w=>distSq(p.x,p.z,w.a,w.b)<1.21)
   function walls(a:Point,b:Point,pad:number,low=.15){
     const found=new Set<Barrier>(),x=(a.x+b.x)/2,z=(a.z+b.z)/2,reach=distance(a,b)/2+pad
     for(const layer of [phys.walls,phys.outdoor,phys.coach,phys.closure,phys.furniture,phys.vehicles,phys.parcels])
@@ -48,7 +53,7 @@ export function ivoWalk(phys:Physics){
     return false
   }
   function search(a:Point,b:Point,box?:Barrier):Point[]|undefined{
-    if(!known(a)||!known(b))return
+    if(distance(a,b)>limit||!known(a)||!known(b))return
     const from=flat(a),to=flat(b),direct=[...walls(a,b,1)].every(w=>w===box||!touches(from,to,w,radius))
     if(direct&&!crosses(a,b))return [b]
     const near=[...walls(a,b,margin*1.5)].filter(w=>w!==box)
@@ -90,12 +95,13 @@ export function ivoWalk(phys:Physics){
   function stand(box:Point,from:Point):Point|undefined{
     if(place&&same(place.box,box)&&(place.stand||clock<place.again))return place.stand
     // Nothing round the box moves quickly, so a failed search can rest.
-    place={box:{...box},again:clock+(known(box)?30:5)}
+    const close=known(box)&&distance(from,box)<limit
+    place={box:{...box},again:clock+(close?30:5)}
     const own=parcelAt(box),inside=distance(from,box)<.74
     const ring=Array.from({length:16},(_,i)=>{
       const a=Math.atan2(from.z-box.z,from.x-box.x)+i*Math.PI/8
       return {x:box.x+Math.cos(a)*.84,z:box.z+Math.sin(a)*.84}
-    }),open=ring.map(q=>known(box)&&reach(q,box)&&doorways.every(d=>distance(d,q)>.7))
+    }),open=ring.map(q=>close&&reach(q,box)&&doorways.every(d=>distance(d,q)>.7))
     // Neighbouring spots join up, so if he cannot reach one he cannot reach
     // the rest of that arc.
     const arc=ring.map((_,i)=>i)
@@ -114,9 +120,9 @@ export function ivoWalk(phys:Physics){
   }
   function next(from:Point,to:Point):Point|undefined{
     if(!route||!same(route.to,to)){
-      const points=search(from,to)
-      if(!points&&!(paved(from)&&paved(to)))return
-      route={to:{...to},points:points??[to]}
+      // A route with no points records that there is no way to this goal. Only
+      // rescue and a new goal clear it, so he does not search every frame.
+      route={to:{...to},points:search(from,to)??(paved(from)&&paved(to)?[to]:[])}
     }
     while(route.points.length>1&&same(from,route.points[0]))route.points.shift()
     return route.points[0]
@@ -126,6 +132,8 @@ export function ivoWalk(phys:Physics){
   function rescue(s:Save,dt:number,moving:boolean,waiting:boolean,seen:(p:Point)=>boolean){
     clock+=dt
     const active=s.phase==='retry'||s.phase==='primary'
+    // Nothing he learned in one errand holds for the next.
+    if(!active)place=route=undefined
     const missing=s.phase==='retry'&&!!s.ground&&!!place&&same(place.box,s.ground)&&!place.stand
     lost=missing?lost+dt:0
     still=active&&!moving&&!waiting?still+dt:0
@@ -139,10 +147,15 @@ export function ivoWalk(phys:Physics){
       // Ivo was only waiting for the box. Let him walk back to it.
       lost=still=0;place=route=undefined;changed=true
     }
-    const ahead=path[Math.max(1,s.target)]
+    // A car may be parked on his walk. Put him down at the next clear point.
+    const way=s.phase==='primary'?1:-1
+    let spot=Math.max(1,s.target)
+    while(still>=60&&parked(path[spot])&&path[spot+way])spot+=way
+    const ahead=spot?path[spot]:collect
     if(!missing&&!same(s.ivo,ahead)&&due(still,s.ivo,ahead)){
       s.ivo={...ahead}
-      if(s.phase==='primary')s.position={...ahead}
+      if(s.target)s.target=spot
+      if(s.phase==='primary'){s.next=spot;s.position={...ahead}}
       still=0;place=route=undefined;changed=true
     }
     if(changed)s.revision++

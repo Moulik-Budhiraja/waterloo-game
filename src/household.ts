@@ -1,6 +1,8 @@
 import type {Walk} from './household-walk.ts'
 export type Point={x:number,z:number}
 export const path=[[462.8,-689.15],[458.44,-686.81],[439.97,-719.18],[436.8,-725],[430,-737],[439.56,-741.34],[440.7,-738.36]].map(([x,z])=>({x,z}))
+// Where Ivo stands at Nora's door to collect the box.
+export const collect:Point={x:462.07,z:-688.76}
 export const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z)
 type Resident={id:string,name:string,household:string,languages:string[],role:string,duty:string,work:string|null,shift:number[]|null,appearance:Record<string,string|number>}
 export type Town={people:Resident[],edges:string[][],households:{id:string,members:string[],incomeBand:number,vehicles:string[]}[],fleet:{id:string,household:string,permitted:string[],parked:string}[]}
@@ -87,7 +89,7 @@ export function recover(s:Save,dt:number,free:boolean,blocked:(p:Point,leaving?:
     s.next=s.target=leg+1;s.revision++
     return true
   }
-  const goal=stand??(s.target===0?{x:462.07,z:-688.76}:path[s.target]),b=walk?walk.next(a,goal):goal
+  const goal=stand??(s.target===0?collect:path[s.target]),b=walk?walk.next(a,goal):goal
   if(!b)return false
   const d=distance(a,b)
   // A box can land against him, and an older save can hold him against it.
