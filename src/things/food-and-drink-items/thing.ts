@@ -84,7 +84,7 @@ export default {
   }
   let elapsed=0
   return {service,save:live?.save,update({dt}){
-   service.advance(elapsed+=dt);rooms.update(elapsed);live?.survey();live?.journal.observe();draw?.draw()
+   service.advance(elapsed+=dt);rooms.update(elapsed);live?.survey();live?.journal.observe();live?.clean();draw?.draw()
   }}
  }
 } satisfies Thing

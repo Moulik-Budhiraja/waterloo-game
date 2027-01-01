@@ -132,22 +132,33 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
       book.food=id;return false
     })
   }
-  function device(model:Model,version:number,n:number,buyer:number|'player',price:number,apply:()=>boolean,legacy=false){
+  function deviceSale(model:Model,version:number,n:number,buyer:number|'player',price:number,legacy=false){
     const seller=resolve(n),who=buyer===player?player:resolve(buyer),id=itemId(source,key(model,n,version),1)
-    if(!legacy&&who===player&&!storage())return false
     const place=who===player?(model==='fold'?packed:pocket):off(who)
     const changes:Change[]=[{kind:'issue',id,def:deviceDef(model),owner:legacy?who:seller,place:legacy?place:off(seller)}]
     if(!legacy)changes.push({kind:'sell',id,place})
     const active=who===player&&model!=='fold'&&(!legacy||d.devices?.phone===model)
     const prior=book.phone??original
     if(active)changes.push({kind:'stow',id:prior,place:packed})
+    const sale:Request['sale']=legacy?undefined:{seller,buyer:who,currency:'CAD',cents:price*100}
+    return {id,who,active,prior,changes,seller,sale}
+  }
+  // A laptop goes into the pack, and a new phone sends the old one there.
+  function roomForDevice(model:Model,version:number,n:number,price:number){
+    const {changes,seller,sale}=deviceSale(model,version,n,player,price)
+    const plan=s.preview({producer:source,actor:seller,serial:s.serial(source),minute:minute(),expected:{},changes,sale})
+    return plan.status!=='refused'||plan.reason!=='capacity'
+  }
+  function device(model:Model,version:number,n:number,buyer:number|'player',price:number,apply:()=>boolean,legacy=false){
+    const {id,who,active,prior,changes,seller,sale}=deviceSale(model,version,n,buyer,price,legacy)
+    if(!legacy&&who===player&&!storage())return false
     return transact(changes,()=>{
       if(active)book.phone=id
       book.units[model]=id
       if(apply())return true
       if(active)book.phone=prior
       delete book.units[model];return false
-    },seller,legacy?undefined:{seller,buyer:who,currency:'CAD',cents:price*100})
+    },seller,sale)
   }
   // One card carries up to 32 shared cars. Cars taken without paying go on their
   // own card, because theft claims belong to the whole card. Adding a car reissues
@@ -244,7 +255,7 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
     if(id)transact([{kind:'retire',id,cause:'spent'}],()=>{delete book.projectile;return store()})
   }
   const binding={
-    order,canTake,equip,canUnpack:()=>canEquip(true),canStowFood:()=>canEquip(false),give,device,drive,roomForCar,roomForOrder,impact,handling,storage,
+    order,canTake,equip,canUnpack:()=>canEquip(true),canStowFood:()=>canEquip(false),give,device,drive,roomForCar,roomForOrder,roomForDevice,impact,handling,storage,
     dropOrder(id:string,place:Extract<Place,{xyz:number[]}>){
       const item=d.item
       if(id!==book.food||!item||!s.get(id)?.grip)return false

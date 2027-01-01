@@ -9,10 +9,12 @@ import type {Residents} from '../resident-model/index.ts'
 import type {SaveState} from '../save-state/service.ts'
 import {key,type Inventory,type Place} from '../inventory-and-ownership/index.ts'
 import {space} from '../held-props-and-grips/impact.ts'
+import {clear} from '../interaction-arbitration/geometry.ts'
 import {Journal,interval,type CityFood} from './journal.ts'
 import {condition,edible,recipe,type Motion,type Snapshot} from './state.ts'
 import type {FoodItems} from './index.ts'
 import {bins} from './bins.ts'
+import {returns} from './returns.ts'
 import {fixed} from '../localized-text-system/screen.ts'
 
 // Let an external motion owner use the same atomic city receipts and spent
@@ -44,6 +46,32 @@ export function install(ctx:Context,service:FoodItems){
   }
  }
  const now=()=>clock.now().instant
+ let cleaned:number|undefined,tried:number|undefined
+ // Cleaners come at midnight. After a refused write, try again a minute later.
+ function clean(){
+  const {date,dayKey}=clock.now(),minute=residents.minute()
+  if(dayKey===undefined||dayKey===cleaned||minute===tried)return
+  tried=minute
+  if(journal.collect(Math.floor(clock.serviceInstant(date,0)/60000)))cleaned=dayKey
+ }
+ // Spots around the feet with room for a cup or a closed box, working outwards.
+ function spots(count:number){
+  const phys=ctx.physics,where=foodSpace(ctx),found:Extract<Place,{xyz:number[]}>[]=[]
+  const lying=journal.active().flatMap(u=>{
+   const {place}=i.get(u.id)!
+   return 'xyz' in place?[place.xyz]:[]
+  })
+  for(let n=6;n<66&&found.length<count;n++){
+   const r=.15*Math.sqrt(n),a=p.heading+n*2.39996
+   const x=p.x+r*Math.sin(a),z=p.z+r*Math.cos(a),y=phys.current?phys.height(x,z):phys.plan.floor(x,z)
+   if(!Number.isFinite(y)||Math.abs(p.y-y)>.21||phys.wet(x,z)||phys.blocked(x,y+.08,z,.12,.2)||
+    lying.some(([u,h,v])=>Math.abs(h-y)<.5&&Math.hypot(u-x,v-z)<.25)||
+    !clear(phys,{x:p.x,y:p.y+.6,z:p.z},{x,y:y+.1,z}))continue
+   lying.push([x,y,z])
+   found.push({...where,anchor:'waste',xyz:[x,y,z],q:[0,0,0,1]})
+  }
+  return found
+ }
  const current=()=>book.food
  const journal=new Journal({inventory:i,binding,book,now,minute:()=>residents.minute(),checkpoint:ctx.checkpoint,
   save:()=>{state.save();return true},
@@ -63,6 +91,7 @@ export function install(ctx:Context,service:FoodItems){
  ctx.onCleanup(()=>motionOwners.delete(city))
  bins(ctx,journal)
  tables(ctx,journal)
+ returns(ctx,journal)
  if(book.food&&d.item&&!d.item.exchange){
   if(life.returns.item==='meal'&&d.item.type==='meal'&&!life.looseMeal?.()&&!i.get(book.food)?.def.condition)d.item.exchange=true
   else journal.adopt(book.food,d.item)
@@ -193,7 +222,8 @@ export function install(ctx:Context,service:FoodItems){
    }
    if(!valid())return
    if(left===1&&journal.needsContainerSpace(id,v.revision,residents.minute())){
-    city.notify(fixed('inventory.food.container-space'))
+    city.notify(journal.empties().length?fixed('inventory.food.empties-space'):
+     journal.plates().length?fixed('inventory.food.plates-space'):fixed('inventory.food.container-space'))
     return
    }
    return {valid,commit(){
@@ -231,7 +261,9 @@ export function install(ctx:Context,service:FoodItems){
    const place:Place={city:flight!.city,room:flight!.room,level:flight!.level,anchor:key('waste',id),
     xyz:[x,food.flying()&&Number.isFinite(ground)?ground:y,z],q:[0,0,0,1]}
    if(journal.impact(id,place))flight=undefined
-  }
+  },
+  empties:()=>journal.empties().length,
+  dropEmpties:()=>journal.dropEmpties(spots(journal.empties().length))
  }
  state.food=food;life.seasonOrder=food.season
  life.canConsume=()=>{
@@ -246,6 +278,6 @@ export function install(ctx:Context,service:FoodItems){
    city.meals.delete(n)
   }
  })
- return {journal,project,received,food,save,survey}
+ return {journal,project,received,food,save,survey,clean}
 }
 export type Live=NonNullable<ReturnType<typeof install>>

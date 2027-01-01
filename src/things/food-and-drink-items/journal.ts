@@ -10,6 +10,13 @@ import {advance,condition,consume,create,decode,definition,edible,encode,loadOf,
 const source='city-property',player='player',shop='food-counter'
 const packed={parent:itemId(source,'pack'),slot:'main'}
 const right=(actor:string)=>({actor,slot:'right'})
+// Where an empty waits for a cleaner: bins, café tables, the ground after a
+// drop or a throw, and the empties residents hand back.
+const swept=['food-bin','food-table','food-returns','waste','throws'].map(k=>'["'+k+'",')
+// A plate remembers the counter that served it. Older food has no counter.
+function venue(u:Food){
+ try{return JSON.parse(u.source)[0] as unknown}catch{return}
+}
 export const interval=(n:number)=>3+n%7*.625
 export type Verb='issue'|'open'|'cook'|'pass'|'place'|'portion'|'discard'|'spill'|'retire'|'expose'|'season'|'impact'
 export type Command={producer:string,serial:number,actor:string,verb:Verb,id:string,revision:number,
@@ -195,6 +202,9 @@ export class Journal {
   const place=direct?right(player):packed
   const changes:Change[]=[{kind:'issue',id,def:this.orderDefinition(id,item,point),
    owner:item.refill?player:shop,place:item.refill?place:{anchor:shop,offsite:true}}]
+  // Fill an empty bottle the player already has before handing out another.
+  const bottle=item.refill&&this.empties().find(u=>recipe(u.key).form==='bottle'&&this.env.inventory.get(u.id)!.owner===player)
+  if(bottle)changes.unshift(this.clear(bottle,id))
   if(item.stolen)changes.push({kind:'take',id,case:id,location:shop,place})
   if(paid)changes.push({kind:'sell',id,place})
   return this.write(changes,paid?shop:player,()=>{
@@ -324,6 +334,48 @@ export class Journal {
   const u=this.readUnit(id),v=this.env.inventory.get(id)
   if(!u||!edible(u)||!v?.grip||v.holder!==player||!['takeout-1','takeout-2','takeout-3'].includes(u.key)||u.left!==4||u.lines>=10)return false
   return this.write([this.update({...u,lines:u.lines+1},v)],player)
+ }
+ private carried(outcome:Food['outcome']){
+  return this.active().filter(u=>{
+   const v=this.env.inventory.get(u.id)!
+   return u.outcome===outcome&&v.holder===player&&!v.sealedBy
+  })
+ }
+ empties(){return this.carried('shell')}
+ // Only the café that served a plate takes it back.
+ plates(building?:number){
+  return this.carried('dirty').filter(u=>recipe(u.key).form==='plate'&&(building===undefined||venue(u)===building))
+ }
+ // Anything left inside goes with the container.
+ private clear(u:Food,successor?:string):Change{
+  const loss=loadOf(u).remaining
+  const unit:Food={...u,left:0,outcome:'retired',...(loss?{loss}:{}),...(successor?{successor}:{})}
+  return {kind:'retire',id:u.id,cause:encode({version:1,unit}),...(successor?{successors:[successor]}:{})}
+ }
+ // Until there is a dishwashing service, a returned plate leaves the city.
+ returnPlates(building:number){
+  const plates=this.plates(building)
+  return !!plates.length&&this.write(plates.map(u=>this.clear(u)),player)
+ }
+ // One clear spot for each empty, nearest first. Any without a spot stay carried.
+ dropEmpties(spots:Extract<Place,{xyz:number[]}>[]){
+  const changes=this.empties().slice(0,spots.length).map((u,n):Change=>
+   ({kind:'drop',id:u.id,holder:player,place:{...spots[n],anchor:key('waste',u.from??u.id)}}))
+  if(!changes.length||this.busy||!this.env.binding.settle(source,changes,player,undefined,this.env.save))return false
+  this.env.checkpoint()
+  return true
+ }
+ // Until there is a waste service, cleaners take whatever was left before
+ // this minute. The rule reads only the last inventory event, so a long skip
+ // ends the same way as each day played through, and an idle day writes nothing.
+ collect(before:number){
+  const {inventory}=this.env
+  const left=this.active().filter(u=>{
+   const v=inventory.get(u.id)!,{place}=v
+   return ['discarded','shell','dirty'].includes(u.outcome??'')&&!v.sealedBy&&'anchor' in place&&
+    swept.some(k=>place.anchor.startsWith(k))&&inventory.history(u.id).at(-1)!.minute<before
+  })
+  return !left.length||this.write(left.map(u=>this.clear(u)),'cleaning')
  }
  remaining(id:string){return this.timers.get(id)}
  eat(id:string,dt:number,running:boolean){
@@ -517,4 +569,6 @@ export type CityFood={
  launch:(mesh:import('three').Mesh,velocity:import('three').Vector3)=>boolean
  flying:()=>boolean
  impact:(xyz:number[])=>void
+ empties:()=>number
+ dropEmpties:Apply
 }
