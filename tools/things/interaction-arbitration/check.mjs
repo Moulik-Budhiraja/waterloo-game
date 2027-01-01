@@ -1,4 +1,4 @@
-import {pack} from '../world-streaming/pack.mjs'
+import {pack,isPacked} from '../world-streaming/pack.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {resolve,join,extname,dirname,basename,sep} from 'node:path'
@@ -49,7 +49,7 @@ async function visit(files,hasTouch){
         const map={imports:{three:'/three/build/three.module.js','three/':'/three/','three/addons/':'/three/examples/jsm/'}}
         return send(fs.readFileSync('index.html','utf8').replace('<head>','<head><script type="importmap">'+JSON.stringify(map)+'</script>'),'text/html')
       }
-      if(name.startsWith('assets/things/world-streaming/'))return route.fulfill({path:join(out,name)})
+      if(isPacked(name))return route.fulfill({path:join(out,name)})
       if(name==='conditions')return route.fulfill({json:{}})
       if(name==='main.css')return send(files?.[name]??['main','conditions','handset'].map(n=>fs.readFileSync('src/'+n+'.css','utf8')).join('\n'),'text/css')
       if(name==='main.js'&&files)return send(files[name])

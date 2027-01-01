@@ -14,7 +14,7 @@ const out=resolve(process.argv[3])
 assert(!out.startsWith(process.cwd()+sep)&&out!==process.cwd())
 fs.mkdirSync(out,{recursive:true})
 process.env.TMPDIR=out
-import {pack} from '../world-streaming/pack.mjs'
+import {pack,isPacked} from '../world-streaming/pack.mjs'
 fs.cpSync('public',join(out,'public'),{recursive:true})
 pack(out)
 const result=await build({absWorkingDir:'/',entryPoints:['./src/main.ts'],bundle:true,minify:true,write:false,outdir:out,
@@ -79,7 +79,7 @@ async function visit(options,run){
       const u=new URL(route.request().url()),name=u.pathname.slice(1)
       assert.equal(u.hostname,'127.0.0.1')
       if(!name)return route.fulfill({path:'index.html',contentType:'text/html'})
-      if(name.startsWith('assets/things/world-streaming/'))return route.fulfill({path:join(out,name)})
+      if(isPacked(name))return route.fulfill({path:join(out,name)})
       if(name==='core.js')return route.fulfill({path:'node_modules/three/build/three.core.js',contentType:'text/javascript'})
       if(name==='conditions')return route.fulfill({json:{clock,report:null}})
       if(name==='main.css'||name==='main.js')return route.fulfill({body:files[name],contentType:name.endsWith('css')?'text/css':'text/javascript'})
