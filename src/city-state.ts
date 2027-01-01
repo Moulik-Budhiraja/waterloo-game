@@ -65,7 +65,11 @@ export class CityState {
       this.lastCity={text:raw}
       if(raw!==null&&!read(raw)){
         this.invalidWallet=true
-        if(!store)this.repair(raw)
+        if(store)return
+        // The wallet keeps the city as it was at the last payment.
+        const copy=read(recover(this.store!,null))
+        if(copy)this.data=copy
+        this.damaged={raw,city:copy?'restored':'restarted'}
       }else{
         const text=!store&&this.store?recover(this.store,raw):raw,d=read(text)
         if(d)this.data=d
@@ -73,17 +77,21 @@ export class CityState {
       }
     }catch{this.invalidWallet=true /* A private session can still play without browser storage. */}
   }
-  // The wallet keeps the city as it was at the last payment. Without that copy
-  // the city starts over. Neither replaces the damaged file until it is kept.
-  private repair(raw:string){
-    const copy=recover(this.store!,null),d=read(copy)
-    if(d)this.data=d
-    const text=d?copy!:JSON.stringify(this.data)
-    if(!keepAside(this.store!,key,raw))return
-    this.store!.setItem(key,text)
+  // The file could not be read. Once the wallet can answer for the cash, keep
+  // those bytes aside and save this city in their place. With no copy to go
+  // back to, that is a new city.
+  private damaged?:{raw:string,city:'restored'|'restarted'}
+  replaceDamaged(){
+    if(!this.damaged)return
+    const {raw,city}=this.damaged,text=JSON.stringify(this.data)
+    try{
+      if(this.store!.getItem(key)!==raw||!keepAside(this.store!,key,raw))return
+      this.store!.setItem(key,text)
+    }catch{return /* No room. The file stays as it is and the player is warned. */}
+    this.damaged=undefined
     this.lastCity={text}
     this.invalidWallet=false
-    this.repaired={city:d?'restored':'restarted'}
+    this.repaired={city}
   }
   // A reopened wallet numbers its payments from the start. Forget the old
   // count on disk too, or every later save would look older than the city.

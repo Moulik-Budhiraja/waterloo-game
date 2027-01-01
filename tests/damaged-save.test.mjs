@@ -187,6 +187,33 @@ test('nothing is replaced when there is no room to keep the damaged file',t=>{
   }
 })
 
+test('a damaged city file from before wallets existed starts over, and does not claim the cash was kept',t=>{
+  const b=played(t),broken=half(b.disk.get(key))
+  b.disk.set(key,broken);b.disk.delete(wallet)
+  const now=b.open()
+  assert.equal(now.data.cash,45)
+  assert.match(now.said()[0],/couldn’t be recovered\. You start over with \$45\./)
+  assert.ok(now.state.record('Lunch',-11,'food-counter'))
+  assert.equal(b.disk.get(aside(key)),broken)
+  assert.deepEqual([b.open().data.cash,b.open().said()],[34,[]])
+})
+
+test('a damaged city file waits for a wallet this build cannot read, or another tab’s repair',t=>{
+  const b=played(t),good=b.disk.get(key),broken=half(good),record=b.disk.get(wallet)
+  const newer=JSON.stringify({...JSON.parse(record),version:2})
+  b.disk.set(key,broken);b.disk.set(wallet,newer)
+  const old=b.open()
+  old.frame()
+  assert.equal(old.state.save(),false)
+  assert.deepEqual([b.disk.get(key),b.disk.get(wallet),b.disk.has(aside(key))],[broken,newer,false])
+  b.disk.set(wallet,record)
+  const late=new CityState()
+  b.disk.set(key,good)
+  late.replaceDamaged()
+  assert.equal(b.disk.get(key),good)
+  assert.equal(late.save(),false)
+})
+
 test('a wallet from a newer version is left alone',t=>{
   const b=played(t),newer=JSON.stringify({...JSON.parse(b.disk.get(wallet)),version:2})
   b.disk.set(wallet,newer)
