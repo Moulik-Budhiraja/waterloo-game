@@ -841,6 +841,8 @@ if(!process.argv.includes('--quick')) {
   await classify(out,campus.tiles)
   const {refreshPlans}=await import('./things/ground-surfaces/build.mjs')
   refreshPlans(out,campus)
+  const {refresh}=await import('./things/city-terrain-elevation/build.mjs')
+  refresh(out)
 }
 const temporary=join(out,'.campus-'+process.pid+'.json')
 fs.writeFileSync(temporary,JSON.stringify(campus))

@@ -63,8 +63,8 @@ function install(){
 }
 
 // Playwright's page CDP session receives dedicated worker targets as child
-// sessions. Overlapping jobs share a URL, so match the names assigned above.
-export async function measureWorkers(page,cdp,url,abort){
+// sessions. Overlapping jobs may share a URL, so match the names assigned above.
+export async function measureWorkers(page,cdp,urls,abort){
  const targets=new Map(),pending=new Map(),bySession=new Map()
  const samples=[],disposals=[]
  let serial=0,closed=false
@@ -74,7 +74,7 @@ export async function measureWorkers(page,cdp,url,abort){
  }
  function attach({sessionId,targetInfo}){
    const key=Number(targetInfo.title?.match(/^budget-(\d+)$/)?.[1])
-   if(!key||targetInfo.url!==url||target(key).sessionId)return abort('Unexpected worker target')
+   if(!key||!urls.includes(targetInfo.url)||target(key).sessionId)return abort('Unexpected worker target')
    const t=target(key)
    t.sessionId=sessionId
    bySession.set(sessionId,t)

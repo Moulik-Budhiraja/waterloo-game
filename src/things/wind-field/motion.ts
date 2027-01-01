@@ -108,26 +108,41 @@ function world(gfx:Graphics){
 }
 // Readers belong to the original site or lawn, which outlive a feature
 // restart. Only the active generation owns buffers and material hooks.
+// The returned function withdraws the reader, for an owner that leaves first.
 export function reader(gfx:Graphics,connect:Connect){
-  if(!gfx)return
+  if(!gfx)return ()=>{}
   const state=world(gfx)
   state.readers.add(connect)
   state.active?.connect(connect)
+  return ()=>{
+    state.readers.delete(connect)
+    state.active?.disconnect(connect)
+  }
 }
 export function bind(gfx:Graphics,service:WindField,revision:()=>number,camera?:Camera){
-  const state=world(gfx),bindings=new Set<Binding>()
+  const state=world(gfx),bindings=new Set<Binding>(),made=new Map<Connect,Binding>()
   if(state.active)throw Error('Wind already bound')
   function release(){
     if(state.active===active)delete state.active
     for(const b of bindings)b.release()
-    bindings.clear()
+    bindings.clear();made.clear()
   }
   function update(elapsed:number,recording=false){
     const r=revision()
     // In play site.tick poses visible cloth after its existing proximity test.
     for(const b of bindings)if(recording||b.name!=='flagpoles')b.update(elapsed,r,recording)
   }
-  const active={update,release,connect(fn:Connect){bindings.add(fn(service,revision,camera))},
+  const active={update,release,
+    connect(fn:Connect){
+      const b=fn(service,revision,camera)
+      made.set(fn,b);bindings.add(b)
+    },
+    disconnect(fn:Connect){
+      const b=made.get(fn)
+      if(!b)return
+      made.delete(fn);bindings.delete(b)
+      b.release()
+    },
     view(camera:Camera){for(const b of bindings)b.view?.(camera)},
     reset(){for(const b of bindings)b.reset?.()},
     receipts:()=>[...bindings].flatMap(b=>b.receipts()),
