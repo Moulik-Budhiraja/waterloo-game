@@ -649,7 +649,8 @@ export function dating(r:Residents,social:Relationships,msg:Messaging,phone:Phon
     }finally{batch=false;if(dirty){dirty=false;checkpoint()}}
   }
   const releaseClock=clock.participate(id,{
-    due:(from,through)=>turns.size>0||couple.boundaries(now()).some(at=>at<=through)||couple.paces().some(n=>from+n<=through),
+    // Nobody is missed in under two days, so most frames need no pace at all.
+    due:(from,through)=>turns.size>0||couple.boundaries(now()).some(at=>at<=through)||through-from>=2*86400000&&couple.paces().length>0,
     snapshot:()=>({cursor:now(),due:new Set([...[...turns].flatMap(t=>[t.start+234,t.start+567]),...couple.boundaries(now())]),paces:couple.paces()}),
     nextBoundary(after,through,draft){
       // Any stop can deliver a warning, or an answer that settles one. What that
