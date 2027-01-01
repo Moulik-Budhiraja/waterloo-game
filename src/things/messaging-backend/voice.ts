@@ -73,7 +73,15 @@ const lines={
   apology:[
     ['Sorry about #.', 'Apologies for #.', 'My mistake with #.', 'Sorry for #.'],
     ['I’m sorry about #.', 'I apologise for #.', 'I owe you an apology for #.', 'I’m sorry for my part in #.'],
-    ['I’m really sorry about #!', 'I feel awful about #. Sorry!', 'Please accept my apologies for #.', 'I’m so sorry for the trouble with #.']]
+    ['I’m really sorry about #!', 'I feel awful about #. Sorry!', 'Please accept my apologies for #.', 'I’m so sorry for the trouble with #.']],
+  attention:[
+    ['We need more #.', 'I need more #.', 'Not enough # lately.', 'Can we fix this? I want more #.'],
+    ['Could we make more room for #?', 'I’ve been missing #. Can we talk?', 'We agreed on more # than this.', 'I’d like more #. Can you manage that?'],
+    ['Hey, I miss you. Could we have more # soon?', 'I’d love some more #. Can we work on it?', 'It’d mean a lot to me to have more #.', 'Can we find a way to get more # this week?']],
+  parting:[
+    ['I’m ending #.', 'I’m done with #.', 'I’m leaving #.', 'I can’t do # any more.'],
+    ['I’ve decided to end #.', 'I don’t want to go on with #.', 'I need to end #.', 'I’ve thought about it, and I’m ending #.'],
+    ['I’m really sorry, but I need to end #.', 'This is hard to write. I’m ending #.', 'You deserve to hear it from me. I’m ending #.', 'I’ll always be glad of it, but I’m ending #.']]
 } satisfies Record<string,[Four,Four,Four]>
 export type Purpose=keyof typeof lines
 export const purposes=Object.keys(lines) as Purpose[]

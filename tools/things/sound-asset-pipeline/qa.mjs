@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {compile} from './catalogue.mjs'
 import {audit} from './pack.mjs'
+import {judged} from './production.mjs'
 import {fixture,epoch,seal} from './fixture.mjs'
 import {json} from './rights.mjs'
 
@@ -18,7 +19,7 @@ export function soundAssetQA(){
     },
     get current(){return active},
     compare(root){
-      const forward=audit(root,{now}),reverse=audit(root,{now,reverse:true})
+      const at=judged(now),forward=audit(root,{now:at}),reverse=audit(root,{now:at,reverse:true})
       assert.deepEqual(forward.products,reverse.products)
       return forward
     }
