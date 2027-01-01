@@ -344,11 +344,12 @@ export function regulars(workers:readonly Worker[],residents:Residents,day:numbe
   return [...new Set(pick)].map((p,i):Player=>({id:p.id,name:p.name,side:(i%4===0||i%4===3?'a':'b')}))
 }
 
-// Metres and seconds. Players may be there when the player loads in beside the court, but never appear beside them later.
-const begins=130,ends=160,unseen=60,settling=15,rest=90,stale=3*3600000,leap=10*60000,hours=[9,21],beside=2.5
+// Metres and seconds. Players may be there when the player loads in beside the court. Later they only come there while
+// the player looks away, or after `patience` if the player never does.
+const begins=130,ends=160,unseen=60,settling=15,patience=60,rest=90,stale=3*3600000,leap=10*60000,hours=[9,21],beside=2.5
 const chat={reply:.6,after:3,ready:5}
 export type Say=(line:{kind:'next'|'ahead'|'straight'|'picked'|'missed'|'dropped'|'out'|'left'|'called'|'refused'|'fouled'|'flagrant'|'captains'|'heard'|'technical'|'ejected'|
-  'waiting'|'staying'|'benched'|'on'|'onto'|'seat'|'skipped'|'period'|'unskipped'|'rated'|'night'|'weather'|'hurt'|'home',name?:string,count?:number})=>void
+  'waiting'|'staying'|'benched'|'on'|'onto'|'seat'|'skipped'|'period'|'unskipped'|'rated'|'night'|'early'|'weather'|'hurt'|'home',name?:string,count?:number})=>void
 /** What the player could do on the court now. The provider in thing.ts offers it. */
 export type Choice={verb:'call'|'quit'|'pass'|'shoot'|'check'|'foul'|'argue'|'off'|'stay'|'skip'|'rate',target?:string,at?:{x:number,y:number,z:number},points?:number}
 /** A match somebody else runs on the court, with prompts of its own. */
@@ -411,6 +412,20 @@ export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,resid
   /** Seconds that a game from before a reload still waits for the player. */
   let back=0,then=now()
   let last:{x:number,z:number}|undefined
+  /** Seconds that the player has watched an empty court where people want to play. */
+  let watched=0
+  const corner=new T.Vector3()
+  /** Whether anybody on the court or along its sides would be on the screen. */
+  function inView(){
+    const {camera}=ctx
+    if(!camera)return true
+    for(let u=-15;u<=15;u+=3)for(let v=-9;v<=9;v+=3){
+      const [x,z]=place.at(u,v)
+      corner.set(x,ctx.player.y+1,z).project(camera)
+      if(corner.z<1&&Math.abs(corner.x)<1.2)return true
+    }
+    return false
+  }
   /** A match with officials, drawn by whoever runs it. */
   let visiting:Visit|undefined
   const safe=guard(ctx,storm)
@@ -483,6 +498,8 @@ export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,resid
     const bystanders=()=>queue.people().filter(id=>id!==player).map((id,i)=>member(id,i%2?'b':'a',true))
     if(kept){
       const {line}=kept.snapshot()
+      // The queue is saved as it is, and a game as it was up to ten seconds before. Whoever is in both has their place in the game.
+      for(const id of [...line.a.active,...line.b.active])queue.leave(id)
       players=[...(['a','b'] as const).flatMap(side=>line[side].active.map(id=>member(id,side))),...bystanders()]
       const missing=players.filter(p=>p.id!==player&&!residents.get(p.id))
       if(missing.length){
@@ -553,7 +570,7 @@ export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,resid
       book.groups.unshift([player]);engine.keep()
     }
     queue.releaseWinners()
-    court!.stop();court=undefined;wait=delay;sides=null;call=0;back=0
+    court!.stop();court=undefined;wait=delay;sides=null;call=0;back=watched=0
   }
   function between(dt:number,hour:number){
     finish()
@@ -710,7 +727,7 @@ export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,resid
       else if(told!==shut&&d<=begins&&waiting()&&(shut==='night'||!line())){
         told=shut
         if(!reply?.straight)reply=null
-        say({kind:shut})
+        say({kind:shut==='night'&&hour<hours[0]?'early':shut})
       }
       if(court){
         if(reply&&(reply.t-=dt)<=1e-9){
@@ -728,11 +745,11 @@ export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,resid
         between(dt,hour)
         return
       }
-      if(d>begins||age>settling&&d<unseen||shut&&!owed())return
-      wait-=dt
-      if(wait>0)return
+      if(d>begins||shut&&!owed()){watched=0;return}
       if(known?.day!==today())summon()
-      if(known!.list){start(hour*60);wait=court?rest:5}
+      wait-=dt
+      if(!known!.list||wait>0||d<unseen&&age>settling&&inView()&&(watched+=dt)<patience)return
+      start(hour*60);wait=court?rest:5
     },
     stop(){off();visiting=undefined;engine.host(undefined);court?.stop();court=undefined}
   }

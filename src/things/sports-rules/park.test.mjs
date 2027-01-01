@@ -2,9 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {basketball} from '../../park-plan.ts'
-import {createRules} from './index.ts'
+import {accepts,createRules} from './index.ts'
 import {parkGame} from './court.ts'
 import {leagueGame} from './game.ts'
+import {sportsMessages} from './messages.ts'
 
 const c=Math.cos(basketball.yaw),s=Math.sin(basketball.yaw)
 const at=(u,v)=>({x:basketball.x+u*c+v*s,z:basketball.z-u*s+v*c})
@@ -305,6 +306,58 @@ test('a reload during a game costs nothing, and the others wait two minutes for 
   const old=await world(saved,[0,600]);old.skip(4);await arrive(old,120)
   assert.deepEqual(old.said.map(e=>e.kind),['home']);assert.equal(old.park.queue.book.respect,respect);assert(!old.park.playing())
 })
+test('somebody who left a game and is in the queue has one place after a reload, and gets a game',async()=>{
+  for(const how of ['walk','down']){
+    const w=await inGame()
+    if(how==='walk'){w.go(0,23.5);w.step(10.2)}else{w.state.down=true;w.step(.1);w.state.down=false}
+    assert(!w.park.playing());w.go(0,8.5);w.step(.1);assert(w.park.act({verb:'call'}));w.step(.1)
+    // The game is saved as it was a few seconds ago, and the queue as it is now.
+    const saved=JSON.parse(JSON.stringify(w.engine.save())),{line}=saved.matches[0].state
+    assert([...line.a.active,...line.b.active].includes('player')&&saved.courts['park-court'].groups.flat().includes('player'),how)
+    const once=b=>{
+      const line=b.snap().line,all=[...line.a.active,...line.b.active,...b.park.queue.people()]
+      assert.equal(all.filter(id=>id==='player').length,1,how);assert.equal(new Set(all).size,all.length,how);assert(accepts(JSON.parse(JSON.stringify(b.engine.save()))),how)
+    }
+    const on=await world(saved,[3,0]);assert(on.park.playing(),how+', on the court');once(on)
+    const late=await world(saved,[0,600]);await arrive(late,100);assert(late.park.playing());once(late)
+    late.step(140);assert(!late.park.playing());once(late);assert.equal(late.park.queue.ahead('player'),0)
+    late.go(0,8.5);late.win('a');late.step(3.2);assert.equal(late.said.at(-1).kind,'picked',how)
+    late.go(3,0);late.step(40,()=>late.park.playing());assert(late.park.playing(),how+': a game at last');once(late)
+  }
+})
+test('people are back after a closed spell that was waited out beside the court, and come while nobody looks',async()=>{
+  const load=async w=>{w.step(.1);await new Promise(r=>setTimeout(r,20))}
+  for(const [how,shut,hours,open] of [['rain',a=>{a.dry=false},1,a=>{a.dry=true}],['night',a=>{a.hour=21},11.7,a=>{a.hour=9}]])for(const look of ['away','at it','unknown']){
+    const w=await after('b');w.step(3.2);shut(w.air);w.step(.1);w.go(0,14);w.skip(hours);await load(w)
+    /** The camera is behind the player, who faces some way along the court's own axes. */
+    const face=(u,v)=>{
+      const c=w.ctx.camera=new T.PerspectiveCamera(55,1.6,.05,1250),from=at(-4*u,14-4*v),to=at(4*u,14+4*v)
+      c.position.set(from.x,2.6,from.z);c.lookAt(to.x,1.4,to.z);c.updateMatrixWorld()
+    }
+    if(look!=='unknown')face(0,-1)
+    w.step(20);assert.equal(w.park.court,undefined,how);open(w.air);await load(w)
+    w.step(50);assert.equal(w.park.court,undefined,how+': nobody appears before the player’s eyes')
+    if(look==='away'){face(0,1);w.step(.1);assert(w.park.court,how+': they are there when the player turns round')}
+    else{w.step(12);assert(w.park.court,how+': they come in the end')}
+    assert.equal(w.park.queue.ahead('player'),0);w.win('a');w.step(3.2);assert.equal(w.said.at(-1).kind,'picked')
+  }
+})
+test('the lines about closing time can be read one way only, and speak of tonight in the evening only',()=>{
+  const line=kind=>sportsMessages.find(m=>m.id==='sports-rules.court.'+kind)
+  // “Plus de parties” is also “more games”.
+  for(const m of sportsMessages)assert(typeof m['fr-CA']!=='string'||!/^Plus de /.test(m['fr-CA']),m.id)
+  assert.match(line('night')['en-CA'],/tonight/);assert.match(line('night')['fr-CA'],/ce soir/)
+  assert.doesNotMatch(line('early')['en-CA']+line('early')['fr-CA'],/tonight|evening|soir/)
+})
+test('a game that is short of players takes one on after closing time and in rain',async()=>{
+  for(const shut of [a=>{a.dry=false},a=>{a.hour=21}]){
+    const w=await world();w.go(0,8.5);shut(w.air);w.step(900,()=>w.snap().phase==='dead');w.park.queue.book.groups=[]
+    w.step(.1);assert.deepEqual(w.choices(),[])
+    assert.equal(w.park.court.match.leave(w.snap().line.a.active[0],'hurt'),'committed');w.step(.1)
+    assert.deepEqual(w.choices(),[{verb:'call'}]);assert(w.park.act({verb:'call'}));w.step(.7)
+    assert.equal(w.said.at(-1).kind,'straight');assert(w.park.playing());w.go(3,0);w.step(40,()=>w.park.court.state.phase==='live');assert(w.park.playing())
+  }
+})
 test('a knocked down player hears who took the place',async()=>{
   const w=await inGame(),side=w.snap().line.a.active.includes('player')?'a':'b',i=w.snap().line[side].active.indexOf('player'),n=w.said.length
   w.state.down=true;w.step(3)
@@ -323,7 +376,8 @@ test('a game left standing for hours is over, whether the time was waited out, s
     assert.notEqual(w.engine.service.match(id)?.snapshot().phase,'live',how);assert.notEqual(w.engine.service.match(id)?.snapshot().phase,'dead',how)
     assert(!w.park.court||['final','abandoned'].includes(w.snap().phase),how)
     assert(w.park.queue.has('player')||w.park.sides?.a.concat(w.park.sides.b).includes('player'),how+': the place is still theirs')
-    assert.equal(w.said.at(-1).kind,'night',how);assert.deepEqual(w.choices(),[{verb:'quit'}],how);assert.equal(w.park.queue.book.respect,respect,how)
+    // Whoever was there at closing time has heard it then.
+    assert.deepEqual(w.said.filter(e=>e.kind==='night'||e.kind==='early').map(e=>e.kind),[how==='one wait'?'early':'night'],how);assert.deepEqual(w.choices(),[{verb:'quit'}],how);assert.equal(w.park.queue.book.respect,respect,how)
   }
   const late=await world();late.go(0,8.5);late.skip(15);late.step(1);assert.equal(late.park.court,undefined,'nobody stands there at three in the morning')
   const noon=await world(),{id}=noon.snap();noon.go(0,8.5);noon.skip(2.9);noon.step(1);assert.equal(noon.snap().id,id,'up to three hours it is the same game')

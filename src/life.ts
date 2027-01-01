@@ -99,10 +99,17 @@ export class Life{
   /** The last game, and the view it turned to. Its own prompt waits for `delay`. Others are back no later than `others`. */
   private played?:{point:ActionPoint,yaw:number,turn:number}
   private others=Infinity
-  /** Games aim by the camera. A view that the game chose is straight ahead, until the player turns it about as far as a shot may be off. */
+  /** The last game. Once the view has turned about as far as a shot may be off, it is the player's own, also when it comes back. */
+  private lately(yaw:number){
+    const g=this.played
+    if(g&&Math.abs(wrap(yaw-g.yaw))>=.15)g.turn=0
+    return g
+  }
+  /** Games aim by the camera. A view that a game chose is straight ahead for every game that faces the same way, until the player turns it. */
   private aim(q:ActionPoint,yaw:number){
-    const g=this.played,moved=g?.point===q?wrap(yaw-g.yaw):Infinity
-    return Math.abs(moved)<.15?yaw-clamp(g!.turn+moved,Math.min(0,g!.turn),Math.max(0,g!.turn)):yaw
+    const g=this.lately(yaw)
+    if(!g||Math.abs(wrap((g.point.yaw??0)-(q.yaw??0)))>.01)return yaw
+    return yaw-clamp(g.turn+wrap(yaw-g.yaw),Math.min(0,g.turn),Math.max(0,g.turn))
   }
   hands=new Gestures()
   reading?:Reading
@@ -169,6 +176,7 @@ export class Life{
     return true
   }
   step(dt:number,p:Walker,input:Input,cam:Chase,phys:Physics,walk?:(dt:number,input:Input,yaw:number)=>void){
+    this.lately(cam.yaw)
     if(this.bench?.step(dt,input))return
     const slide=this.seat?.point.slide
     if(slide){
