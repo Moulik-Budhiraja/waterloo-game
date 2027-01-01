@@ -24,13 +24,13 @@ const put=(root,name,value)=>{
   mkdirSync(dirname(path),{recursive:true})
   writeFileSync(path,value)
 }
-async function serve(t,root){
-  const server=spawn(process.execPath,[join(import.meta.dirname,'../tools/server.mjs'),'--view-root',root],
-    {env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
+async function serve(t,root,preload){
+  const server=spawn(process.execPath,[...preload?['--import','data:text/javascript,'+encodeURIComponent(preload)]:[],join(import.meta.dirname,'../tools/server.mjs'),'--view-root',root],
+    {env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit',...preload?['ipc']:[]]})
   const exit=once(server,'exit')
   t.after(async()=>{server.kill();await exit})
   const base=(await once(server.stdout,'data'))[0].toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]
-  return (path,{encoding='identity',tag,method='GET'}={})=>new Promise((resolve,reject)=>{
+  const ask=(path,{encoding='identity',tag,method='GET'}={})=>new Promise((resolve,reject)=>{
     get(base+path,{method,headers:{'Accept-Encoding':encoding,...tag&&{'If-None-Match':tag}}},async res=>{
       const chunks=[]
       for await(const chunk of res)chunks.push(chunk)
@@ -39,6 +39,7 @@ async function serve(t,root){
         text:(res.headers['content-encoding']==='gzip'&&body.length?gunzipSync(body):body).toString()})
     }).on('error',reject)
   })
+  return Object.assign(ask,{base,server})
 }
 
 test('only a URL that names the bytes being sent is kept for good',async t=>{
@@ -74,6 +75,33 @@ test('an old compressed copy beside a new original is never kept for good',async
   put(root,name+'.br','damaged')
   const damaged=await ask(name,{encoding:'br'})
   assert.deepEqual([damaged.status,damaged.text,damaged.cache],[200,'damaged','no-cache'])
+})
+
+test('a player who leaves before the reply starts does not leave the file open',async t=>{
+  // Makes looking a file up take long enough to leave in, and counts the files still open.
+  const ask=await serve(t,join(import.meta.dirname,'..'),`import fs from 'node:fs'
+    import {syncBuiltinESMExports} from 'node:module'
+    const {open}=fs.promises
+    let held=0
+    fs.promises.open=async(...args)=>{
+      const handle=await open(...args),stat=handle.stat.bind(handle)
+      held++;handle.on('close',()=>held--)
+      handle.stat=async options=>{const s=await stat(options);await new Promise(r=>setTimeout(r,60));return s}
+      return handle
+    }
+    syncBuiltinESMExports()
+    process.on('message',()=>process.send(held));process.channel.unref()`)
+  const held=async()=>{ask.server.send('');return (await once(ask.server,'message'))[0]}
+  // From the second request on the server knows this file and streams it.
+  const whole=await ask('package.json')
+  await Promise.all(Array.from({length:8},()=>new Promise(resolve=>{
+    const req=get(ask.base+'package.json').on('error',()=>{}).on('close',resolve)
+    setTimeout(()=>req.destroy(),20)
+  })))
+  assert(await held()>0,'they left while the server was still looking')
+  await new Promise(r=>setTimeout(r,300))
+  assert.equal(await held(),0)
+  assert.deepEqual(await ask('package.json'),whole)
 })
 
 test('a deploy under the running server resends only what changed, and a rollback is exact',async t=>{

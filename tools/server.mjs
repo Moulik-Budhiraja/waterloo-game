@@ -77,6 +77,9 @@ const server=http.createServer(async(req,res)=>{
       res.setHeader('Content-Type',types[ext])
       if(req.method==='HEAD'){res.end();return}
       if(bytes){res.end(bytes);return}
+      // A player who left while the file was being looked up. pipeline() refuses a closed reply
+      // by throwing, and by then the stream would own a file that nobody closes.
+      if(res.destroyed)return
       stream=handle.createReadStream({start:0})
       pipeline(stream,res,()=>{})
     }finally{if(!stream)handle.close().catch(()=>{})}
