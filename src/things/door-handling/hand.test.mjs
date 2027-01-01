@@ -106,7 +106,7 @@ async function shop(width,extra=()=>{},x=width<1.5?width/2-.35:0,height=2.3,hand
   return {...f,p,pose,leaves,reach,tap,walls}
 }
 
-async function storefrontPull(blocked,run,{width=1.09,height=2.284,inside=false,beside=.19,from=.436,stride,arm,walking=false}={}){
+async function storefrontPull(blocked,run,{width=1.09,height=2.284,inside=false,beside=.19,from=.436,stride,arm,turn=0,aspect=16/9,walking=false}={}){
   const side=inside?-1:1
   const f=await shop(width,walls=>{
     if(blocked)walls.line([-.51,.65],[-.39,.65],.02,.1,.8)
@@ -154,11 +154,13 @@ async function storefrontPull(blocked,run,{width=1.09,height=2.284,inside=false,
     camera.position.set(p.x,1.5,side*2.1)
     camera.lookAt(...grip.center)
     if(arm){
-      // The view in play: level, over the right shoulder, `arm` metres back.
-      const back=arm*Math.cos(.1),shoulder=arm<1?.15:.42
-      camera.position.set(p.x+side*shoulder,1.65+arm*.19,p.z+side*back)
-      camera.rotation.set(-.1,p.heading,0,'YXZ')
-      camera.fov=55;camera.aspect=16/9;camera.updateProjectionMatrix()
+      // The view in play: level, over the right shoulder, `arm` metres back,
+      // turned `turn` to the left. Upright on a phone it is nearly central.
+      const back=arm*Math.cos(.1),shoulder=(arm<1?.15:.42)*(aspect<1?.465:1),yaw=p.heading+turn
+      camera.position.set(p.x+Math.sin(yaw)*back+Math.cos(yaw)*shoulder,1.65+arm*.19,
+        p.z+Math.cos(yaw)*back-Math.sin(yaw)*shoulder)
+      camera.rotation.set(-.1,yaw,0,'YXZ')
+      camera.fov=aspect<1?60:55;camera.aspect=aspect;camera.updateProjectionMatrix()
     }
     camera.updateMatrixWorld()
     const resolver=world.resolver
@@ -248,6 +250,13 @@ test('on a pair of shop doors the leaf the student faces opens',async()=>{
       for(let i=0;i<66;i++)step(1/60)
       assert.deepEqual([leaf.q,mate.q],[1,0],(inside?'Push':'Pull')+' from '+from+' m, '+beside+' m along')
     },{width:1.8,inside,beside:inside?-beside:beside,from,arm})
+  // Upright on a phone and turned 34 degrees, the crosshair is on the faced
+  // leaf but nearer to the other one's handle. Both handles are in view.
+  for(const [beside,from,arm] of [[.15,.35,4.85],[.3,.6,2.7],[.3,.6,4.85]])
+    await storefrontPull(false,({leaf,mate,step})=>{
+      for(let i=0;i<66;i++)step(1/60)
+      assert.deepEqual([leaf.q,mate.q],[1,0],'Pull from '+from+' m, '+beside+' m along, turned to the side')
+    },{width:1.8,beside,from,arm,turn:.6,aspect:.462})
 })
 test('facing a furnished shop door is enough, however close the camera comes',async()=>{
   // A parked car behind the student leaves the camera 0.45 m of room and the

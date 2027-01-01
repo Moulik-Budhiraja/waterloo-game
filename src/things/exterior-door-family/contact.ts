@@ -154,11 +154,12 @@ export function contacts(ctx:Context,live:()=>Live[],note:Note){
             context:{owner:id,target:p.m.key,hands:1,movement:'free'},directOnly:lock||reader||socket.part==='key',
             space:{aim,base:{x:aim.x,y:bank.frame.y,z:aim.z},reach:1.2,allowance:.30,radius:lock?.02:plate?.076:reader?.045:fixed?.04:.055},
             metadata:{key:p.m.key,socket:socket.id,choice}}
-          const seen=bank.assembly.cut.legacy&&!v.touch&&!project(v,offer)&&faced(leaf,v,aim)
+          const {legacy}=bank.assembly.cut,seen=legacy&&!v.touch&&faced(leaf,v,aim)
           if(seen){
-            offer.space={...offer.space!,aim:seen.aim,contact:aim}
-            // Looking past the meeting edge of a pair, the other leaf comes first.
-            if(seen.past)offer.priority--
+            if(!project(v,offer))offer.space={...offer.space!,aim:seen.aim,contact:aim}
+            // Looking past the meeting edge of a pair, the other leaf comes
+            // first, even if this one's handle is nearer the crosshair.
+            if(seen.past&&legacy.sibling)offer.priority--
           }
           offers.push(offer)
         }
