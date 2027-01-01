@@ -22,7 +22,8 @@ export function install(ctx:Context,link:Link,seed:number){
   let manual=saved?saved.selection==='manual':w.choice.minute!==undefined
   let pending:number|undefined,preview:number|undefined,pinTime:number|undefined,legacy=link.qa
   let duty:number|undefined,origin=saved?.dutyStart,exercise=Date.UTC(2026,11,17,12,59,20)
-  let sequence=saved?.revision??0
+  const receipts=(saved?.receipts??[]).flatMap(([,,r])=>r.owner==='game'?[Number(r.id)]:[])
+  let sequence=Math.max(saved?.revision??0,...receipts,...(saved?.retired??[]).map(([owner,n])=>owner==='game'?n:0))
   const gates=new Set<string>()
   const trace:unknown[]=[]
   let journal=saved?.journal,writing=false,recovering=!!journal
@@ -77,6 +78,9 @@ export function install(ctx:Context,link:Link,seed:number){
     ctx.checkpoint()
     return !journal&&!needsHouseholdReload.has(c)
   }})
+  // Each receipt lists every event it crossed. Only the newest can still be asked for.
+  const stale=receipts.length>1
+  if(stale)service.acknowledge('game',Math.max(...receipts)-1)
   const normal=()=>service.now().instant
   w.choice={...w.choice,minute:manual?service.now().minuteOfDay:undefined}
   let lastDay=-1,midnight=0,previous=0
@@ -105,6 +109,7 @@ export function install(ctx:Context,link:Link,seed:number){
     if(needsHouseholdReload.has(c)||!homes.ownsSave())return conflict()
     const prior=manual
     manual=reason==='manual'
+    service.acknowledge('game',sequence)
     const receipt=service.skip({owner:'game',id:String(++sequence),untilMs,reason})
     if(receipt.status!=='complete'&&receipt.status!=='interrupted'){manual=prior;return false}
     pinTime=undefined
@@ -130,7 +135,7 @@ export function install(ctx:Context,link:Link,seed:number){
   }
   function ready(){
     if(ctx.signal.aborted)return
-    if(needsHouseholdReload.has(c))ctx.checkpoint()
+    if(stale||needsHouseholdReload.has(c))ctx.checkpoint()
     if(!link.duty&&origin!==undefined&&c.state.data.busDuty){
       duty=c.state.data.busDuty.seconds
       setDuty(false)

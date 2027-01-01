@@ -1030,6 +1030,8 @@ export const messages=[
   message("connections.notice.step-closer-and-check-your-order","connections · notice",{},"Step closer and check your order.",null),
   message("connections.notice.step-closer-to-hand-over-the-order","connections · notice",{},"Step closer to hand over the order.",null),
   message("connections.notice.throw-failed","connections · notice",{},"Couldn’t throw. Try again from another spot.","Lancer impossible. Réessayez depuis un autre endroit."),
+  message("connections.notice.save-conflict","Saving stopped",{},"Progress isn’t being saved. This game is open in another tab. Reload to continue.","La partie n’est plus sauvegardée. Elle est ouverte dans un autre onglet. Rechargez la page pour continuer."),
+  message("connections.notice.save-failed","Saving stopped",{},"Progress isn’t being saved. Keep this tab open and check browser storage.","La partie n’est plus sauvegardée. Gardez cet onglet ouvert et vérifiez le stockage du navigateur."),
   message("connections.notice.stop-where-there-is-room-by-a-door","connections · notice",{},"Stop where there is room by a door",null),
   message("connections.notice.your-bag-is-full-open-your-phone","connections · notice",{},"Your bag is full. Open your phone.","Votre sac est plein. Ouvrez le téléphone."),
   message("connections.page.calling-customer","connections · page",{},"Calling customer","Appel au client"),

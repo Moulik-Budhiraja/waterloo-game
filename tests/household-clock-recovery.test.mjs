@@ -140,3 +140,34 @@ test('a recovery journal cannot replace a different household with the same revi
   back.checkpoint()
   assert.equal(read(time).data.journal,undefined)
 })
+
+test('waiting day after day keeps one skip receipt, and an older save drops the rest',async t=>{
+  const {open,read,rows}=world(t)
+  const tab=await open(),first=[]
+  for(let day=0;day<4;day++){
+    assert.ok(tab.city.elapse(1440,'rest'))
+    const {receipts}=read(time).data
+    assert.equal(receipts.length,1)
+    first.push(receipts[0])
+  }
+  tab.checkpoint()
+  // Earlier versions kept every receipt, and refused waits could push the
+  // request numbers past the saved revision.
+  const old=read(time)
+  old.data.retired=[]
+  old.data.receipts=first.map((row,i)=>{
+    const id=String(old.data.revision+i)
+    return ['game/'+id,row[1],{...row[2],id}]
+  })
+  assert.ok(accepts(old.data))
+  rows.set(time,JSON.stringify(old))
+  const back=await open()
+  back.live.ready()
+  assert.deepEqual(read(time).data.receipts.map(r=>r[0]),['game/'+(old.data.revision+3)])
+  const before=back.live.service.now().instant
+  for(let i=1;i<4;i++){
+    assert.ok(back.city.elapse(60,'rest'))
+    assert.equal(back.live.service.now().instant,before+i*3600000)
+    assert.equal(read(time).data.receipts.length,1)
+  }
+})
