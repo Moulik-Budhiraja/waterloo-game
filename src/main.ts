@@ -195,6 +195,7 @@ import type {Campus} from './data.ts'
 import {PetWalk} from './pet-walk.ts'
 import {leadBlocksTravel} from './care.ts'
 import {clamp,wrap} from './geo.ts'
+import {versioned} from './asset-versions.ts'
 
 async function asset(path:string) {
   const r=await fetch(URL_BASE+path)
@@ -213,6 +214,7 @@ async function start(){
   const qa=['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
   const recording=qa&&'__take' in window
   if(recording)Object.assign(window,{captureLoads:T.DefaultLoadingManager})
+  T.DefaultLoadingManager.setURLModifier(versioned)
   const waterloo=new Waterloo()
   const scene=new T.Scene()
   scene.background=new T.Color(0xc0d5e3)

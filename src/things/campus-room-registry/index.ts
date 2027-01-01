@@ -49,7 +49,7 @@ export function validateIndex(m:Manifest,list:Entry[],parent:string,test:boolean
  if(total!==m.total||numbered!==m.numbered)throw Error('Invalid index totals')
 }
 export async function loadFile(key:string,signal:AbortSignal){
- const response=await fetch('/assets/things/'+owner+'/'+key,{signal,cache:'no-cache'})
+ const response=await fetch('/assets/things/'+owner+'/'+key,{signal})
  if(!response.ok||!response.body)throw Error(key+' HTTP '+response.status)
  const reader=response.body.getReader()
  const chunks:Uint8Array[]=[]

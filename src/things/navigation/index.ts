@@ -1,3 +1,4 @@
+import {versioned} from '../../asset-versions.ts'
 import {itinerary} from '../../shift.ts'
 import {Cursor} from './cursor.ts'
 import {Reader} from './reader.ts'
@@ -205,7 +206,7 @@ export class Navigation{
   const filter=(e:Edge)=>!this.bans.get(request.actor)?.has(e.id)&&drive===(e.kind==='turn'||e.kind==='drive')&&(!e.gate||!this.gates.get(e.gate)?.read(request.actor,request.departure,e).denied)&&!this.gates.get(e.id)?.read(request.actor,request.departure,e).denied
   const cacheKey=!remote&&!drive&&!this.gates.size&&!this.owners.size&&!this.bans.size&&!this.changes.size&&request.start.support==='ground'&&request.goal.support==='ground'&&!request.via&&!request.alternatives?JSON.stringify(request):''
   if(cacheKey&&this.recent?.key===cacheKey&&this.recent.route.sections.every(e=>this.clearSection(e,e.a,e.b,request.profile,false)))return this.recent.route
-  const worker=new Worker('/assets/things/navigation/search.js')
+  const worker=new Worker(versioned('/assets/things/navigation/search.js'))
   this.jobs++
   try{
    let edges=remote?[]:this.edges().filter(filter)

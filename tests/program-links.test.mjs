@@ -1,10 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
+import {mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {runInNewContext} from 'node:vm'
+import {brotliDecompressSync,gunzipSync} from 'node:zlib'
 import {registerHooks} from 'node:module'
 import {build} from 'esbuild'
 import {contextDisposals,earlyPrograms} from '../tools/three-disposals.mjs'
 import {pack,version} from '../tools/early-programs.mjs'
+import {seal} from '../tools/build.mjs'
 import {prelink} from '../src/program-links.ts'
 
 const entry=import.meta.resolve('three')
@@ -139,6 +145,30 @@ test('the recorder finds the version that the page asks for',()=>{
   const page=readFileSync(new URL('../index.html',import.meta.url),'utf8').replaceAll('__BUILD__','0123456789ab')
   assert.equal(version(page),'0123456789ab')
   assert.throws(()=>version('<script src="main.js"></script>'))
+})
+
+test('a list recorded after the build is asked for by its own version',async t=>{
+  const root=mkdtempSync(join(tmpdir(),'program-links-')),sha=v=>createHash('sha256').update(v).digest('hex').slice(0,12)
+  t.after(()=>rmSync(root,{recursive:true,force:true}))
+  mkdirSync(join(root,'assets'))
+  const read=name=>readFileSync(join(root,name),'utf8'),pages=[]
+  for(const [name,text] of [['main.js','main'],['main.css','css'],['assets/other.json','other']])writeFileSync(join(root,name),text)
+  for(const list of ['{"build":""}','{"build":"'+sha('main')+'"}']){
+    // The recorder writes its file some time after the build compressed the last one.
+    await new Promise(done=>setTimeout(done,20))
+    writeFileSync(join(root,'assets/programs.json'),list)
+    seal(root)
+    const page=read('index.html'),listed=read('assets/versions.js'),box={};runInNewContext(listed,box)
+    assert.deepEqual({...box.assetVersions['/assets/']},{'other.json':sha('other'),'programs.json':sha(list)})
+    assert(page.includes('assets/versions.js?v='+sha(listed)))
+    assert.equal(version(page),sha('main'))
+    for(const name of ['index.html','assets/versions.js','assets/programs.json']){
+      assert.equal(gunzipSync(readFileSync(join(root,name+'.gz'))).toString(),read(name),name)
+      assert.equal(brotliDecompressSync(readFileSync(join(root,name+'.br'))).toString(),read(name),name)
+    }
+    pages.push(page)
+  }
+  assert.notEqual(pages[0],pages[1])
 })
 
 test('sources that a browser builds differently change nothing but their own cost',async()=>{

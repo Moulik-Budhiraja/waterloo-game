@@ -5,7 +5,6 @@ import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {join,resolve} from 'node:path'
-import {brotliCompressSync,constants,gzipSync} from 'node:zlib'
 import {pathToFileURL} from 'node:url'
 
 // Shaders repeat most of their lines. Keep each run of lines that always
@@ -105,8 +104,8 @@ export async function record(root){
     const build=version(readFileSync(join(root,'index.html'),'utf8'))
     const data=JSON.stringify({build,...pack([...found.values()])}),file=join(root,'assets/programs.json')
     writeFileSync(file,data)
-    writeFileSync(file+'.gz',gzipSync(data,{level:6}))
-    writeFileSync(file+'.br',brotliCompressSync(data,{params:{[constants.BROTLI_PARAM_QUALITY]:5}}))
+    // The page asks for each file by its version, so list the new one.
+    ;(await import('./build.mjs')).seal(root)
     return found.size
   }finally{
     await browser?.close()
