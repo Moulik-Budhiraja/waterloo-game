@@ -1,10 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {cpSync,mkdtempSync,readFileSync,rmSync} from 'node:fs'
+import {cpSync,existsSync,mkdtempSync,readFileSync,rmSync} from 'node:fs'
 import {join} from 'node:path'
 import {pack} from '../tools/things/world-streaming/pack.mjs'
 import {base,packPages} from '../tools/things/building-classification/pages.mjs'
 import {buildings} from '../src/things/building-classification/index.ts'
+import classification from '../src/things/building-classification/thing.ts'
+import {Navigation} from '../src/things/navigation/index.ts'
 import {LocalGround,Session,grid} from '../src/things/world-streaming/ground.ts'
 import {LocalScene} from '../src/things/world-streaming/local.ts'
 import {select,key,WorldStreaming} from '../src/things/world-streaming/index.ts'
@@ -141,6 +143,27 @@ test('all packed cells, cover nibbles, grade cuts and normals match the original
     assert.deepEqual(packed.fixed,legacy.fixed)
     assert.equal(packed.local.fixed,packed.fixed)
   })
+  await t.test('every square around the library and University Shops Plaza opens with its buildings and walking routes',async t=>{
+    // Serve this pack over the committed assets, as the browser checks do.
+    t.mock.method(globalThis,'fetch',async url=>new Response(readFileSync([join(root,url),join('public',url)].find(existsSync))))
+    const errors=[],cleanup=[],ctrl=new AbortController(),world=new WorldStreaming(result.version)
+    t.mock.method(console,'error',e=>errors.push(String(e)))
+    t.after(()=>{ctrl.abort();world.stop();for(const fn of cleanup.reverse())fn()})
+    await world.prepare({x:60,z:60},'start').commit()
+    const {service}=classification.setup({id:'building-classification',signal:ctrl.signal,onCleanup:fn=>cleanup.push(fn),
+      get:id=>id==='world-streaming'?world:{register:()=>()=>{}}})
+    const navigation=new Navigation(world)
+    cleanup.push(()=>navigation.stop())
+    await Promise.all(world.starting)
+    for(const [x,z,first] of [[60,60,'-2_-2'],[-100,-100,'-3_-3'],[160,-350,'-2_-4']]){
+      const {keys}=await world.prepare({x,z},'move').commit()
+      assert.equal(keys[0],first)
+      assert.deepEqual(errors,[])
+      assert.deepEqual(keys.filter(k=>!service.inArea(k)),[])
+      assert(keys.reduce((n,k)=>n+service.inArea(k).length,0)>100)
+      assert(navigation.ready)
+    }
+  })
   const raw=n=>readFileSync('public/assets/'+n)
   const c=JSON.parse(raw('campus.json'))
   c.assembly=JSON.parse(raw('assembly.json'))
@@ -191,6 +214,31 @@ test('a new world version can load the same surveyed footprints without changing
     assert(quad.snapshot().some(row=>row.attributes.legacy===43250626))
     assert.deepEqual(empty.snapshot(),[])
   }finally{quad.dispose();empty.dispose()}
+})
+test('a late provider that cannot load says why, and the area stays whole for everyone else',async t=>{
+  t.mock.method(globalThis,'fetch',async url=>{
+    const key=url.split('/').pop().split('.')[0]
+    return Response.json({schema:1,key,version:'v',covered:true,ground:{bytes:1},bounds:[0,0,256,256]})
+  })
+  const errors=[],attached=new Set(),heard=[]
+  t.mock.method(console,'error',e=>errors.push(String(e)))
+  const w=new WorldStreaming('v')
+  t.after(()=>w.stop())
+  const batch=key=>({publish(){attached.add(key)},rollback(){attached.delete(key)},dispose(){attached.delete(key)},snapshot(){return [key]}})
+  await w.prepare({x:58,z:58},'start').commit()
+  w.register({id:'sound',layer:'props',stage:({key})=>batch(key)})
+  w.register({id:'broken',layer:'footprints',stage({key}){
+    if(key==='0_0')throw Error('Page mismatch '+key)
+    return batch('broken '+key)
+  }})
+  w.on('ready',()=>{if(!Array.isArray(w.sample('0_0','footprints','broken')))throw Error('Missing buildings')})
+  await Promise.all(w.starting)
+  w.on('ready',()=>heard.push(w.current().keys.filter(k=>!Array.isArray(w.sample(k,'props','sound')))))
+  const {keys}=await w.prepare({x:1,z:70},'move').commit()
+  assert.match(errors[0]??'',/stage broken 0_0 Error: Page mismatch 0_0/)
+  assert.deepEqual(errors.slice(1),['Error: Missing buildings'])
+  assert.deepEqual(heard,[[]])
+  assert.deepEqual([...attached].sort(),[...keys].sort())
 })
 test('late providers stage before transfer and abort on disposal',async t=>{
   t.mock.method(globalThis,'fetch',async url=>{
