@@ -464,6 +464,16 @@ test('savings interest carries its fraction, survives a failed close and never r
   const g=await town({db:new Map(f.db)});g.market();g.day('2026-12-20');g.profile();assert.equal(held(g),18251)
   g.day('2026-12-21');g.profile();assert.equal(held(g),18252)
 })
+test('a bank that earned interest still works when its wallet is replaced',async()=>{
+  const q=await town();q.market();q.fund(18250);q.phone({kind:'move',cents:18250})
+  q.day('2026-12-20');q.profile();assert.equal(q.economy.balance(q.savings),18251)
+  q.host.flush();q.host.stop();q.db.delete('waterloo.thing.1.economy')
+  let r=await town({db:q.db});r.clock=q.clock;r.market();r.fund(36500);assert.equal(r.phone({kind:'move',cents:18250}).status,'committed')
+  for(const [n,date,held] of [[2,'2026-12-21',18351],[3,'2026-12-22',18452]]){
+    r.day(date);assert.equal(r.phone({kind:'move',cents:100,n}).status,'committed');assert.equal(r.economy.balance(r.savings),held)
+    r.host.flush();r.host.stop();r=await town({db:r.db});r.day(date);r.market()
+  }
+})
 test('interest arithmetic at zero, one cent, the carry and the largest balance',()=>{
   assert.deepEqual(accrue(0,200,77),[0,77]);assert.deepEqual(accrue(18249,200,0),[0,3649800]);assert.deepEqual(accrue(18250,200,0),[1,0])
   assert.deepEqual(accrue(0,200,3649999),[0,3649999]);assert.equal(accrue(1,1,3649999)[0],1);assert.equal(accrue(1e12,200,0)[0],54794520)

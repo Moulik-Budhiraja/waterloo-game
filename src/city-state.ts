@@ -1,6 +1,8 @@
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
 import {alias,cents,label,original,remember,type History,verbatim} from './things/localized-text-system/city.ts'
 import {recover,paymentCheck} from './things/economy/city.ts'
+import {keepAside} from './things/save-state/aside.ts'
+import {catchUp} from './things/inventory-and-ownership/catch-up.ts'
 import {groceryDebits} from './care.ts'
 import {box,issue,lunchOn,steward,type Stock} from './supply.ts'
 import {account,message,type Account} from './device-market.ts'
@@ -21,7 +23,7 @@ export function unopenedOrder(item?:Item):item is Item{
 }
 export type Memory={riceOrder?:number,pickup?:{day:number,product:string},trust:number,met:boolean,hits:number,relayed?:boolean,lunchReceived?:Product,lunchDay?:number}
 export type IncidentReceipt={participants?:Record<number,string>,id:string,description:string,fine:number,witnesses:number[],victim?:number}
-export type Save=History & {groceryReceipt?:string,paymentSequence?:number,property?:import("./things/inventory-and-ownership/city.ts").Book,phoneAccount?:import('./things/phone-network-and-numbers/account.ts').Ledger,phoneReceipts?:PhoneReceipt[],incidents?:IncidentReceipt[],residentSerial?:number,clockTransaction?:number,supply?:Stock,learning?:import('./learning.ts').Term,notices?:import('./things/email-and-notices/journal.ts').Journal,picnic?:import('./picnic.ts').Picnic,lester?:import('./repairs.ts').Incident,health?:import('./recovery.ts').Episode,employment?:import("./shifts.ts").Roster,devices?:Account,custody?:Receipt,pendingReturn?:Receipt,serial?:number,busDuty?:import("./duty.ts").State,fleet?:import("./fleet.ts").State,transitPass?:{owner:string,valid:boolean},cash:number,jobs:number,owed:number,reports:number,people:Record<number,Memory>,work?:Order,item?:Item,keys:string[],taken:string[]}
+export type Save=History & {repaired?:{city?:'restored'|'restarted'|'lost',wallet?:true},groceryReceipt?:string,paymentSequence?:number,property?:import("./things/inventory-and-ownership/city.ts").Book,phoneAccount?:import('./things/phone-network-and-numbers/account.ts').Ledger,phoneReceipts?:PhoneReceipt[],incidents?:IncidentReceipt[],residentSerial?:number,clockTransaction?:number,supply?:Stock,learning?:import('./learning.ts').Term,notices?:import('./things/email-and-notices/journal.ts').Journal,picnic?:import('./picnic.ts').Picnic,lester?:import('./repairs.ts').Incident,health?:import('./recovery.ts').Episode,employment?:import("./shifts.ts").Roster,devices?:Account,custody?:Receipt,pendingReturn?:Receipt,serial?:number,busDuty?:import("./duty.ts").State,fleet?:import("./fleet.ts").State,transitPass?:{owner:string,valid:boolean},cash:number,jobs:number,owed:number,reports:number,people:Record<number,Memory>,work?:Order,item?:Item,keys:string[],taken:string[]}
 // Crowd numbers that stand for a named resident.
 export const named=new Map<number,string>()
 export function firstName(id:number){
@@ -35,6 +37,18 @@ export function firstName(id:number){
 }
 export const trafficKey=(id:string)=>id.startsWith('driver/')
 export const key='waterloo.city.1'
+function read(text:string|null):Save|undefined{
+  if(!text)return
+  try{
+    const d=JSON.parse(text)
+    if(d.picnic)d.picnic.train=-1
+    if(d.custody&&(!validReceipt(d.custody)||d.custody.remaining<=0))delete d.custody
+    if(d.pendingReturn&&!validReceipt(d.pendingReturn))delete d.pendingReturn
+    // Traffic is regenerated on load. A reassigned driver ID grants no access.
+    for(const field of ['keys','taken'])if(Array.isArray(d[field]))d[field]=d[field].filter((id:string)=>!trafficKey(id))
+    if(Number.isFinite(d.cash)&&d.people&&Array.isArray(d.history)&&Array.isArray(d.keys)&&Array.isArray(d.taken))return d
+  }catch{/* Unreadable */}
+}
 export class CityState {
   food?:import('./things/food-and-drink-items/journal.ts').CityFood
   returns?:import('./renison-exchange.ts').Account
@@ -51,20 +65,59 @@ export class CityState {
   constructor(store?:Pick<Storage,'getItem'|'setItem'>){
     try{
       this.store=store??globalThis.localStorage
-      const raw=this.store?.getItem(key)
-      this.lastCity={text:raw??null}
-      const text=!store&&this.store?recover(this.store,raw??null):raw
-      if(text!==null&&text!==undefined){
+      const raw=this.store?.getItem(key)??null
+      this.lastCity={text:raw}
+      if(raw!==null&&!read(raw)){
         this.invalidWallet=true
-        const d=JSON.parse(text)
-        if(d.picnic)d.picnic.train=-1
-        if(d.custody&&(!validReceipt(d.custody)||d.custody.remaining<=0))delete d.custody
-        if(d.pendingReturn&&!validReceipt(d.pendingReturn))delete d.pendingReturn
-        // Traffic is regenerated on load. A reassigned driver ID grants no access.
-        for(const field of ['keys','taken'])if(Array.isArray(d[field]))d[field]=d[field].filter((id:string)=>!trafficKey(id))
-        if(Number.isFinite(d.cash)&&d.people&&Array.isArray(d.history)&&Array.isArray(d.keys)&&Array.isArray(d.taken)){this.data=d;this.invalidWallet=false}
+        if(store)return
+        let missed=false
+        const reads={getItem:(k:string)=>{try{return this.store!.getItem(k)}catch(e){missed=true;throw e}}}
+        // The wallet keeps the city as it was at the last payment.
+        const copy=read(recover(reads,null))
+        if(copy)this.data=copy
+        this.damaged={raw,copied:!!copy}
+        catchUp(reads,this.data)
+        // Something the repair needs could not be read. Leave the file as it is,
+        // so the next load tries again.
+        if(missed)this.damaged=undefined
+      }else{
+        const text=!store&&this.store?recover(this.store,raw):raw,d=read(text)
+        if(d)this.data=d
+        else this.invalidWallet=text!==null
       }
     }catch{this.invalidWallet=true /* A private session can still play without browser storage. */}
+  }
+  // The file could not be read. Once the wallet can answer for the cash, keep
+  // those bytes aside and save this city in their place. With no copy to go
+  // back to, that is a new city.
+  private damaged?:{raw:string,copied:boolean}
+  replaceDamaged(cashKept:boolean){
+    if(!this.damaged)return
+    const {raw,copied}=this.damaged
+    // Saved with the city until the player has been told. The copy can hold an
+    // earlier notice about the wallet that they never saw.
+    const repaired:Save['repaired']={...this.data.repaired,city:copied?'restored':cashKept?'restarted':'lost'}
+    const text=JSON.stringify({...this.data,repaired})
+    try{
+      if(this.store!.getItem(key)!==raw||!keepAside(this.store!,key,raw))return
+      this.store!.setItem(key,text)
+    }catch{return /* No room. The file stays as it is and the player is warned. */}
+    this.damaged=undefined
+    this.lastCity={text}
+    this.invalidWallet=false
+    this.data.repaired=repaired
+  }
+  // A reopened wallet numbers its payments from the start. Forget the old
+  // count on disk too, or every later save would look older than the city.
+  // False when another tab got there first, so this page's city is out of date.
+  walletReopened(){
+    try{
+      if(!this.lastCity||(this.store?.getItem(key)??null)!==this.lastCity.text)return false
+    }catch{return false}
+    delete this.data.paymentSequence
+    this.lastCity.sequence=0
+    this.save()
+    return true
   }
   residents?:{
     flush:()=>void

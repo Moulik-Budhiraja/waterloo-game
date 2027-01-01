@@ -1,4 +1,5 @@
 import {channel,service} from './service.ts'
+import {keepAside} from './aside.ts'
 import type {Thing} from '../feature-modules/index.ts'
 import {acceptsCheckpoint,checkpointWriter,validate} from '../feature-modules/storage.ts'
 
@@ -96,10 +97,19 @@ export function createStore(entries:readonly Thing[],backend:()=>Backend=()=>loc
     }
     return raw===null?{raw,status:'empty'}:decode(owner,raw)
   }
+  // The owner has another copy to start from. The next save may replace the
+  // damaged bytes, and still refuses if another tab has changed them.
+  function setAside(id:string){
+    const entry=lookup(id)
+    if(entry?.status!=='corrupt'||typeof entry.raw!=='string')return false
+    try{if(!keepAside(backend(),key(id),entry.raw))return false}catch{return false}
+    publish(id,{raw:entry.raw,status:'empty'})
+    return true
+  }
   return {
     connect(signal:AbortSignal){
       signal.addEventListener('abort',()=>{events.clear();warm.clear()},{once:true})
-      return service(signal,owners,lookup,events.watch,decode)
+      return service(signal,owners,lookup,events.watch,decode,setAside)
     },
     read(id:string){
       const owner=owners.get(id)

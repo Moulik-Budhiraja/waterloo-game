@@ -56,6 +56,49 @@ test('guard failures and malformed envelopes protect original until corrected re
     assert.deepEqual(f.db.read(id),row(8))
   }
 })
+test('an owner can start again once the damaged bytes are kept elsewhere, up to three times',()=>{
+  const aside=n=>'waterloo.damaged.'+n+'.'+key
+  const f=fixture('{"version":1'),service=f.db.connect(new AbortController().signal)
+  f.db.read(id)
+  f.quota(true)
+  assert.equal(service.setAside(id),false)
+  f.db.write(id,row(4))
+  assert.equal(f.disk.get(key),'{"version":1')
+  f.quota(false)
+  for(const n of [1,2,3]){
+    const broken='{"version":'+n
+    f.disk.set(key,broken);f.db.read(id)
+    // Loading again before the first save reuses the copy.
+    for(let i=0;i<2;i++){assert.ok(service.setAside(id));f.db.read(id)}
+    assert.ok(service.setAside(id))
+    assert.equal(service.snapshot(id).status,'empty')
+    f.db.write(id,row(n))
+    assert.equal(f.db.status(id),'durable')
+    assert.equal(f.disk.get(aside(n)),broken)
+  }
+  f.disk.set(key,'{"version":4');f.db.read(id)
+  assert.equal(service.setAside(id),false)
+  f.db.write(id,row(5))
+  assert.equal(f.disk.get(key),'{"version":4')
+  assert.equal(f.disk.has(aside(4)),false)
+})
+test('only unreadable records can be set aside, and another tab’s repair is never replaced',()=>{
+  for(const raw of [undefined,JSON.stringify(row(3)),JSON.stringify(row(3,2)),JSON.stringify(row(3,1))]){
+    const f=fixture(raw),service=f.db.connect(new AbortController().signal)
+    f.db.read(id)
+    assert.equal(service.setAside(id),false)
+    assert.equal(service.setAside('unknown'),false)
+    assert.equal(f.writes(),0)
+  }
+  const f=fixture('{'),service=f.db.connect(new AbortController().signal)
+  f.db.read(id)
+  assert.ok(service.setAside(id))
+  const repaired=JSON.stringify(row(8))
+  f.disk.set(key,repaired)
+  f.db.write(id,row(4))
+  assert.equal(f.db.status(id),'conflict')
+  assert.equal(f.disk.get(key),repaired)
+})
 test('migration failure is isolated, conversion never mutates original or repeats after save',()=>{
   const raw=JSON.stringify(row(3))
   let n=0

@@ -8,7 +8,7 @@ import {check,concerns,dateOf,digest,drawer,event,fees,machine,nextDay,note,text
   type Accrual,type Alert,type Card,type Mandate,type Channel,type Data,type Holder,type Line,type Notice,type Outcome,type Terms} from './records.ts'
 import {createResponse,type Carrier,type Clear,type Dispatch,type Start,type Supply,type Take,type Witness} from './response.ts'
 import {opening,type Hours} from './coverage.ts'
-import {advance,allocate,closed,debt,due,interestId,issuers,lineId,lines,postings,releaseClose,sends,statement,taps} from './lending.ts'
+import {advance,allocate,closed,debt,due,interestId,issuers,lineId,lines,posted,postings,releaseClose,sends,statement,taps} from './lending.ts'
 export * from './records.ts'
 
 const id='banking-and-cards'
@@ -157,7 +157,7 @@ export function createBanking(ctx:Context,policy:Policy={}){
     const k=h.person+'\n'+kind
     if(accruals.has(k)||kind!=='savings'&&economy.balance(lineId(h,kind))==='missing')return
     const first=[...outcomes.values()].filter(o=>o.terms.owner===h.person&&o.borrowed?.line===kind).map(o=>o.instant)
-    let row:Accrual|undefined=saved?.accruals?.find(a=>a.person===h.person&&a.kind===kind)??
+    let row:Accrual|undefined=saved?.accruals?.find(a=>a.person===h.person&&a.kind===kind&&posted(economy,a))??
       {person:h.person,kind,closed:dateOf(Math.min(now(),...first)),rest:0,serial:0}
     // A close whose bank row was lost is still in the ledger.
     while(row){accruals.set(k,row);row=closed(economy,row)}

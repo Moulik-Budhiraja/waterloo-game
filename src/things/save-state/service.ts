@@ -17,6 +17,8 @@ export interface SaveState {
   watch(id:string,fn:Listener,mode?:Mode):()=>void
   capture():Result
   inspect(image:unknown):Result
+  /** Let the owner of a corrupt record start again once its bytes are copied elsewhere. */
+  setAside(id:string):boolean
 }
 const sorted=(rows:Slot[]):Image=>({format:1,rows:rows.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)})
 const invalid=(id:string|null=null,status:Issue['status']='format'):Result=>({image:null,issues:[{id,status}]})
@@ -100,13 +102,17 @@ export function channel(){
 }
 
 export function service(signal:AbortSignal,owners:Map<string,Thing>,lookup:(id:string)=>Entry|undefined,
-  watch:SaveState['watch'],decode:(owner:Thing,raw:string)=>Entry):SaveState{
+  watch:SaveState['watch'],decode:(owner:Thing,raw:string)=>Entry,setAside:SaveState['setAside']):SaveState{
   function snapshot(id:string,mode?:Mode){
     signal.throwIfAborted()
     return describe(id,lookup(id),mode)
   }
   return Object.freeze({
     snapshot,
+    setAside(id:string){
+      signal.throwIfAborted()
+      return setAside(id)
+    },
     watch(id:string,fn:Listener,mode?:Mode){
       snapshot(id,mode)
       return watch(id,fn,mode)
