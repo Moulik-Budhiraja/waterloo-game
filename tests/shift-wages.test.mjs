@@ -178,6 +178,123 @@ test('a late sign-in, an overdue break and a late return are all unpaid',t=>{
   }
 })
 
+const clocked=x=>[x.job().phase,x.job().minute,x.job().paid,x.job().attended??0,x.a.city.data.cash]
+test('staying at the till until 18:00 is paid when the break starts',t=>{
+  const x=till(t)
+  x.press('sign-in')
+  serve(x,0)
+  x.live(240)
+  x.reload()
+  assert.deepEqual(clocked(x),['working',1080,0,240,45])
+  x.press('take-meal-break')
+  for(let n=0;n<2;n++){
+    assert.deepEqual(clocked(x),['meal',1110,240,0,117])
+    assert.equal(x.job().reply,'Earned $72.00. The lead covered your 30-minute unpaid break.')
+    assert.equal(x.a.city.data.history.length,1)
+    balanced(x.a)
+    x.reload()
+  }
+  x.press('resume-shift')
+  x.c.customer=9000000021
+  serve(x,0)
+  x.press('work-until-22-00')
+  assert.deepEqual([x.job().phase,x.job().paid,x.job().reliable,x.a.city.data.cash],['finished',450,1,180])
+  assert.deepEqual(x.job().receipts.map(r=>r.minutes),[240,210])
+  balanced(x.a)
+})
+
+test('a break pays only the minutes worked before it',t=>{
+  const x=till(t)
+  x.live(3)
+  x.press('sign-in')
+  serve(x,4)
+  x.c.here=false;x.live(5)
+  x.c.here=true
+  x.press('sign-in')
+  x.live(100)
+  x.c.skipped=true;x.c.minute+=60;syncShift(x.a.city,x.c)
+  x.c.skipped=false
+  x.live(68+7)
+  assert.equal(x.c.minute,1087)
+  x.press('take-meal-break')
+  assert.deepEqual(clocked(x),['meal',1117,172,0,96.6])
+  balanced(x.a)
+  x.press('resume-shift')
+  x.c.customer=9000000021
+  serve(x,3)
+  x.press('work-until-22-00')
+  assert.deepEqual([x.job().paid,x.job().reliable],[172+203,0])
+  balanced(x.a)
+})
+
+test('a break with no order picked up is still unpaid',t=>{
+  const x=till(t)
+  x.press('sign-in','ask-for-order')
+  x.live(240)
+  x.press('take-meal-break')
+  assert.deepEqual(clocked(x),['meal',1110,0,0,45])
+  balanced(x.a)
+})
+
+test('refused wages hold the break until they are paid once',t=>{
+  const x=till(t)
+  x.press('sign-in')
+  serve(x,0)
+  x.live(240)
+  for(let n=0;n<2;n++){
+    x.a.city.money.post=()=>false
+    x.press('take-meal-break')
+    assert.equal(x.job().replyFields[0].key,'shifts.response.wages-refused')
+    assert.deepEqual(clocked(x),['working',1080,0,240,45])
+    balanced(x.a)
+    x.reload()
+  }
+  x.live(3)
+  x.press('take-meal-break')
+  assert.deepEqual(clocked(x),['meal',1113,240,0,117])
+  balanced(x.a)
+})
+
+test('a refused wait takes back the break with its wages',t=>{
+  const a=world(),m=menu(a,'working',3,1080),wait=m.page.waitUntil
+  t.after(a.stop)
+  Object.assign(m.job(),{served:true,attended:240})
+  const now=()=>[m.job().phase,m.job().minute,m.job().paid,m.job().attended,a.city.data.cash]
+  for(let n=0;n<2;n++){
+    m.page.waitUntil=()=>false
+    m.press('shifts.button.take-meal-break')
+    assert.deepEqual(now(),['working',1080,0,240,45])
+    assert.deepEqual(a.city.data.history,[])
+    balanced(a)
+  }
+  m.page.waitUntil=wait
+  m.press('shifts.button.take-meal-break')
+  assert.deepEqual(now(),['meal',1110,240,0,117])
+  balanced(a)
+  const b=a.reload()
+  t.after(b.stop)
+  assert.deepEqual([b.city.data.employment.paid,b.city.data.cash],[240,117])
+  balanced(b)
+})
+
+test('closing the game at any save during the break pays it once',t=>{
+  const shots=[],db=new Map(),x=till(t,world(db))
+  x.press('sign-in')
+  serve(x,0)
+  x.live(240)
+  db.set=function(k,v){Map.prototype.set.call(this,k,v);shots.push(new Map(this));return this}
+  x.press('take-meal-break')
+  assert.ok(shots.length>1)
+  for(const shot of shots){
+    const y=till(t,world(shot))
+    balanced(y.a)
+    y.c.minute=Math.max(1080,y.job().minute)
+    if(y.job().phase==='working')y.press('take-meal-break')
+    assert.deepEqual(clocked(y),['meal',1110,240,0,117])
+    balanced(y.a)
+  }
+})
+
 test('only minutes lived at the till are paid, never a generic wait',t=>{
   const start=Date.parse('2026-12-17T14:00:00-05:00')
   const run=wait=>{

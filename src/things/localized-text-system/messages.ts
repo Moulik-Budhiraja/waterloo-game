@@ -636,6 +636,7 @@ export const messages=[
   message("shifts.response.shift-complete-count-3-on-time","shifts · response",{"count":"count"}," · Shift complete · {count}/3 on time",null),
   message("shifts.response.task-earned-amount","shifts · response",{"task":"literal","amount":"cents"},"{task} · Earned {amount}",null),
   message("shifts.response.the-lead-covered-your-30-minute-unpaid-break","shifts · response",{},"The lead covered your 30-minute unpaid break.",null),
+  message("shifts.response.earned-amount-before-break","shifts · response",{"amount":"cents"},"Earned {amount}. The lead covered your 30-minute unpaid break.","Salaire versé : {amount}. Votre pause non payée de 30 minutes a été couverte."),
   message("shifts.response.dismissed","shifts · response · dismissed",{},"Two missed shifts. Your job ended. Reapply in a week.",null),
   message("shifts.response.value-biryani-please","shifts · response",{"value":"literal"},"{value} biryani, please.",null),
   message("shifts.response.we-need-someone-through-closing-handoff","shifts · response",{},"We need someone through closing handoff.",null),

@@ -258,13 +258,21 @@ export function shiftPage(city:CityState,c:Workplace){
     case 'working':
       screen.push(ref('shifts.screen.pickup-open-count-minutes-worked',{count:s.paid}))
       if(mealDue(s))atTill(fixed('shifts.button.take-meal-break'),()=>{
-        s.ticket=undefined
-        s.served=false
-        delete s.attended
-        advance(s.minute+breakMinutes)
-        if(s.minute===closing){endUnfinished(s);return}
-        s.phase='meal'
-        reply(s,fixed('shifts.response.the-lead-covered-your-30-minute-unpaid-break'))
+        const rest=(s:Roster,message:Reference)=>{
+          s.ticket=undefined
+          s.served=false
+          s.attended=0
+          s.minute+=breakMinutes
+          if(s.minute===closing){endUnfinished(s);return}
+          s.phase='meal'
+          reply(s,message)
+        }
+        // Live minutes that reached 18:00 have no later paid block to join, so the break pays them.
+        if(s.served&&s.attended)pay(fixed('shifts.wage.biryani-till'),s.minute,s.rate,(next,minutes)=>{
+          next.paid+=minutes
+          rest(next,ref('shifts.response.earned-amount-before-break',{amount:minutes*s.rate}))
+        })
+        else rest(s,fixed('shifts.response.the-lead-covered-your-30-minute-unpaid-break'))
       })
       else if(s.served)atTill(s.meal?fixed('shifts.button.work-until-22-00'):fixed('shifts.button.work-until-18-00'),()=>{
         const end=s.meal?closing:1080
