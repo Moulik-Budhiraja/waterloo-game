@@ -137,7 +137,8 @@ export function advance(s:State,dt:number,dist:number[],forward:boolean,near:boo
  if(s.phase==='taking'||s.phase==='finishing'||s.phase==='pending'){
   const target=s.phase==='taking'?0:meeting(s.t,far)
   const next=Math.min(target,s.mina+dt)
-  if(!clear(next))return
+  // Nobody moves to hand over the lead at the start, so a bystander cannot block it.
+  if(s.phase!=='taking'&&!clear(next))return
   const travel=next-s.mina
   s.mina=next
   if(next!==target||!aligned)return

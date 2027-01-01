@@ -18,6 +18,7 @@ const dt=.01
 
 // The shipped models, walk and lead grip on flat ground, in the order the
 // game updates them: step, pose the player, draw the pair, then the grips.
+// The controller poses a player the walk has let go of once more, last.
 function outing(t){
   const storage=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
   Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>null,setItem(){}}})
@@ -37,12 +38,14 @@ function outing(t){
   const grips=bindLegacy({city:{life:{pets}},player,people,avatar,physics:phys,onCleanup(){}},{get(){}},{cancel(){}},()=>undefined)
   player.teleport(696.05,0,447.5,-.95)
   const s=pets.s,palm=o=>o.bones.HandL.localToWorld(new Vector3(0,-.064,-.018))
-  const walk={pets,s,grips,forward:0,last:undefined,worst:{}}
+  const walk={pets,s,grips,phys,people,player,avatar,forward:0,last:undefined,worst:{}}
   walk.frame=()=>{
-    if(!pets.step(dt,player,walk.forward,690)){player.elapsed+=dt;player.moving=0}
+    const held=pets.step(dt,player,walk.forward,690)
+    if(!held){player.elapsed+=dt;player.moving=0}
     avatar.pose(player,()=>0)
     pets.draw(player)
     grips.update(dt)
+    if(!held)avatar.pose(player,()=>0)
     for(const o of [avatar,pets.owner]){o.group.updateMatrixWorld(true);recordBody(o.body,player.elapsed)}
     const [model,line]=pets.slots[0].root.children,ends=line.geometry.attributes.position
     assert(line.visible&&pets.owner.group.visible)
@@ -111,4 +114,42 @@ test('a lead knocked from the hand falls and is picked up without a jump',t=>{
   w.until(()=>w.s.phase==='covered'&&!w.s.release);w.run(100)
   assert.equal(w.s.end,undefined)
   w.smooth()
+})
+
+test('someone standing beside Fern does not hold up taking the lead',t=>{
+  const w=outing(t)
+  w.take();w.until(()=>w.s.reach>.7)
+  const {x,z}=w.pets.at(0),{dog}=w.last,mina=w.pets.owner.group.position.clone()
+  w.people.selected.push({x:x+.3,z,actor:{person:{group:{visible:true}}}})
+  w.run(150)
+  assert.equal(w.s.phase,'walking')
+  assert(w.pets.offer(w.player))
+  // Nobody moves in this exchange, and Fern still waits for a clear path after it.
+  w.act('check');w.forward=1;w.run(60)
+  assert(w.s.t===0&&w.last.dog.equals(dog)&&w.pets.owner.group.position.equals(mina))
+  w.people.selected.pop();w.run(60)
+  assert(w.s.t>.5)
+  w.smooth()
+})
+
+test('an obstacle for one frame late in the reach draws both arms back',t=>{
+  const w=outing(t)
+  w.take();w.until(()=>w.s.reach>1.3)
+  w.phys.blocked=()=>true;w.frame();w.phys.blocked=()=>false
+  assert.equal(w.s.phase,'waiting')
+  w.run(150)
+  assert.equal(w.s.reach,0)
+  w.smooth()
+})
+
+test('the player walks freely again once Fern is hurt on a walk',t=>{
+  const w=outing(t)
+  w.take();w.handed();w.act('check')
+  w.forward=1;w.run(70)
+  w.people.dogs.available=()=>false
+  for(let i=0;i<60;i++){
+    assert(!w.pets.step(dt,w.player,0,690))
+    w.player.elapsed+=dt;w.pets.draw(w.player)
+  }
+  assert(w.avatar.feet.steady<w.player.elapsed)
 })

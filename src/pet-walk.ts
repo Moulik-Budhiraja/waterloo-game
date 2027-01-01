@@ -376,7 +376,12 @@ export class PetWalk{
    const dist=Math.hypot(start.hx-p.x,start.hz-p.z),f=Math.min(1,dt*1.25/(dist||1))
    const x=p.x+(start.hx-p.x)*f,z=p.z+(start.hz-p.z)*f
    const yaw=p.heading+wrap(start.a-p.heading)*Math.min(1,dt*6)
-   if(phys.blocked(x,phys.plan.floor(x,z)+.06,z,.28,1.65)){this.leave();return false}
+   if(phys.blocked(x,phys.plan.floor(x,z)+.06,z,.28,1.65)){
+    this.leave()
+    if(!s.reach)return false
+    p.elapsed+=dt
+    return true
+   }
    p.teleport(x,phys.plan.floor(x,z),z,yaw)
    p.elapsed+=dt;p.moving=blend(p.moving,dist>.01);p.phase+=dt*4.85*p.moving
   }
@@ -405,7 +410,7 @@ export class PetWalk{
   // Travel takes the player out of an exchange at once.
   if(s.phase==='waiting'&&!this.near(p,0))s.reach=0
   // Cover the first steps after control returns too.
-  if(this.avatar.feet&&(['taking','walking','pending','finishing'].includes(s.phase)||s.release||s.reach))this.avatar.feet.steady=p.elapsed+.5
+  if(this.available()&&this.avatar.feet&&(['taking','walking','pending','finishing'].includes(s.phase)||s.release||s.reach))this.avatar.feet.steady=p.elapsed+.5
   for(const slot of this.slots)if(slot)slot.root.visible=false
   if(!this.open&&s.phase==='idle'||s.phase==='held'||s.phase==='transit')return
   const q=this.at(s.t),m=this.at(s.mina)
