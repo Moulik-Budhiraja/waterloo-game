@@ -3,9 +3,10 @@ import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import {createRules,accepts as sportsSave} from '../sports-rules/index.ts'
 import {createCalendar,squad} from '../sports-rules/fixtures.ts'
+import {guard} from '../sports-rules/court.ts'
 import {resolve} from '../localized-text-system/index.ts'
 import {CityState} from '../../city-state.ts'
-import {edition,project,through} from './edition.ts'
+import {edition,matchId,project,through} from './edition.ts'
 import {createResults,accepts} from './index.ts'
 import {probe,outlets} from './qa.ts'
 import {today,about} from './scores.ts'
@@ -330,6 +331,108 @@ test('a goal put in by hand counts the same after the page is lost',()=>{
   assert.deepEqual(back.service.plays(one),t.service.plays(one))
   assert.deepEqual(back.service.snapshot(one),t.service.snapshot(one))
 })
+test('a change that the rules refuse leaves the rest of the game as it was',()=>{
+  const games=[find(one),derby,...edition.games.filter(g=>g.sport==='womens-volleyball').slice(0,6)],refused={resume:0,substitute:0,umpire:0}
+  for(const game of games)for(const what of Object.keys(refused))for(const m of [12,34,45,56]){
+    const at=x=>game.start+x*minute,status={},seen=[],worlds=[false,true].map(no=>{
+      const t=trial([game],game.start-1000),match=()=>t.engine.service.match(matchId(game))
+      for(const x of [game.start-1000,game.start,at(m)])t.step(x)
+      const s=match().snapshot()
+      if(no&&['live','dead','break'].includes(s.phase)){
+        const umpire=what==='umpire'&&t.engine.service.officiate('job',s.id)
+        status[what]=what==='resume'?match().resume():umpire?umpire.call(s.line.a.active[0],'foul').status:match().substitute('nobody')
+        if(umpire)umpire.release()
+      }
+      t.step(at(m)+1000)
+      // Something that counts comes after it.
+      t.step(at(m+9))
+      const {line}=match().snapshot()
+      seen.push(match().substitute(line.a.active[0]))
+      t.step(at(m+9)+1000)
+      return t
+    })
+    // A call that an umpire may make changes the game, of course.
+    if(!status[what]||status[what]==='committed')continue
+    refused[what]++
+    worlds.push(trial([game],at(m+9)+1000,{save:worlds[1].dump()}))
+    for(const t of worlds)t.step(at(12*60))
+    assert.equal(seen[0],seen[1])
+    const [plain,...others]=worlds.map(t=>[t.service.plays(game.id),t.service.snapshot(game.id)])
+    assert(plain[0].length>2)
+    for(const x of others)assert.deepEqual(x,plain,[game.id,what,m].join())
+  }
+  assert(Object.values(refused).every(Boolean),JSON.stringify(refused))
+})
+test('a ground that was closed before the world was saved opens again, but not for a game that the league has stopped',()=>{
+  const game=find(one),at=m=>game.start+m*minute,end=at(12*60)
+  const bind=t=>{let gate;const stop=t.service.bindVenue('owner',{venue:game.venue,connect(g){gate=g}});return {...gate,stop}}
+  const league=(t,action)=>t.amend({provider:'ohl',receipt:action+t.service.now(),expected:t.service.snapshot(one).revision,id:one,reason:'Ice',action}).status
+  const start=()=>{const t=trial([game],game.start-1000);for(const x of [game.start-1000,game.start,at(20)])t.step(x);return t}
+  const load=(t,m)=>{const back=trial([game],at(m),{save:t.dump()});back.step(at(m));return back}
+  const phase=t=>t.service.snapshot(one).phase
+  for(const how of ['clearance','owner goes away']){
+    let t=start()
+    assert.equal(bind(t).closure('Flood'),true)
+    t.step(at(25));t=load(t,25);t.step(at(200))
+    const gate=bind(t)
+    assert.equal(phase(t),'suspended')
+    if(how==='clearance'){assert.equal(gate.clearance(),true);assert.equal(gate.clearance(),false)}else gate.stop()
+    t.step(end)
+    assert.equal(phase(t),'final',how)
+  }
+  for(const loaded of [false,true]){
+    let t=start(),gate=bind(t)
+    assert.equal(league(t,'suspend'),'committed')
+    assert.equal(gate.closure('Flood'),true)
+    t.step(at(25))
+    if(loaded){t=load(t,25);gate=bind(t)}
+    assert.equal(gate.clearance(),!loaded)
+    gate.stop()
+    t.step(at(26));t.step(end)
+    assert.equal(phase(t),'suspended','the league has not let it go on')
+    assert.equal(league(t,'resume'),'committed')
+    t.step(end+12*60*minute)
+    assert.equal(phase(t),'final')
+  }
+  // It was closed before the start, and nobody says so after the load. What stops the game later is another matter.
+  let t=trial([game],game.start-1000)
+  t.step(game.start-1000)
+  assert.equal(bind(t).closure('Flood'),true)
+  t.step(at(5));t=load(t,5);t.step(at(10))
+  assert.equal(t.engine.service.match(one).suspend('danger'),'committed')
+  t.step(end)
+  assert.equal(phase(t),'final')
+})
+test('people at the court do not let a game go on that its league or the ground has stopped',()=>{
+  const game=edition.games.find(g=>g.sport==='mens-basketball'),id=matchId(game)
+  for(const who of ['league','ground','nobody']){
+    const t=trial([game],game.start-1000),match=()=>t.engine.service.match(id)
+    for(const x of [game.start-1000,game.start,game.start+20*minute])t.step(x)
+    let gate
+    t.service.bindVenue('owner',{venue:game.venue,connect(g){gate=g}})
+    if(who==='league')assert.equal(t.amend({provider:'oua',receipt:'s',expected:t.service.snapshot(game.id).revision,id:game.id,reason:'Floor',action:'suspend'}).status,'committed')
+    else if(who==='ground')assert.equal(gate.closure('Flood'),true)
+    else assert.equal(match().suspend('danger'),'committed')
+    const safe=guard({physics:{}},()=>false)
+    for(let s=0;s<180;s++){t.step(t.service.now()+500);safe(match(),.5)}
+    assert.equal(match().snapshot().phase==='suspended',who!=='nobody',who)
+  }
+})
+test('a game that is awarded before its start keeps its only play',()=>{
+  for(const game of [edition.games.filter(g=>g.competition==='ohl')[30],derby]){
+    const older=edition.games.filter(g=>g.competition==='ohl'&&g.start<game.start-86400000).slice(0,14),rows=[...older,game],t=trial(rows,older[0].start-1000)
+    t.step(older[0].start-1000);t.step(game.start-3600000)
+    assert.equal(t.amend({provider:'league',receipt:'x',expected:0,id:game.id,reason:'No show',action:'forfeit',side:'b'}).status,'committed')
+    t.step(game.start)
+    const look=t=>[t.service.snapshot(game.id),t.service.plays(game.id),t.service.report(game.id,'radio')],was=look(t)
+    assert.deepEqual([was[0].decision,was[0].serial,was[1].length,was[2].play],['default',1,1,was[1][0].id])
+    const back=trial(rows,game.start,{save:t.dump()})
+    assert.deepEqual(look(back),was)
+    // Only the last twelve games that were read stay in memory.
+    for(const f of older)t.service.plays(f.id)
+    assert.deepEqual(look(t),was)
+  }
+})
 test('an abandoned attempt can be read after the game is booked again',()=>{
   const day=86400000
   for(const game of [find(one),derby]){
@@ -363,7 +466,48 @@ test('an abandoned attempt can be read after the game is booked again',()=>{
       t.step(start+4*day)
       assert.deepEqual(t.service.plays(id),back.service.plays(id))
     }
+    // One that is damaged costs nothing but itself.
+    for(const harm of [v=>{v.tape[0]=v.tape[0].slice(0,3)},v=>{delete v.size},v=>{delete v.final},v=>{v.fixture.date=null},v=>{v.seen={}},()=>null]){
+      const hurt=structuredClone(save),l=hurt.results.ledger.find(l=>l[0]===id)[1],copy=structuredClone(l.voided[0])
+      l.voided=[harm(copy)===null?null:copy,l.voided[0]]
+      assert(accepts(hurt.results),String(harm))
+      assert.deepEqual(look(trial([game],at(120),{save:hurt})),was)
+    }
   }
+})
+test('a game that is booked again keeps its plays while older games are read',()=>{
+  const day=86400000,all=edition.games.filter(g=>g.competition==='ohl'),game=all[40],older=all.slice(0,14),t=trial([...older,game],older[0].start-1000),{service}=t
+  const decide=x=>t.amend({provider:'ohl',receipt:x.action,expected:service.snapshot(game.id).revision,id:game.id,reason:'Ice',...x}).status
+  for(const x of [older[0].start-1000,game.start+20*minute])t.step(x)
+  assert.equal(decide({action:'abandon'}),'committed')
+  t.step(game.start+40*minute)
+  assert.equal(decide({action:'replay',date:new Date(game.start+2*day).toISOString().slice(0,10),minute:game.minute}),'committed')
+  const {start}=service.fixture(game.id)
+  t.step(start);t.step(start+45*minute)
+  const was=[service.plays(game.id),service.snapshot(game.id)]
+  assert(was[0].length>1)
+  for(const f of older)service.plays(f.id)
+  t.step(start+45*minute)
+  assert.deepEqual([service.plays(game.id),service.snapshot(game.id)],was)
+})
+test('whoever waits gets the ground when the next in line is called off before it has begun',()=>{
+  const start=derby.start,rows=[derby,...['b','c','d'].map((n,i)=>like(derby,n,{start:start+(i+1)*minute}))],[a,b,c,d]=rows.map(f=>f.id)
+  for(const extra of [{action:'postpone'},{action:'cancel'},{action:'move',date:'2026-10-09',minute:900}]){
+    const t=trial(rows,start-1000),{service}=t
+    const decide=(id,x)=>t.amend({provider:'oua',receipt:id+x.action,expected:service.snapshot(id).revision,id,reason:'Injury',...x}).status
+    for(const x of [start-1000,start+60*minute])t.step(x)
+    assert.deepEqual([decide(a,{action:'abandon'}),decide(b,extra)],['committed','committed'])
+    t.step(start+24*60*minute)
+    assert.equal(service.plays(c)[0]?.at,start+60*minute,extra.action)
+    assert.equal(service.plays(d)[0]?.at,service.snapshot(c).instant)
+  }
+  // One that still stands in line has no turn to give away, whatever the games are called.
+  const line=[derby,...['z','y','x'].map((n,i)=>like(derby,n,{start:start+(i+1)*minute}))],[one,two,three,four]=line.map(f=>f.id),t=trial(line,start-1000),{service}=t
+  for(const x of [start-1000,start+60*minute])t.step(x)
+  for(const [id,action] of [[one,'abandon'],[three,'cancel']])
+    assert.equal(t.amend({provider:'oua',receipt:id,expected:service.snapshot(id).revision,id,reason:'Injury',action}).status,'committed')
+  t.step(start+24*60*minute)
+  assert.deepEqual([two,four].map(id=>service.plays(id)[0].at),[one,two].map(id=>service.snapshot(id).instant))
 })
 test('what is kept of abandoned attempts has an end',()=>{
   const day=86400000,game=find(one),years=[game,project([game],2027)[0],project([game],2028)[0]].map(f=>({...f,status:'scheduled'})),t=trial(years,first-1000),{service}=t

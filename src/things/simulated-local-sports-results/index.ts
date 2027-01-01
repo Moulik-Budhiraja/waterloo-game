@@ -33,7 +33,9 @@ type Voided=Readonly<{until:number,attempt:number,offset:number,fixture:Pick<Fix
 type Version={until:number,final:Final,note:Note,from:number,tail:readonly Entry[],offset:number,receipt:string,reason:string,source:string}
 type Hold={cause:'storm'|'danger'|'operator',since:number,reason?:string
   /** It had not begun. */
-  early?:true}
+  early?:true
+  /** The league stopped it, and not whoever runs the ground. */
+  league?:true}
 type Look=readonly [revision:number,instant:number]
 export type Attendance=Readonly<{first:Look,last:Look}>
 type Shelf=readonly [id:string,champion:string|null,rows:readonly Row[]]
@@ -59,7 +61,7 @@ export function accepts(value:unknown):value is Save{
     Array.isArray(v.aliases)&&v.aliases.every(a=>Array.isArray(a)&&a.length===2&&a.every(x=>typeof x==='string'))&&
     (v.through===undefined||whole(v.through))&&rows(v.notes,object)&&rows(v.tapes,t=>Array.isArray(t)&&t.every(validEntry))&&
     rows(v.ledger,l=>object(l)&&whole(l.attempt,l.offset)&&Number(l.attempt)>0&&Number(l.offset)>=0&&words(l.status,l.reason,l.date)&&[l.minute,l.start].every(n=>n===undefined||whole(n))&&
-      (l.voided===undefined||Array.isArray(l.voided)&&l.voided.every(x=>Array.isArray(x)||validVoided(x))))&&
+      (l.voided===undefined||Array.isArray(l.voided)))&&
     rows(v.versions,l=>Array.isArray(l)&&l.every(x=>object(x)&&whole(x.until,x.from,x.offset)&&validFinal(x.final)&&object(x.note)&&Array.isArray(x.tail)&&x.tail.every(validEntry)&&typeof x.receipt==='string'))&&
     (v.receipts===undefined||Array.isArray(v.receipts)&&v.receipts.every(r=>typeof r==='string'))&&
     rows(v.attended,validLook)&&
@@ -107,8 +109,8 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
   const recent=new Set<string>()
   const ledger=new Map<string,Ledger>(saved?.ledger??[]),versions=new Map<string,readonly Version[]>(saved?.versions??[])
   const notes=new Map<string,Note>(saved?.notes??[]),tapes=new Map<string,readonly Entry[]>(saved?.tapes??[])
-  // At first only the last score was kept of them.
-  for(const b of ledger.values())if(b.voided)b.voided=b.voided.filter(object)
+  // At first only the last score was kept of them. One that cannot be read does not cost the rest of the record.
+  for(const b of ledger.values())if(b.voided)b.voided=b.voided.filter(validVoided)
   const receipts=new Set<string>(saved?.receipts??[]),attended=new Map<string,Attendance>(saved?.attended??[])
   const holds=new Map<string,Hold>(saved?.holds??[]),brackets=new Map<string,Bracket>(saved?.brackets??[])
   const shelf=new Map((saved?.shelf??[]).map(s=>[s[0],s] as const))
@@ -199,10 +201,10 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
     const line=(k:Side)=>({active:d.sides[k].players.slice(0,r.players[1]),bench:d.sides[k].players.slice(r.players[1])})
     return {at:f.start,state:gather(r,initial({a:line('a'),b:line('b')},r),f.start,f.start)}
   }
-  /** Whether a game that was worked out again is the one that was played. */
-  function stands(log:readonly Mark[],final:Final,size:number|undefined){
-    const last=log.at(-1)
-    return last?.at===final.at&&last.state.score.a===final.score[0]&&last.state.score.b===final.score[1]&&log.length===size
+  /** A game that was worked out again, if it is the one that was played. One that never began is only its end. */
+  function proved(all:Mark[],final:Final,size:number|undefined){
+    const log=size===1?all.slice(-1):all,last=log.at(-1)
+    return last?.at===final.at&&last.state.score.a===final.score[0]&&last.state.score.b===final.score[1]&&log.length===size?log:[]
   }
   // Recover an unchanged historical script lazily. Never expose the suffix.
   function history(f:Fixture):Mark[]{
@@ -219,7 +221,8 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
       log=[first,{at:holds.get(f.id)?.since??through,state:{...Object.fromEntries(keys.map(k=>[k,s[k as keyof typeof s]])),at:s.instant} as State}]
     }else log=tape?unpack(sports.rules(f.rules)!,first,tape,(base,by,i)=>run(f,base,by,i))??[]:[first,...run(f,first.state,{from:first.state.at,world:f.start},0)]
     if(final){
-      if(!stands(log,final,sizes.get(f.id)))return []
+      log=proved(log,final,sizes.get(f.id))
+      if(!log.length)return []
       trim(f.id)
     }
     logs.set(f.id,log)
@@ -241,7 +244,7 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
       let log=logs.get(id)
       if(!log){
         log=v.size?unpack(sports.rules(f.rules)!,opening(g),v.tape,(base,by,i)=>run(g,base,by,i,v.attempt))??[]:[]
-        logs.set(id,log=stands(log,v.final,v.size)?log:[]);trim(id)
+        logs.set(id,log=proved(log,v.final,v.size));trim(id)
       }
       return log
     }
@@ -312,8 +315,8 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
     const queue=queues.get(key)??[]
     if(!taken.has(key))while(queue.length&&!free(queue.shift()!,at));
   }
-  function hold(f:Fixture,cause:Hold['cause'],at:number,reason?:string){
-    holds.set(f.id,{cause,since:at,...(reason?{reason}:{})});plan=undefined
+  function hold(f:Fixture,cause:Hold['cause'],at:number,reason?:string,league?:true){
+    holds.set(f.id,{cause,since:at,...(reason?{reason}:{}),...(league?{league}:{})});plan=undefined
     if(desk?.suspend(current(f),at)==='committed')return true
     holds.delete(f.id);exempt.add(f.id)
     return false
@@ -370,9 +373,10 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
     sizes.set(f.id,log?.length??0)
     if(log){
       remark(f,log.at(-1)!.state)
-      if(plain(log))tapes.delete(f.id)
+      if(log.length>1&&plain(log))tapes.delete(f.id)
       else{
-        const tape=pack(log)
+        // An award before the start is kept as what it changed.
+        const tape=pack(log.length>1?log:[opening(f),...log])
         if(JSON.stringify(tape).length<=longest)tapes.set(f.id,tape);else{tapes.delete(f.id);sizes.set(f.id,0)}
       }
       trim(f.id)
@@ -579,6 +583,7 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
     owns:id=>byId.has(id)||groups.has(id)||repeat.test(id)&&!!fixture(id),
     canonical:id=>{const f=fixture(id);return f?current(f):id},
     definition,profile,receipt,results:outcomes,intervene:options.intervene,sighted,
+    held:id=>{const f=fixture(id);return !!f&&(holds.get(f.id)?.cause==='operator'||!!venues.get(f.venue)?.closed)},
     attach(d){desk=d},
     archive:()=>[...finals.values()],
     recorded:id=>finals.get(fixture(id)?.id??''),
@@ -621,6 +626,8 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
         return wait('venue')
       }
       if(exposed(f)&&sky.state(at)){holds.set(f.id,{cause:'storm',since:at,early:true});plan=undefined;return wait('storm')}
+      // What held up its start before a load does not any more.
+      if(holds.get(f.id)?.early)holds.delete(f.id)
       taken.set(key,f.id)
       return true
     },
@@ -850,16 +857,16 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
           if(start<=cursor)return 'late'
           to={date:a.date,minute:a.minute,start,status:f.inferred?'provisional':'scheduled'}
         }
-        const early=holds.delete(f.id)
+        // It was to have the ground as soon as the storm or the closure was over, or has just been given it.
+        const first=holds.delete(f.id)||f.status==='delayed'&&![...queues.values()].some(ids=>ids.includes(f.id))
         for(const [key,ids] of queues)queues.set(key,ids.filter(id=>id!==f.id))
-        // It was to have the ground as soon as the storm or the closure was over.
-        if(early)admit(ground(f),cursor)
+        if(first)admit(ground(f),cursor)
         const row=schedule(f,{...to,reason:a.reason})
         if(a.action==='move')insert(f.id,row.start)
         else follow(league(f),cursor)
         return 'committed'
       }
-      case 'suspend':return !playing?final?'late':'invalid':holds.has(f.id)?'duplicate':hold(f,'operator',cursor,a.reason)?'committed':'invalid'
+      case 'suspend':return !playing?final?'late':'invalid':holds.has(f.id)?'duplicate':hold(f,'operator',cursor,a.reason,true)?'committed':'invalid'
       case 'resume':return !playing||!holds.has(f.id)?final?'late':'invalid':venues.get(f.venue)?.closed?'invalid':release(f,cursor)?'committed':'invalid'
       case 'abandon':return !playing?final?'late':'invalid':desk!.abandon(current(f),cursor)
       case 'forfeit':return final?'late':!['a','b'].includes(a.side)||f.start>cursor+day?'invalid':desk!.forfeit(current(f),a.side,cursor)
@@ -874,6 +881,8 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
         b.voided=all
         b.offset+=Math.max(1,sizes.get(f.id)??0);b.attempt++
         for(const m of [finals,sizes,tapes,logs,notes,attended,inputs] as Map<string,unknown>[])m.delete(f.id)
+        // It is not an old game any more.
+        recent.delete(f.id)
         schedule(f,{date:a.date,minute:a.minute,start,status:'scheduled',reason:a.reason})
         insert(f.id,start)
         return 'committed'
@@ -898,6 +907,8 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
     const mine={owner:name,closed:null as string|null},gate=name+'/gate'
     venues.set(venue,mine);outside.clear();plan=undefined
     const live=()=>!stopped&&venues.get(venue)===mine,at=(id:string)=>{const f=live()?fixture(id):null;return f?.venue===venue?f:null}
+    /** The games that wait for this ground to open. Those that the league has stopped do not. */
+    const shut=()=>[...holds].filter(([id,h])=>h.cause==='operator'&&!h.league&&byId.get(id)!.venue===venue)
     function departure(id:string,person:string){
       const f=at(id)
       if(!f)return false
@@ -926,9 +937,10 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
         return true
       },
       clearance(){
-        if(!live()||!mine.closed)return false
+        // A ground that was closed before a load is not known to be closed any more, but its games still wait.
+        if(!live()||!mine.closed&&!shut().length)return false
         mine.closed=null
-        for(const [id,h] of [...holds]){const f=byId.get(id)!;if(f.venue===venue&&h.cause==='operator')release(f,cursor)}
+        for(const [id] of shut())release(byId.get(id)!,cursor)
         flush()
         return true
       }
@@ -938,7 +950,7 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
       for(const [id,all] of gates)if(all.has(gate))departure(id,'player')
       venues.delete(venue);outside.clear();plan=undefined
       // Nobody is left to clear the ground, so the game waits like one that nobody speaks for.
-      if(mine.closed)for(const [id,h] of holds)if(byId.get(id)!.venue===venue&&h.cause==='operator')holds.set(id,{...h,cause:'danger',since:cursor})
+      for(const [id,h] of shut()){holds.set(id,{...h,cause:'danger',since:cursor});dirty=true}
       stop?.()
     }
   }

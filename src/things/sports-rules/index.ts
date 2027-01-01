@@ -155,6 +155,8 @@ export interface Competition {
   act?(at:number):void
   /** Whether the ground is free. Otherwise the game is due again later. */
   clear?(id:string,at:number):boolean
+  /** Whether only the league or whoever runs the ground may let a stopped match go on. */
+  held?(id:string):boolean
   /** The score strip shows this match to somebody who can see it, or no match any more. */
   sighted?(id:string|null):void
 }
@@ -759,6 +761,8 @@ export function createRules(options:{now:()=>number,saved?:unknown,
   function change(m:Live,fn:(s:State)=>State|'late'|'invalid'):Status{
     if(stopped)return 'disposed'
     if(over(m.state.phase))return 'late'
+    // What the rules refuse leaves the script as it is.
+    if(m.list){const test=fn(pass(m.rules,m.state,m.now));if(typeof test==='string')return test}
     byHand(m)
     reach(m,m.now)
     if(over(m.state.phase))return 'late'
@@ -955,8 +959,11 @@ export function createRules(options:{now:()=>number,saved?:unknown,
       call(person:string,kind:'foul'|Grade){
         const no=off(),side=text(person)&&lineOf(m,person)
         if(no||!side||kind!=='foul'&&!grades.includes(kind))return {status:no??'invalid',call:null}
-        byHand(m)
         const c=recent(person),right=!!c?.real,grade=kind==='foul'?c?.real??'common':kind
+        // The same goes for a call, and a script has no contact that it could be about.
+        const test=m.list&&reduce(m.rules,pass(m.rules,m.state,m.now),{source:owner,serial:1,instant:m.now,kind:'contact',actor:person,data:{foul:grade}})
+        if(typeof test==='string')return {status:test,call:null}
+        byHand(m)
         const status=c?whistle(m,c,grade,m.now):own(m,person,undefined,{foul:grade})
         if(status!=='committed')return {status,call:null}
         if(c)c.judged=true
@@ -1125,7 +1132,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,
       rate:(by:string,points:0|1|2)=>rate(m,by,points),
       // A storm may hold up a ball game on grass for half an hour. On a street a car goes by whenever it does.
       suspend:(_reason:string)=>change(m,s=>suspend(s,attached(m.def.id)?year:m.rules.sport==='slo-pitch'?30*60000:m.rules.sport==='ball-hockey'&&!m.rules.organised?year:undefined)),
-      resume:()=>change(m,resume),
+      resume:()=>attached(m.def.id)?.held?.(m.def.id)?'invalid':change(m,resume),
       intent(p:string){
         const {x,y,z,yaw,length,width}=def.place,o=spot(m.rules,m.state,p,length,width),c=Math.cos(yaw),s=Math.sin(yaw)
         return o&&freeze({match:def.id,side:o.side,act:o.act,x:x+o.u*c+o.v*s,y,z:z-o.u*s+o.v*c})
