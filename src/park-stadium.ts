@@ -294,7 +294,9 @@ function scoreboard(site:CampusProps){
         m.face(x+u,7.28+y,.509,u?.146:.917,u?.879:.15,lit?0xffae36:0x372a27,lit?LIGHT:0)
       }
     }
-    digit(-6.409,Math.trunc(score/10)%10);digit(-4.769,score%10)
+    // A third digit fits between the edge and the divider. The practice ends at 999.
+    const home=String(Math.min(999,score)).padStart(2,'0'),middle=home.length>2?-5.66:-5.589
+    for(const [i,n] of [...home].entries())digit(middle+(i-(home.length-1)*.5)*1.64,Number(n))
     digit(4.769,0);digit(6.409,0)
     digits.geometry.dispose();digits.geometry=m.geometry()
     digits.userData.score=score

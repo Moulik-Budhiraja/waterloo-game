@@ -35,7 +35,15 @@ test('Granite blocks only the moving stone and allows replay as soon as it stops
   approach(first)
   assert.equal(offer(),first)
   deliver()
-  advance(349) // The shared 5.8 s cooldown has expired, but this stone is sliding.
+  // The next sheet is free as soon as the player has let go.
+  approach(adjacent)
+  advance(120)
+  assert.notEqual(offer(),adjacent)
+  advance(12)
+  assert.equal(offer(),adjacent)
+  approach(first)
+  assert.notEqual(offer(),first)
+  advance(349-132) // The shared 5.8 s cooldown has expired, but this stone is sliding.
   const moving=stone.position.clone()
   assert.ok(moving.distanceTo(start)>25)
   assert.notEqual(offer(),first)

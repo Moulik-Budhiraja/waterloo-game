@@ -242,6 +242,10 @@ export function poolTable(r:Room,x:number,z:number,yaw:number,exercise=false,fel
       race.advance(t-Math.max(before,strike),sound)
       paint()
     }
-    if(t>12||t>1&&race.balls.every(b=>b.fall?b.fall>.211:b.vx===0&&b.vz===0)){t=-1;sound=undefined}
+    if(t>12||t>1&&race.balls.every(b=>b.fall?b.fall>.211:b.vx===0&&b.vz===0)){
+      t=-1;sound=undefined
+      // The drill is set up again for the next shot. A broken rack stays as it lies.
+      if(exercise){race.reset(true);paint()}
+    }
   })
 }

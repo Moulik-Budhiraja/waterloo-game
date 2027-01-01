@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {MeshBasicMaterial} from 'three'
+import {Group,Matrix4,MeshBasicMaterial,Vector3} from 'three'
 import {Interiors} from '../src/interiors.ts'
 import {walk,floor,SimulatedRooms} from './routes.mjs'
 import {phys,where,plan,labels,site} from './world.mjs'
@@ -8,6 +8,9 @@ import {actions,approaches,look,rowRoutes} from './activity.mjs'
 import {walk as walking,loop,bowl,trackPosition,track,lap} from '../src/city-wmrc-curve.ts'
 import {wmrcDoors,wpavDoors,wmrcDeck} from '../src/city-wmrc-plan.ts'
 import {bleachers} from '../src/city-wmrc-bowl.ts'
+import {ice,scoreboard} from '../src/city-wmrc-arena.ts'
+import {Activity} from '../src/actions.ts'
+import {Batch} from '../src/mesh.ts'
 import {Shot,direction} from '../src/city-wmrc-puck.ts'
 import {release,swing} from '../src/city-wmrc-stick.ts'
 import {wmrcTop,coverage} from '../tools/city-wmrc-verify.mjs'
@@ -240,6 +243,40 @@ test('a straight slapshot scores, posts and misses rebound, and both nets update
     assert.ok(body.position.equals(start))
     near(body.scale.x,1)
   }
+})
+
+test('the arena board counts on past nine, on every face, with each score under its name',()=>{
+  const r={group:new Group(),m:new Batch(),cleanup:[],activity:new Activity(),label(){}}
+  const goal=scoreboard(r),face=r.group.getObjectByName('Arena score and clock')
+  const figures=[63,6,91,79,102,109,125,7,127,111],bars=[[0,2],[1,1],[1,-1],[0,-2],[-1,-1],[-1,1],[0,0]]
+  /** Reads `n` digits around the middle `X` on one face, and checks that no bar lies outside them. */
+  const read=(turn,X,n)=>{
+    const masks=Array(n).fill(0),m=new Matrix4(),v=new Vector3()
+    for(let i=0;i<face.count;i++){
+      face.getMatrixAt(i,m);v.setFromMatrixPosition(m)
+      const [u,w]=local(0,0,-turn,v.x-ice.x,v.z-ice.z)
+      if(w<1.5||v.y>7.35||Math.sign(u)!==Math.sign(X))continue
+      assert.ok(Math.abs(u)<1.49&&Math.abs(u)>.56,'a bar at '+u)
+      const j=Math.round((u-X)/.306+(n-1)*.5),a=Math.round((u-X-(j-(n-1)*.5)*.306)/.108),b=Math.round((v.y-7.303+.246)/.108)
+      const k=bars.findIndex(([c,d])=>c===a&&d===b)
+      assert.ok(masks[j]!==undefined&&k>=0,`a loose bar at ${u}, ${v.y}`)
+      masks[j]|=1<<k
+    }
+    return masks.map(b=>figures.indexOf(b)).join('')
+  }
+  const shown=(home,guests)=>{
+    for(let i=0;i<4;i++){
+      assert.equal(read(i*Math.PI/2,-1.022,home.length),home)
+      assert.equal(read(i*Math.PI/2,1.022,guests.length),guests)
+    }
+  }
+  shown('0','0')
+  for(let n=1;n<=12;n++){goal(1);shown(String(n),'0')}
+  for(let n=0;n<108;n++)goal(-1)
+  shown('12','108')
+  for(let n=0;n<1000;n++){goal(1);goal(-1)}
+  shown('999','999')
+  assert.ok(face.count<=face.instanceMatrix.count)
 })
 
 test('arena parking reproduces the measured cross aisles while the turning circle stays clear',async()=>{

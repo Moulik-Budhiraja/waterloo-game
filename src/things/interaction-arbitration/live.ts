@@ -44,7 +44,8 @@ export function choices(){
     if(q&&!folding){
       const verb=role(q),seat=verb==='sit'||verb==='piano',service=q.product||q.refill
       const priority=seat?120:service?150:q.inspect||q.book!==undefined?130:160
-      const height=seat?.616:service?1.048:q.book!==undefined?1.298:q.hotSauce?1.689:.922
+      // After a shot at pool or foosball the camera looks down on the table, where a lower point would be too far from the middle.
+      const height=seat?.616:service?1.048:q.book!==undefined?1.298:q.hotSauce?1.689:q.motion==='pool'||q.motion==='foosball'?1.05:.922
       const id=pointKey(q,c.scope)
       const target=space(q,touch&&seat?2.344:q.radius,.79,height,seat?.317:.484,q.inspect?.aim??q.inspect)
       // During a rally the camera frames the table. Keep the contact

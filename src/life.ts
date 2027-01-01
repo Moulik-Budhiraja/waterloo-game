@@ -22,7 +22,7 @@ import type {Interiors} from './interiors.ts'
 import type {Person} from './people.ts'
 import type {Sound} from './sound.ts'
 import {Gestures,reach,wrist,type Gesture} from './gestures.ts'
-import {lerp,wrap} from './geo.ts'
+import {clamp,lerp,wrap} from './geo.ts'
 
 type Seat={x:number,y:number,z:number,heading:number,point:ActionPoint,
   shift?:{from:ActionPoint,time:number,yaw:number}}
@@ -96,6 +96,21 @@ export class Life{
   portions=0
   hotLines=0
   delay=0
+  /** The last game, and the view it turned to. Its own prompt waits for `delay`. Others are back no later than `others`. */
+  private played?:{point:ActionPoint,yaw:number,turn:number}
+  private others=Infinity
+  /** The last game. Once the view has turned about as far as a shot may be off, it is the player's own, also when it comes back. */
+  private lately(yaw:number){
+    const g=this.played
+    if(g&&Math.abs(wrap(yaw-g.yaw))>=.15)g.turn=0
+    return g
+  }
+  /** Games aim by the camera. A view that a game chose is straight ahead for every game that faces the same way, until the player turns it. */
+  private aim(q:ActionPoint,yaw:number){
+    const g=this.lately(yaw)
+    if(!g||Math.abs(wrap((g.point.yaw??0)-(q.yaw??0)))>.01)return yaw
+    return yaw-clamp(g.turn+wrap(yaw-g.yaw),Math.min(0,g.turn),Math.max(0,g.turn))
+  }
   hands=new Gestures()
   reading?:Reading
   private volume?:PocketBook
@@ -111,6 +126,7 @@ export class Life{
     this.reading=undefined
     if(this.volume)this.volume.group.visible=false
     this.hotLines=this.portions=this.delay=0
+    this.played=undefined;this.others=Infinity
   }
   private begin(t:number,what:Gesture){
     this.started=t
@@ -160,6 +176,7 @@ export class Life{
     return true
   }
   step(dt:number,p:Walker,input:Input,cam:Chase,phys:Physics,walk?:(dt:number,input:Input,yaw:number)=>void){
+    this.lately(cam.yaw)
     if(this.bench?.step(dt,input))return
     const slide=this.seat?.point.slide
     if(slide){
@@ -301,7 +318,7 @@ export class Life{
         if(q.slide&&Math.abs(q.y-p.y)>.302)continue
         if(q.hotSauce&&(!consume?.consume||!chickenBox(this.product)||this.hotLines>=sauceLimit||this.portions<4))continue
         const pickup=q.product||q.refill
-        if((pickup||q.book!==undefined)&&this.product||q.run&&!q.repeat&&this.delay>p.elapsed)continue
+        if((pickup||q.book!==undefined)&&this.product||q.run&&!q.repeat&&(q===this.played?.point?this.delay:Math.min(this.delay,this.others))>p.elapsed)continue
         if(q.available&&!q.available())continue
         if(q.inspect&&!aim){
           // A menu above the till and a chair across the aisle can both
@@ -428,7 +445,7 @@ export class Life{
       return
     }
     if(q.book!==undefined){
-      if(this.reading){this.reading=undefined;this.delay=p.elapsed+.381}
+      if(this.reading){this.reading=undefined;this.delay=p.elapsed+.381;this.others=Infinity}
       else{
         this.reading={id:q.book,spread:0,held:p.elapsed,turn:p.elapsed}
         p.heading=face
@@ -445,7 +462,7 @@ export class Life{
       return
     }
     if(q.product||q.refill)return this.receiveProduct(q,p,sound,face)
-    const aimAt=cam.yaw+(q.volley?cam.table?.turn??0:0)
+    const aimAt=q.volley?cam.yaw+(cam.table?.turn??0):this.aim(q,cam.yaw)
     const cricket=q.motion==='deliver'||q.motion==='drive'
     const sport=cricket||q.motion==='shuffle'||q.motion==='slapshot'||q.motion==='rub'||q.motion==='pool'||q.motion==='foosball'||q.motion==='push'||q.motion==='press'||q.motion==='curl'||q.motion==='kick'||q.motion==='swing'||q.motion==='throw'||q.motion==='toss'
     if(q.seat!==undefined||q.motion==='piano'){
@@ -486,12 +503,15 @@ export class Life{
       cam.lawn=q.lawn?.view
       if(q.volley)cam.table={x:q.x,z:q.z,heading:yaw,turn:narrow?.469:1.06}
       cam.yaw=yaw+(q.lawn?0:q.volley?-cam.table!.turn:q.motion==='slapshot'?-.084:cricket?.054:q.motion==='rub'?-.823:q.motion==='pool'?.536:q.motion==='foosball'?.424:q.motion==='push'?.43:q.motion==='press'?.36:q.motion==='curl'?.173:q.motion==='toss'?.115:0)
+      this.played={point:q,yaw:cam.yaw,turn:cam.yaw-yaw}
       cam.pitch=q.lawn?.205:q.volley?(narrow?.763:.519):q.motion==='slapshot'?.236:cricket?.094:q.motion==='rub'?.228:q.motion==='pool'?.529:q.motion==='foosball'?.838:q.motion==='throw'?-.06:q.motion==='curl'?.206:q.motion==='toss'?.242:.133
       this.delay=p.elapsed+(q.lawn?1.412:q.motion==='slapshot'?2.505:q.motion==='drive'?5.04:q.motion==='deliver'?2.96:q.motion==='pool'?3.9:q.motion==='foosball'?2.31:q.motion==='curl'?5.8:q.motion==='toss'?7.9:q.motion==='swing'&&!this.hands.racket?3.83:2.14)
+      // A dog takes eight seconds to bring a ball back. Nothing else has to wait for it.
+      this.others=p.elapsed+2.14
       if(!cricket&&!q.volley&&!q.lawn&&q.motion!=='slapshot'&&q.motion!=='rub'&&q.motion!=='push'&&q.motion!=='press'&&q.motion!=='pool'&&q.motion!=='foosball')sound.engine?.tone(q.motion==='swing'?526:146,.078,.206,.25,.394,q)
     }else p.heading=q.yaw===undefined?face:q.yaw+Math.PI
     if(q.motion)this.begin(p.elapsed+(q.volley?.offset()??0),q.motion)
-    else if(q.run&&!q.repeat)this.delay=p.elapsed+1.5
+    else if(q.run&&!q.repeat){this.delay=p.elapsed+1.5;this.others=Infinity}
     if(q.route13&&this.commute&&!this.commute.act(p)){
       sound.engine?.tone(192,.045,.21,0,1,null,'interface',undefined,{category:'refusal'})
       return
