@@ -169,6 +169,7 @@
     "src/repairs.ts | body | text",
     "src/repairs.ts | notify | label",
     "src/repairs.ts | record | entry",
+    "src/things/classifieds-and-marketplace/goods.ts | choice | say(verb,u)",
     "src/things/dating-and-romance/thing.ts | body | line",
     "src/things/dating-and-romance/thing.ts | body | lines",
     "src/things/dating-and-romance/thing.ts | choice | label(`dating-and-romance.choice.${key}`)",

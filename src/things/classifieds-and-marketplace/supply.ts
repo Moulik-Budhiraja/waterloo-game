@@ -3,7 +3,7 @@ import {boundary,iso} from '../game-clock/calendar.ts'
 import type {GameClock} from '../game-clock/index.ts'
 import {seed,type Residents} from '../resident-model/index.ts'
 import {day,eligible,good,type Kind,type Round,type Source} from './market.ts'
-const stock:Partial<Record<Kind,Definition>>={
+export const stock:Partial<Record<Kind,Definition>>={
   book:{kind:'book',size:[240,180,35],mass:800,hands:1,condition:'Bent cover'},
   furniture:{kind:'folding stool',size:[450,300,100],mass:2000,hands:1,condition:'Used'},
   bike:{kind:'folded bike',size:[900,650,400],mass:12000,hands:2,condition:'Working brakes'}

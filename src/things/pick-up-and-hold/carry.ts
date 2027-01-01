@@ -28,12 +28,14 @@ export function obstructed(ctx:Context,box:Box3){
   const centre=box.getCenter(new V()),size=box.getSize(new V())
   return ctx.physics.blocked(centre.x,box.min.y,centre.z,Math.hypot(size.x,size.z)/2,size.y,'arm')
 }
-export function landing(ctx:Context,p:Profile,start:M,blocked:(box:Box3)=>boolean){
-  const {player,physics}=ctx
+export type Ground=(x:number,z:number,y:number,r:number)=>boolean
+export function landing(ctx:Context,p:Profile,start:M,blocked:(box:Box3)=>boolean,ground?:Ground){
+  const {player,physics}=ctx,size=bounds(p,new M()).getSize(new V())
   for(const offset of [0,Math.PI/2,-Math.PI/2,Math.PI]){
     const [x,z]=local(player.x,player.z,player.heading+offset,-.48,-.32)
     const y=physics.height(x,z)
-    if(!Number.isFinite(y)||physics.wet(x,z)||Math.abs(player.y-y)>.21||physics.blocked(x,player.y+.08,z,.26,.38))continue
+    if(!Number.isFinite(y)||physics.wet(x,z)||Math.abs(player.y-y)>.21||physics.blocked(x,player.y+.08,z,.26,.38)||
+      ground?.(x,z,y,Math.hypot(size.x,size.z)/2)===false)continue
     const end=start.clone().setPosition(x,y,z)
     end.elements[13]+=y-bounds(p,end).min.y+(p.mode==='bag'?.009:0)
     const from=point(start),to=point(end)

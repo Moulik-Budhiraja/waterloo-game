@@ -19,10 +19,12 @@ import {controls} from './qa.ts'
 import {trips as travellers,type Guide,type Trips} from './trip.ts'
 import {classifiedsQA} from './registry.ts'
 import {example,supply} from './supply.ts'
+import {goods} from './goods.ts'
+import type {Pickup} from '../pick-up-and-hold/index.ts'
 export type {Classifieds} from './service.ts'
 const id='classifieds-and-marketplace'
 export default {
-  id:'classifieds-and-marketplace',version:1,requires:['inventory-and-ownership','phone-network-and-numbers','resident-model','game-clock','save-state','navigation','economy'],accepts,
+  id:'classifieds-and-marketplace',version:1,requires:['inventory-and-ownership','phone-network-and-numbers','resident-model','game-clock','save-state','navigation','economy','pick-up-and-hold'],accepts,
   setup(ctx){
     const {city,signal}=ctx,inv=ctx.get<Inventory>('inventory-and-ownership'),network=ctx.get<PhoneNetwork>('phone-network-and-numbers')
     const clock=ctx.get<GameClock>('game-clock'),store=ctx.get<SaveState>('save-state'),people=ctx.get<Residents>('resident-model')
@@ -74,7 +76,8 @@ export default {
     })
     ctx.onCleanup(trips.stop)
     const mine=(x:Deal)=>x.seller==='player'||x.buyer==='player'
-    const hands=exchange(ctx,service,trips,pay,inv,now)
+    const own=goods(ctx,inv,ctx.get<Pickup>('pick-up-and-hold'),()=>Math.floor(now()/minute))
+    const hands=exchange(ctx,service,trips,pay,inv,now,own)
     ctx.onCleanup(inv.subscribe({},refresh))
     ctx.onCleanup(network.subscribe('player',(e:{type:string})=>{if(e.type!=='usageChanged')refresh()}))
     ctx.onCleanup(network.watch(refresh))
@@ -120,7 +123,7 @@ export default {
           /^(desk|chair|stool|folding stool|table)$/.test(item)?'furniture':null
         if(!kind)continue
         // Something sold and bought back needs a new version of its old entry.
-        const id='held/'+u.id,s:Source={id,subject:u.id,author:'player',city:'Waterloo',area:'University of Waterloo',kind,
+        const id='held/'+u.id,s:Source={id,subject:u.id,storage:u.id,author:'player',city:'Waterloo',area:'University of Waterloo',kind,
           revision:(sources.find(s=>s.id===id)?.revision??0)+1,active:true,inferred:true,until:Number.MAX_SAFE_INTEGER,facts:{},title:u.def.kind,
           description:(u.def.condition??'Used')+'. Campus pickup.',price:kind==='book'?30:kind==='bike'?100:20}
         if(eligible(s,inv,now()))service.registerSource(s)
@@ -193,6 +196,7 @@ export default {
         const deals=service.deals()
         if(deals!==listed){listed=deals;town.publish(service.save())}
         trips.update(deals,now(),frame.dt)
+        own.update()
       }}
   }
 } satisfies Thing
