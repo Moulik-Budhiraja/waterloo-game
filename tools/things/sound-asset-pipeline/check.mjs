@@ -10,6 +10,7 @@ import {audit as captions} from '../subtitles-and-captions/inventory.mjs'
 import {epoch,signal} from './fixture.mjs'
 import {migration,core} from './migration.mjs'
 import {audit,folder,verify} from './pack.mjs'
+import {judged} from './production.mjs'
 import {exercise,soundAssetQA} from './qa.mjs'
 import {json,sha} from './rights.mjs'
 
@@ -109,7 +110,7 @@ async function enable(page){
 }
 
 function staged(root){
-  const first=audit(root,{now:epoch})
+  const first=audit(root,{now:judged(epoch)})
   assert.deepEqual(first.products,baseline.products)
   assert.deepEqual(first.blocked.map(b=>b.assetId),['creek','feet','hall','park','road'])
   assert.deepEqual(audit(root,{view:false}).products,first.products)
@@ -122,7 +123,8 @@ function staged(root){
     assert.equal(Number(probe.sample_rate),d.rate)
     return [d.path,d.bytes,d.channels,d.digest]
   })
-  assert.equal(files.reduce((n,f)=>n+f[1],0),1385068)
+  // The five inherited recordings keep their exact bytes beside reviewed ones.
+  assert.equal(files.filter(([path])=>core.includes(path)).reduce((n,f)=>n+f[1],0),1385068)
   return files
 }
 
@@ -158,7 +160,8 @@ await withViewBuild(out,async root=>{
       await run('O',game=>shortMove(game,save))
       await run('P',async game=>{
         await views(game.page,'P')
-        await analysis(game,root,release.manifest.deliveries,out,save,enable)
+        // A reviewed recording loads with its item, which measures it.
+        await analysis(game,root,release.manifest.deliveries.filter(d=>core.includes(d.path)),out,save,enable)
       })
       await run('P',game=>contacts(game,save))
       return
