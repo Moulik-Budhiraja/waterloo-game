@@ -13,6 +13,7 @@ import {printed,teaMachines} from './city-counter.ts'
 import {cafeTable} from './city-bistro.ts'
 import type {Product} from './actions.ts'
 import type {Room} from './room.ts'
+import {surface} from './things/reach-and-press/surfaces.ts'
 
 const lime=0xb7be3e,olive=0x98a535,charcoal=0x272623,orange=0xe46427,cream=0xffefd6
 const brands={
@@ -123,7 +124,9 @@ function coco(r:Room){
   r.block(1.326,-2.234,1.292,1.291,0,.986)
   r.prop('register',1.273,-1.917,-.814,.992,.822)
   r.patron('counter',1.817,-2.683,-.517)
-  r.counter(words('city-linden-food.counter.get-pearl-milk-tea'),1.081,-1.482,'tea')
+  const order=r.counter(words('city-linden-food.counter.get-pearl-milk-tea'),1.081,-1.482,'tea')
+  // The round end of the counter has no square of worktop to find.
+  surface(r,order,1.133,.989,-1.644,-.309,.12,.12,{flat:true})
   r.counter(words('city-linden-food.counter.pick-up-mango-tea'),5.613,-1.423,'drink')
   for(const u of [1.816,2.877,3.938])m.post(u,2.184,-2.101,1.507,.018,black,7)
   printed(r,{sign:'CoCo'},2.877,-2.094,0,1.061,2.187)

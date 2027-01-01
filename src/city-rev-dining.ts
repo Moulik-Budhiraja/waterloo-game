@@ -10,6 +10,7 @@ import {cafeChair,cafeRow,lime,notice,softSeat,vend} from './west-furnish.ts'
 import {cream,iron,pi,half,trim,brick} from './west-shell.ts'
 import {cup} from './furniture.ts'
 import type {Room} from './room.ts'
+import {surface} from './things/reach-and-press/surfaces.ts'
 
 const aqua=0x39808a,teal=0x225f6c,rust=0xae4c3e,red=0x953c36,lemon=0xedcc7b
 const smoke=0x424042,creamTile=0xe2d4b3
@@ -69,7 +70,9 @@ function salad(r:Room,x:number,z:number){
     r.label('Salads',2.839,2.834,0,1.344,.341,half,0xe7d8ac,iron)
   })
   r.block(x,z,3.87,2.514,0,1.587)
-  r.counter(words('city-rev-dining.counter.make-a-salad'),x+2.274,z-.16,'bowl')
+  const control=r.counter(words('city-rev-dining.counter.make-a-salad'),x+2.274,z-.16,'bowl')
+  // The stone rim curves, so it has no square of worktop to find.
+  surface(r,control,x+2.13,1.018,z-.16,half,.12,.12,{flat:true})
   r.counter(words('city-rev-dining.counter.pour-a-smoothie'),x-.411,z+1.736,'drink')
 }
 function beverages(r:Room){
