@@ -358,8 +358,9 @@ test('PAC stays shut whenever the calendar or Facility Hours closes the building
  // Facility Hours also shortens a few days.
  for(const [d,a,b] of [['2027-03-27',540,1050],['2027-04-07',360,990],['2027-05-04',480,990],['2027-05-08',540,1050]])
   assert.deepEqual([a-1,a,b-1,b].map(m=>open(d,m)),[false,true,true,false],d)
- // Friday's posted hours run to 00:30, but the building is posted shut from midnight.
- assert.deepEqual([open('2026-12-11',1439),open('2026-12-12',15)],[true,false])
+ // Friday's posted hours run to 00:30, but the building is posted shut from midnight on these two Saturdays.
+ for(const [friday,saturday] of [['2026-12-11','2026-12-12'],['2026-12-18','2026-12-19']])
+  assert.deepEqual([open(friday,1439),open(saturday,15)],[true,false],saturday)
  s.stop()
 })
 test('a posted closure ends open recreation and leaves practices and games alone',()=>{
@@ -374,9 +375,13 @@ test('a posted closure ends open recreation and leaves practices and games alone
  assert.equal(s.opening('pac',local('2026-10-31',60)),a)
  s.stop()
 })
-test('a repeating entry stops at its last instant, not at the end of that day',()=>{
- for(const [d,n] of [['2026-12-05',1],['2026-12-06',0],['2026-12-17',1],['2026-12-18',0],['2026-12-21',1],['2026-12-22',0]])
-  assert.equal(published(d).filter(r=>r.ground==='pac-fitness'&&r.kind==='drop-in').length,n,d)
+test('a repeating entry keeps its last date even when it runs past midnight',()=>{
+ const open=(d,g)=>published(d).some(r=>r.ground===g&&r.kind==='drop-in'&&!r.restriction)
+ for(const d of ['2026-12-05','2026-12-06','2026-12-07','2026-12-17','2026-12-18','2026-12-22','2026-12-23'])assert.ok(open(d,'pac-fitness'),d)
+ for(const d of ['2026-11-27','2026-12-04','2026-12-06','2026-12-22'])assert.ok(open(d,'cif-fitness'),d)
+ const s=createSchedule(createClock(one),{listed:true,fallback:()=>true})
+ for(const d of ['2026-12-06','2026-12-22'])assert.deepEqual([1360,1439,1465].map(m=>s.access('player','pac',local(d,m)).credential),['valid','valid','valid'],d)
+ s.stop()
 })
 test('a subscriber hears about a change only after places have settled',()=>{
  const {s,ask,clock}=world(local(tuesday,660)),seen=[]
@@ -397,6 +402,74 @@ test('a cancelled booking gives its places back before subscribers hear',()=>{
  assert.equal(s.amend({receipt:'flood',provider:'pac',expected:0,instant:local(tuesday,660),id:court,cancel:'flood'}).status,'accepted')
  assert.deepEqual([held,s.released().map(r=>r.reason)],[[0],['flood']])
  s.stop()
+})
+test('a game its host cancels lets go of its places and is called off before subscribers hear',()=>{
+ const t=local('2026-10-03',600),clock=createClock(t),people=town(t),events=createCalendar(clock),s=createSchedule(clock,{people,events}),heard=[],calls=[]
+ const row=edition(2026).find(e=>e.fixtureId==='warriors-9409'),key=()=>s.status().holds
+ s.bind('routes',{route:()=>30});s.bind('public-address-announcements',{announce:c=>calls.push([c.kind,c.reason])})
+ assert.equal(s.reserve({receipt:'seat',expected:0,actor:ids[0],subject:'warriors-9409',instant:t,role:'fan'}).status,'accepted')
+ s.subscribe({},c=>{if(c.cause==='provider')heard.push([key(),calls.length])})
+ assert.ok(events.register('host',1,[{id:row.id,expected:row.revision,action:'cancel',date:row.date,start:row.start,end:row.end,source:row.source,reason:'flood'}]))
+ assert.deepEqual(heard,[[0,1]])
+ assert.deepEqual([calls,s.released().map(r=>[r.actor,r.reason])],[[['cancelled','flood']],[[ids[0],'flood']]])
+ assert.equal(people.fact(ids[0],'warriors-athletics-schedule',s.session('warriors-9409').id+'/'+ids[0],'commitment')?.active??false,false)
+ s.stop();events.stop()
+})
+test('a class that takes the court clears its places before subscribers hear',()=>{
+ const t=local(tuesday,660),booked=[],heard=[]
+ let moved
+ const classes={bookings:()=>booked,itinerary:()=>[],subscribe:(filter,fn)=>{moved=fn;return ()=>{}}}
+ const {s,ask}=world(t,{classes,rooms:{'PAC 2':'pac-main'}})
+ s.bind('routes',{route:()=>30})
+ assert.equal(s.reserve(ask(ids[0],court)).status,'accepted')
+ s.subscribe({},c=>{if(c.cause==='provider')heard.push(s.status().holds)})
+ booked.push({allocation:'KIN 101',start:local(tuesday,700),end:local(tuesday,840)});moved()
+ assert.deepEqual(heard,[0]);assert.equal(s.released()[0].reason,'teaching')
+ s.stop()
+})
+test('with nobody listening a change still clears places and otherwise costs nothing',()=>{
+ const booked=[]
+ let moved,asked=0
+ const classes={bookings:()=>{asked++;return booked},itinerary:()=>[],subscribe:(filter,fn)=>{moved=fn;return ()=>{}}}
+ const alone=m=>{
+  const t=local(tuesday,m),s=createSchedule(createClock(t),{people:town(t),classes,rooms:{'PAC 2':'pac-main'},fallback:()=>true})
+  return {s,ask:(actor,more={})=>({receipt:actor+JSON.stringify(more),expected:0,actor,subject:court,instant:t,...more})}
+ }
+ const take=(from,to)=>{booked.push({allocation:'KIN 101',start:local(tuesday,from),end:local(tuesday,to)});moved()}
+ const held=alone(660)
+ assert.equal(held.s.reserve(held.ask(ids[0])).status,'accepted')
+ take(700,840);assert.equal(held.s.status().holds,0);held.s.stop();booked.length=0
+ // The court turns out to have closed at 12:50, so the half hour to leave is already over at 13:50.
+ const inside=alone(830)
+ assert.equal(inside.s.cross(inside.ask('player',{subject:'pac',side:1,admitted:true})).status,'accepted')
+ assert.equal(inside.s.enterSession(inside.ask('player')).status,'accepted')
+ take(770,840);assert.equal(inside.s.save().attendance.present.length,0);inside.s.stop();booked.length=0
+ const quiet=alone(660).s,before=asked
+ for(let i=0;i<100;i++)moved()
+ assert.equal(asked,before)
+ assert.equal(quiet.session(court).reason,null);assert.ok(asked>before)
+ // Either kind of listener hears about it, with no place held.
+ const heard=[],off=quiet.subscribe({},c=>heard.push('subscriber '+c.cause))
+ moved();off()
+ quiet.bind('venue',{change:c=>heard.push('venue '+c.cause)});moved()
+ assert.deepEqual(heard,['subscriber provider','venue snapshot','venue provider'])
+ quiet.stop()
+})
+test('a session cancelled before midnight still clears on time after it',()=>{
+ const t=local('2026-11-01',1230),left=[]
+ for(const skip of [false,true]){
+  const {s,ask,inside,clock,people}=world(t,{listed:true}),id=s.snapshot().sessions.find(r=>r.ground==='field-house'&&r.open&&r.end>local('2026-11-01',1440)).id
+  inside(ids[0],t,'cif')
+  assert.equal(s.enterSession(ask(ids[0],id)).status,'accepted')
+  assert.equal(s.amend({receipt:'flood',provider:'cif',expected:0,instant:t,id,cancel:'flood'}).status,'accepted')
+  const until=s.session(id).end+45*minute
+  if(skip)clock.skip({owner:'qa',id:'late',reason:'wait',untilMs:until})
+  else while(clock.now().instant<until)clock.step(60)
+  assert.equal(s.save().attendance.present.length,0)
+  left.push(people.fact(ids[0],'warriors-athletics-schedule',id+'/'+ids[0]).at-until/minute)
+  s.stop()
+ }
+ assert.deepEqual(left,[-15,-15])
 })
 test('a storm empties the field before the weather change is announced',()=>{
  const t=local('2026-10-06',1030),clock=createClock(t),seen=[]

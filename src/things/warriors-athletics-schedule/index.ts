@@ -227,6 +227,7 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
   const {accepted,rejected}=plan(date),row=accepted.find(match)??rejected.find(match)
   return row?describe(row,t,weather):null
  }
+ const find=(id:string,t:number)=>session(id,t)??distant(id,t)
  const building=new Map<string,boolean>()
  // A home game lets people in half an hour before it starts.
  const entry=(r:Slot)=>r.kind==='drop-in'?r.start:r.kind==='varsity'?Math.max(r.start,r.actual??r.start)-30*minute:Infinity
@@ -247,7 +248,7 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
   revision:()=>state.revision,minuteOfDay:t=>clock.at(t).minuteOfDay,
   term:t=>{const d=clock.at(t);return d.year+'-'+clock.calendar('uw',d.date,d.date)[0].term},
   find(id,t){
-   const s=session(id,t)??distant(id,t)
+   const s=find(id,t)
    return s&&{...s,roster:s.roster??sheets(s)} as Session
   },
   now:()=>clock.now().instant,
@@ -349,8 +350,8 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
     if(r.peak)for(let i=1;i<=30;i++){times.add(kickoff-i*minute);times.add(r.end+i*minute)}
    }
    for(const e of state.edits)times.add(e.instant)
-   for(const h of admissions.state.holds){const s=session(h.session,after);if(s)times.add(s.start-30*minute)}
-   for(const p of admissions.state.present){const s=session(p.session,after);if(s)times.add(s.end+30*minute)}
+   for(const h of admissions.state.holds){const s=find(h.session,after);if(s)times.add(s.start-30*minute)}
+   for(const p of admissions.state.present){const s=find(p.session,after);if(s)times.add(s.end+30*minute)}
    edges=[...times].sort((a,b)=>a-b);edgeDate=d.date
   }
   const instant=edges.find(t=>t>after)
@@ -365,7 +366,13 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
  cleanup.push(clock.subscribe(owner,e=>{
   if('reached' in e&&e.crossed.some(c=>c.owner===owner)){follow(e.reached);publish('clock',e.reached,'clock/'+e.revision)}
  }))
- const refresh=()=>{invalidate();publish('provider',clock.now().instant,'provider/'+clock.revision)}
+ // Upstream changes can arrive hundreds at a time, so only work out the day again when someone holds a place or is listening.
+ function refresh(){
+  const {holds,present}=admissions.state,t=clock.now().instant
+  invalidate()
+  if(!holds.length&&!present.length&&!listeners.size&&!consumers.size())return
+  follow(t);publish('provider',t,'provider/'+clock.revision)
+ }
  if(events)cleanup.push(events.subscribe({},e=>{if('type' in e&&e.type==='revised')refresh()}))
  if(classes)cleanup.push(classes.subscribe({kinds:['changed','cancelled']},refresh))
  if(sports)cleanup.push(sports.subscribe(owner,e=>{if(['opened','final','suspended','substitution','table'].includes(e.type))refresh()}))
@@ -394,7 +401,7 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
   day:(date:string)=>plan(date),
   league:(date:string)=>{plan(date);const d=clock.at(local(date,720));return freeze(terms.get(d.year+'/'+d.term+'/'+state.edits.filter(e=>e.instant<local(date,1440)).length))},
   roster(id:string,t=clock.now().instant){
-   const s=session(id,t)??distant(id,t),rows=s&&(s.roster??sheets(s))
+   const s=find(id,t),rows=s&&(s.roster??sheets(s))
    return rows?freeze(rows.map(side=>side.slice())):null
   },
   opens,opening:(name:string,after:number)=>opens(name,after)?.at??null,

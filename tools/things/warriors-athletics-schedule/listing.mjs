@@ -42,17 +42,18 @@ function read(text,g){
  return {kind:'practice',sport:'booking'}
 }
 function dates(r){
- const first=T(r.StartDate),a=mins(r.StartDate),out=new Set(),skip=new Set((r.RecurrenceException??'').split(',').map(s=>s.slice(0,8)))
+ const first=T(r.StartDate),out=new Set(),skip=new Set((r.RecurrenceException??'').split(',').map(s=>s.slice(0,8)))
  const rule=Object.fromEntries((r.RecurrenceRule??'').split(';').filter(Boolean).map(s=>s.split('=')))
  if(!rule.FREQ)return [first]
  assert(['WEEKLY','DAILY'].includes(rule.FREQ),rule.FREQ)
- // UNTIL is an instant in UTC. Start times and exceptions are local.
+ // UNTIL is the last date at the entry's end time, in UTC. An entry that runs past midnight still starts on that date.
+ // Start times and exceptions are local.
  const end=rule.UNTIL?Date.parse(rule.UNTIL.replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/,'$1-$2-$3T$4:$5:$6Z')):Infinity
  assert(end>0,rule.UNTIL)
  const by=rule.BYDAY?.split(',').map(d=>['SU','MO','TU','WE','TH','FR','SA'].indexOf(d))??[new Date(first).getUTCDay()]
  const week=t=>Math.floor((t/day+4)/7),step=+(rule.INTERVAL??1)
  let n=+(rule.COUNT??Infinity)
- for(let t=first;t<=T(until)&&local(iso(t),a)<=end&&n>0;t+=day){
+ for(let t=first;t<=T(until)&&local(iso(t),0)<=end&&n>0;t+=day){
   if(rule.FREQ==='WEEKLY'?!by.includes(new Date(t).getUTCDay())||(week(t)-week(first))%step:(t-first)/day%step)continue
   n--
   if(!skip.has(iso(t).replaceAll('-','')))out.add(t)
