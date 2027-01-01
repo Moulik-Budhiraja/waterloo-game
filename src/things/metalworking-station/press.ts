@@ -1,7 +1,7 @@
 import {materials,type Product} from '../crafting-system/catalogue.ts'
 import {smoothWeight as ease} from '../character-animation/layers.ts'
 import {base,both,type Profile} from '../held-props-and-grips/profiles.ts'
-import {officesClosed,type Civil} from '../game-clock/calendar.ts'
+import {calendarBook,officesClosed,day,type Civil} from '../game-clock/calendar.ts'
 
 export const id='waterloo/pse/1/1401c/press',owner='metalworking-station',kind='hanger-plate'
 export const tools=[{id:id+'/quill',capability:'drilling',level:2,powered:true,maxLength:1000,materials:['steel','spring-steel']}]
@@ -26,8 +26,11 @@ export function motion(seconds:number){
     offset:.04-.08*ease((seconds-1.2)/.16),
     spray:ease((pair-.5)/.25)-ease((pair-.75)/.5)}
 }
-export function session(t:Pick<Civil,'date'|'closed'|'dayOfWeek'|'year'|'month'|'day'|'minute'>){
-  return (t.dayOfWeek===2||t.dayOfWeek===4)&&!officesClosed(t)&&t.minute>=660&&t.minute<840?t.year*10000+t.month*100+t.day:0
+// The live clock has no holidays, so the calendar is asked about its day.
+const campus=calendarBook()
+export function session(t:Pick<Civil,'dayOfWeek'|'year'|'month'|'day'|'minute'>){
+  return (t.dayOfWeek===2||t.dayOfWeek===4)&&t.minute>=660&&t.minute<840&&
+    !officesClosed(campus.record(Date.UTC(t.year,t.month-1,t.day)/day))?t.year*10000+t.month*100+t.day:0
 }
 export function fit(product:{kind:string,quality:number,uses:number},socket:{key:string,precision?:boolean,clear:boolean}){
   if(product.kind!==kind||socket.key!=='rack')return 'profile'

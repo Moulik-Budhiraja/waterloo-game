@@ -13,7 +13,7 @@ import {createInventory,key} from '../inventory-and-ownership/index.ts'
 import {furniture} from '../furniture-asset-contract/index.ts'
 import {Grips} from '../held-props-and-grips/index.ts'
 import {DamageModel} from '../damage-model/model.ts'
-import {calendarBook} from '../game-clock/calendar.ts'
+import {outlook,waterlooSun} from '../../weather.ts'
 import {Bounds} from '../../physics.ts'
 
 test('join, start, leave at the last moment, finish, collect and fit, with one receipt after a reload',async t=>{
@@ -27,8 +27,9 @@ test('join, start, leave at the last moment, finish, collect and fit, with one r
  const [x,z]=engWorld(33.544,-4.45),feet={x,z,y:6.045},actor='player'
  const bounds=new Bounds()
  bounds.box(...engWorld(33.544,-5.911),1.721,1.327,engYaw,5.835,2.369)
- const book=calendarBook()
- let now=book.at(Date.parse('2026-10-06T16:00:00Z'))
+ // The live clock's own shape: no date string and no closed flag.
+ const at=iso=>outlook(waterlooSun(Date.parse(iso)))
+ let now=at('2026-10-06T16:00:00Z')
  const ctx={signal,city:{},avatar:{body:{}},clock:{current:()=>now},player:feet,
   camera:{position:new Vector3(226.74889345,8.6811097,-302.21085831)},physics:{walls:new Bounds(),furniture:bounds},
   rooms:{active:room,rendered:new Set()},controls:{keys:new Set(),input:{}},checkpoint(){},onCleanup(){},get:k=>services[k]}
@@ -46,7 +47,7 @@ test('join, start, leave at the last moment, finish, collect and fit, with one r
  const start=()=>c.start(plan().plan,c.nextStart(actor))
  // Canada Day 2027 is a Thursday. The shop is shut and nobody can join.
  const tuesday=now
- now=book.at(Date.parse('2027-07-01T16:00:00Z'))
+ now=at('2027-07-01T16:00:00Z')
  assert.equal(status(),'closed')
  assert.deepEqual(prompts(),['metalworking-station.press.closed'])
  assert.equal(interaction.begin({view:{actor}},{id}),false)
