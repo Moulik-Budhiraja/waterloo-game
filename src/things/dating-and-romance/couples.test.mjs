@@ -114,19 +114,36 @@ test('an agreement the relationship record never confirmed is dropped, and a con
 })
 for(const [liking,trust,answer] of [[2,1,'no'],[3,0,'no'],[3,1,'yes']])
   test('an ex at '+liking+' liking and '+trust+' trust says '+answer+' to trying again',t=>{
-    // Ending it costs each of them 2 liking and clears the romance.
-    const x=world(t,{ties:known(A,B,[3,liking+2,trust,4,0],'partners')})
-    x.partners(A,B,U)
-    x.advance(1000);assert.equal(x.d.issue(A,'end',B),'committed')
-    same([x.score(A,B),x.score(B,A)],[[3,liking,trust,0,0],[3,liking,trust,0,0]])
-    x.reload();assert.equal(x.d.partner(A),undefined)
-    assert.equal(x.d.canAsk(B,A),false,'nobody asks the player first')
-    const said=[]
-    assert.equal(x.d.ask(A,B,()=>true,v=>said.push(v)),true)
-    x.advance(1566);same(said,['heard'])
-    x.advance(1567);same(said,['heard',answer])
-    assert.equal(x.d.partner(A),undefined,'a yes is only to going out')
-    assert.equal(x.d.canAsk(B,A),true,'the player brought it up')
+    function apart(){
+      // Ending it costs each of them 2 liking and clears the romance.
+      const x=world(t,{ties:known(A,B,[3,liking+2,trust,4,0],'partners')})
+      x.partners(A,B,U)
+      x.advance(1000);assert.equal(x.d.issue(A,'end',B),'committed')
+      same([x.score(A,B),x.score(B,A)],[[3,liking,trust,0,0],[3,liking,trust,0,0]])
+      x.reload();assert.equal(x.d.partner(A),undefined)
+      assert.equal(x.d.canAsk(B,A),false,'nobody asks the player first')
+      return x
+    }
+    function hears(x,start){
+      const said=[],at=x.clock.now().instant-U
+      assert.equal(start(v=>said.push(v)),true)
+      x.advance(at+566);same(said,['heard'])
+      x.advance(at+567)
+      assert.equal(x.d.partner(A),undefined)
+      return said[1]
+    }
+    const out=apart()
+    assert.equal(hears(out,reply=>out.d.ask(A,B,()=>true,reply)),answer)
+    assert.equal(out.d.canAsk(B,A),true,'the player brought it up')
+    assert.equal(out.d.canAsk(A,B,{kind:'invite'}),answer==='yes','one refusal is enough')
+    const walk=apart(),draft=walk.d.planner(A,B)
+    draft.select({activity:'a walk',place:'308 Lester Street',point,start:U+30*M,end:U+60*M,alternatives:[]})
+    walk.advance(1200)
+    assert.equal(hears(walk,reply=>walk.d.raise(A,B,{kind:'invite',terms:draft.terms()},()=>true,reply)),answer)
+    assert.equal(!!walk.d.date(A,B),answer==='yes')
+    // Being exclusive again takes new dates first, however much they like you.
+    const again=apart()
+    assert.equal(hears(again,reply=>again.d.raise(A,B,{kind:'agreement'},()=>true,reply)),'no')
   })
 test('a date agreed out loud needs no phone, blocks the same half hour and survives a reload',t=>{
   const x=world(t,{ties:known(A,B,[2,3,1,0,0])}),said=[]
