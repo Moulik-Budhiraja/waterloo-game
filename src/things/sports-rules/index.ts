@@ -674,10 +674,10 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     // Only a few matches overlap. Scan the array in place instead of creating a Set iterator for every play.
     const active=[...live.values()].filter(m=>source.owns(m.def.id)&&m.def.background&&!over(m.state.phase))
     let index=0
-    /** Starts that follow from what has just happened, such as a playoff round or a freed ground. */
+    /** Starts that follow from what has just happened, such as a playoff round or a freed ground. Those of the same instant keep the order that their source gave them. */
     const more=()=>{
       const fresh=source.due(now)
-      if(fresh.length){due=[...due.slice(index),...fresh].sort((a,b)=>a.start-b.start||(a.id<b.id?-1:1));index=0}
+      if(fresh.length){due=[...due.slice(index),...fresh].sort((a,b)=>a.start-b.start);index=0}
     }
     while(true){
       const d=due[index]

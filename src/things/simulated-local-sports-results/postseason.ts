@@ -55,7 +55,7 @@ export function pairings(format:Format,rows:readonly Row[],winner:Winner):Pairin
   return out
 }
 /** The days of a pairing: after one whole day of rest, and with another between games, where the host's ground is free. */
-export function days({best,first}:Series,free:(date:string,game:number)=>boolean){
+export function days({best,first}:{best:number,first:string},free:(date:string,game:number)=>boolean){
   const out:string[]=[]
   for(let day=key(first),n=0;n<best;n++,day+=2){
     while(!free(iso(day),n))day++

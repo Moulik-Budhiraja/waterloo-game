@@ -5,7 +5,7 @@ import {createRules,accepts as sportsSave} from '../sports-rules/index.ts'
 import {createCalendar,squad} from '../sports-rules/fixtures.ts'
 import {resolve} from '../localized-text-system/index.ts'
 import {CityState} from '../../city-state.ts'
-import {edition,project} from './edition.ts'
+import {edition,project,through} from './edition.ts'
 import {createResults,accepts} from './index.ts'
 import {probe,outlets} from './qa.ts'
 import {today,about} from './scores.ts'
@@ -241,16 +241,65 @@ test('a stopped game comes back from a save and ends as it would have',()=>{
   assert.deepEqual(t.service.plays(derby.row),whole.service.plays(derby.row))
   assert.equal(t.engine.service.finals().length,1)
 })
-test('two games do not share a ground',()=>{
-  const other={...derby,id:derby.id+'0',row:'warriors-9409-b',aliases:[],home:'laurier-golden-hawks',away:'waterloo-warriors',names:[...derby.names].reverse()}
-  const t=trial([derby,other],derby.start-1000)
-  t.step(derby.start+minute)
-  const [a,b]=[derby.row,other.row].map(id=>t.service.snapshot(id))
-  assert.deepEqual([a.score,b.score,b.phase,t.service.fixture(other.row).reason],[[0,0],null,'delayed','venue'])
-  t.step(derby.start+9*3600000)
-  const [f,g]=[derby.row,other.row].map(id=>t.service.snapshot(id))
-  assert.equal(t.service.plays(other.row)[0].at,f.instant)
-  assert.equal(g.phase,'final')
+test('a game that was stopped after the results were saved goes on, and frees its ground',()=>{
+  const start=derby.start,other={...derby,id:derby.id+'0',row:'warriors-9409-b',aliases:[],start:start+4*3600000}
+  for(const older of [true,false]){
+    const t=trial([derby,other],start-1000)
+    t.step(start+5*minute)
+    const {results}=t.dump()
+    assert.equal(t.engine.service.match(derby.row+'/2026-10-03').suspend('danger'),'committed')
+    t.step(start+11*minute)
+    const {sports,results:{version,fingerprint,seed,cursor,model,finals,inputs,aliases}}=t.dump()
+    // Before this milestone a save did not say which games were on.
+    const back=trial([derby,other],start+11*minute,{save:{sports,results:older?{version,fingerprint,seed,cursor,model,finals,inputs,aliases}:results}})
+    back.step(start+11*minute)
+    assert.equal(back.service.snapshot(derby.row).phase,'suspended')
+    back.step(start+12*3600000)
+    assert.deepEqual([derby.row,other.row].map(id=>back.service.snapshot(id).phase),['final','final'],older?'older save':'newer match')
+  }
+})
+/** A game like another one. */
+const like=(f,n,patch={})=>({...f,id:f.id+'-'+n,row:f.row+'-'+n,aliases:[],...patch})
+test('two games do not share a ground, whoever plays there',()=>{
+  const game=find(one)
+  for(const [a,b] of [[derby,like(derby,'b',{home:derby.away,away:derby.home,names:[...derby.names].reverse()})],[game,like(game,'b',{away:'erie',names:[game.names[0],'Erie Otters']})]]){
+    const t=trial([a,b],a.start-1000)
+    t.step(a.start+minute)
+    const [f,g]=[a,b].map(x=>t.service.snapshot(x.id))
+    assert.deepEqual([f.score,g.score,g.phase,t.service.fixture(b.id).reason],[[0,0],null,'delayed','venue'])
+    t.step(a.start+9*3600000)
+    assert.equal(t.service.plays(b.id)[0].at,t.service.snapshot(a.id).instant)
+    assert.equal(t.service.snapshot(b.id).phase,'final')
+  }
+  // The schools only name a town for a ground that is not here, and a town has more than one.
+  const away=edition.games.find(f=>f.competition==='oua'&&f.venue==='Toronto'),two=like(away,'b',{home:'somebody-else'}),t=trial([away,two],away.start-1000)
+  t.step(away.start+minute)
+  assert.deepEqual([away,two].map(f=>t.service.snapshot(f.id).score),[[0,0],[0,0]])
+})
+test('an award while a game waits for its ground does not hold up the game behind it or let it in early',()=>{
+  const rows=[derby,like(derby,'b',{start:derby.start+minute}),like(derby,'c',{start:derby.start+2*minute}),like(derby,'d',{start:derby.start+10*minute})],[a,b,c,d]=rows.map(f=>f.id)
+  const t=trial(rows,derby.start-1000),{service}=t
+  t.step(derby.start+5*minute)
+  assert.equal(t.amend({provider:'oua',receipt:'a',expected:service.snapshot(b).revision,id:b,reason:'No show',action:'forfeit',side:'b'}).status,'committed')
+  t.step(derby.start+11*minute)
+  assert.deepEqual([a,b,c,d].map(id=>service.snapshot(id).phase),['live','defaulted','delayed','delayed'])
+  t.step(derby.start+12*3600000)
+  assert.equal(service.plays(c)[0].at,service.snapshot(a).instant)
+  assert.equal(service.plays(d)[0].at,service.snapshot(c).instant)
+  assert.equal(service.snapshot(d).phase,'final')
+})
+test('games of the same minute begin in the same order in one long skip and in small steps',()=>{
+  const day=86400000,drawn=through(2026),pair=['warriors-9325','warriors-9695'].map(row=>drawn.find(g=>g.row.startsWith(row)&&g.date==='2026-09-27')),{start}=pair[0]
+  assert.equal(pair[1].start,start)
+  // The day before, one game waits for the other. Its start is news in the middle of the skip.
+  const rows=[...pair.map((f,i)=>like(f,'a',{date:'2026-09-26',start:start-day+i*minute})),...pair],seen=[]
+  for(const stops of [[],[start-day/2,start-1000,start]]){
+    const t=trial(rows,start-day-1000)
+    t.step(start-day-1000)
+    for(const at of [...stops,start+day/2])t.step(at)
+    seen.push(rows.map(f=>[f.row,t.service.plays(f.id)[0].at,t.service.snapshot(f.id).instant]))
+  }
+  assert.deepEqual(seen[0],seen[1])
 })
 test('moves, postponements, awards and replays count once and only against what they were decided on',()=>{
   const game=find(one),back=find(two),t=trial([game,back],first-7*86400000),{service}=t
@@ -379,6 +428,40 @@ for(const [competition,year,until,pairs] of [['ohl',2026,'2027-07-31T12:00Z',15]
   back.step(Date.parse(until))
   assert.deepEqual(back.service.standings(competition,year),table)
   assert.equal(back.service.edition().fixtures,t.service.edition().fixtures)
+})
+test('a correction opens a decided pairing again, unless the next round has begun',()=>{
+  const all=season('ohl',2026),series=(t,slot)=>t.service.standings('ohl',2026).playoffs.series.find(s=>s.slot===slot)
+  const whole=trial(all,all[0].start-1000)
+  whole.step(Date.parse('2027-04-01T12:00Z'))
+  // Brampton has won four games to one, the third of them 4–3 in overtime. With that goal at the other end it is three to two.
+  const save=whole.dump(),{games,won}=series(whole,3),[third,,,sixth,seventh]=games.slice(2),{score,decision,revision,line}=whole.service.snapshot(third)
+  assert.deepEqual([won,score,decision],[{high:1,low:4},[4,3],'overtime'])
+  const goal=whole.service.plays(third).findLast(p=>p.type==='score')
+  const dates=t=>[sixth,seventh].map(id=>[t.service.fixture(id).status,t.service.fixture(id).date])
+  const correct=at=>{
+    const t=trial(all,at,{save:structuredClone(save)})
+    t.step(at)
+    assert.deepEqual(dates(t),[['cancelled','2027-04-02'],['cancelled','2027-04-04']])
+    assert.equal(t.amend({provider:'ohl',receipt:'goal',expected:revision,id:third,reason:'Scoring change',action:'correct',serial:goal.serial,
+      event:{kind:'score',actor:line.b.active[0],data:{points:1}}}).status,'committed')
+    assert.deepEqual([t.service.snapshot(third).score,series(t,3).won],[[3,4],{high:2,low:3}])
+    return t
+  }
+  for(const [at,due] of [['2027-04-01T13:00Z',['2027-04-02','2027-04-04']],['2027-04-03T13:00Z',['2027-04-05','2027-04-07']]]){
+    // The second time the next round is already drawn, and the sixth game's day has gone by.
+    let t=correct(Date.parse(at))
+    assert.deepEqual(dates(t),due.map(d=>['provisional',d]))
+    assert.equal(t.service.standings('ohl',2026).playoffs.series.some(s=>s.round>1),false)
+    t=trial(all,Date.parse(at),{save:t.dump()})
+    assert.deepEqual(dates(t),due.map(d=>['provisional',d]))
+    t.step(Date.parse('2027-07-31T12:00Z'))
+    assert.equal(Math.max(...Object.values(series(t,3).won)),4)
+    assert.equal(t.service.standings('ohl',2026).playoffs.status,'decided')
+  }
+  const late=correct(Date.parse('2027-04-06T13:00Z'))
+  late.step(Date.parse('2027-07-31T12:00Z'))
+  assert.equal(late.service.standings('ohl',2026).playoffs.status,'disputed')
+  assert.deepEqual(dates(late).map(d=>d[0]),['cancelled','cancelled'])
 })
 test('an older world gets its tables, and older seasons keep theirs without the games',()=>{
   const pair=[find(one),find(two)],end=Date.parse('2026-10-01T12:00Z')

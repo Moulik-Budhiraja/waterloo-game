@@ -252,10 +252,10 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
     }
     return yes&&!venues.has(f.venue)
   }
-  /** Two games share a ground of the map, or are two legs between the same teams in one place. */
+  /** A ground of the map, or the one that a league names. The schools only name a town, where just two legs between the same teams are sure to be in one place. */
   function ground(f:Fixture){
     const place=f.competition==='oua'?placeOf(f.venue,f.rules):undefined
-    return place?.world==='waterloo'?[place.x,place.z].join():[f.competition,f.sport,f.venue,...[f.home,f.away].sort()].join('/')
+    return place?.world==='waterloo'?[place.x,place.z].join():[f.competition,f.sport,f.venue,...f.competition==='oua'?[f.home,f.away].sort():[]].join('/')
   }
   function schedule(f:Fixture,patch:Partial<Fixture>){
     const b=book(f.id),next=revise(f,patch)
@@ -265,13 +265,14 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
     touched.add(f.id)
     return next
   }
-  /** Let a game begin as soon as it may. */
+  /** Let a game begin as soon as it may, if it is still waiting. */
   function free(id:string,at:number){
-    const f=byId.get(id)!
-    if(finals.has(id)||open.has(id)||f.status!=='delayed')return
+    const f=byId.get(id)
+    if(finals.has(id)||open.has(id)||f?.status!=='delayed')return false
     const start=Math.max(at,f.start)
     if(start!==f.start)schedule(f,{start})
     insert(id,start)
+    return true
   }
   function hold(f:Fixture,cause:Hold['cause'],at:number,reason?:string){
     holds.set(f.id,{cause,since:at,...(reason?{reason}:{})});plan=undefined
@@ -344,8 +345,8 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
     const key=ground(f)
     if(taken.get(key)===f.id){
       taken.delete(key)
-      const waiting=queues.get(key)?.shift()
-      if(waiting)free(waiting,at)
+      const queue=queues.get(key)??[]
+      while(queue.length&&!free(queue.shift()!,at));
     }
     const base=f.id+'/'+attempt(f)+'/',revision=revisionOf(f),fresh=at>told
     if(fresh)feed.stage({type:'final',fixture:f.id,revision,instant:at,receipt:base+'final'})
@@ -493,6 +494,15 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
       for(const f of all){for(const id of names(f))byId.delete(id);groups.get(l)!.delete(f.id);ledger.delete(f.id);cache.delete(f.id)}
       listing=undefined
     }
+    for(const s of b.series){
+      // A correction can open a pairing again. If a day has gone by meanwhile, the games left begin after a day of rest.
+      const back=winner(l,s.slot)?[]:games(l,s.slot).filter(f=>!begun(f)&&f.status==='cancelled'&&f.reason==='clinched')
+      const dates=back.some(f=>f.start<=at)?days({best:back.length,first:rested(dateOf(at))},()=>true):back.map(f=>f.date)
+      for(const [i,f] of back.entries()){
+        const date=dates[i],start=boundary(date,f.minute)
+        schedule(f,{status:'provisional',reason:undefined,date,start});insert(f.id,start)
+      }
+    }
     for(const w of wanted){
       if(b.series.some(s=>s.slot===w.slot))continue
       const before=w.after.length?w.after.flatMap(slot=>games(l,slot)):[...groups.get(l)!].map(id=>byId.get(id)!).filter(counting)
@@ -594,7 +604,9 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
       log.push({at,state,...(event?{event}:{}),...(by?{by}:{})});cache.delete(f.id)
       if(at>through)through=at
       if(log.length===1){
-        dirty=true;open.add(f.id);taken.set(ground(f),f.id);plan=undefined
+        dirty=true;open.add(f.id);plan=undefined
+        // An award can reach a game that waits for another one to end.
+        if(!taken.has(ground(f)))taken.set(ground(f),f.id)
         if(here(f.id))witness(f.id,at)
       }
       if(state.phase==='suspended'){
@@ -635,6 +647,8 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
   for(const [id,h] of holds)if(!byId.has(id))holds.delete(id);else if(!h.early)open.add(id)
   const remove=sports.bindCompetition(owner,provider)
   const off=profiles(sports)
+  // An older save does not say which games were stopped, and a match can have been stopped after the results were saved.
+  for(const {id,start} of starts)if(start<=now()&&!finals.has(id)&&sports.match(current(byId.get(id)!))?.snapshot().phase==='suspended')open.add(id)
   for(const id of [...open]){
     const m=sports.match(current(byId.get(id)!))?.snapshot()
     if(!m||over(m.phase)){open.delete(id);holds.delete(id);tapes.delete(id);logs.delete(id)}
