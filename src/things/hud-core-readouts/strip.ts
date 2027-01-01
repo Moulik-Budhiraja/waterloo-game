@@ -210,7 +210,7 @@ export function strip(ui:Ui,text:TextService,body:Body,hud:HTMLElement){
     const hand=s.deadlines.hand!==undefined&&!!s.hand,balances=s.deadlines.balances!==undefined
     const aim={x:(innerWidth-target)/2,y:(innerHeight-target)/2,width:target,height:target}
     if(s.suppressed||!meters.length&&!icons.length&&!hand&&!balances&&!s.extensions.length){hide(aim);return}
-    const {safe,occupied}=ui.read(),radar=occupied.map
+    const {safe,occupied,radar}=ui.read()
     if(!radar){hide();return}
     const obstacles=Object.entries(occupied).filter(([k])=>!own.has(k)).map(([,r])=>r)
     obstacles.push(aim)
