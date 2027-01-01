@@ -1,5 +1,6 @@
 // The queue and its current Git ref advance in the same SQLite transaction.
 // Only the short tail since the last successful GitHub push needs hosting.
+import {leaseMs} from './policy.mjs'
 const sha=s=>typeof s==='string'&&/^[0-9a-f]{40}$/.test(s)
 function check(ok,message,status=409){
  if(!ok)throw Object.assign(Error(message),{status})
@@ -48,6 +49,8 @@ export function revisionOp(state,op,p,admin,actor,store){
  const u=lease.upload
  check(u&&u.head===head&&u.base===base&&u.count===count&&u.received===part,'Unexpected Git pack part')
  store.put(partKey(u.key,part),head,new TextEncoder().encode(data),false)
+ // A large change can take longer to send than the time left on its claim.
+ lease.expires=Math.min(Date.now()+leaseMs,lease.deadline)
  return {received:++u.received}
 }
 export function advance(w,t,p,required){

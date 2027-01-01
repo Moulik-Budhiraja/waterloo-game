@@ -39,7 +39,10 @@ export async function api(request,maintainerHash,transaction,photos){
   if(row?.version!==version)return new Response('No demo',{status:404})
   if(row.public||admin)return photo(row)
  }
- const text=image?JSON.stringify({path:pathname}):op==='board'?'{}':await body(request,op==='upload'?530000:op==='demo'?440000:65536)
+ const max=op==='upload'||admin&&op==='roster'?530000:op==='demo'?440000:65536
+ const text=image?JSON.stringify({path:pathname}):op==='board'?'{}':await body(request,max)
+ const malformed='Expected a JSON object up to '+Math.floor(max/1024)+' KiB'
+ if(text===null)return json({error:malformed},400)
  let proof,payload
  if(!admin&&op!=='board'){
   const time=Number(request.headers.get('x-world-time')),nonce=request.headers.get('x-world-nonce')
@@ -47,10 +50,13 @@ export async function api(request,maintainerHash,transaction,photos){
    const key=await verify(request.headers.get('x-world-signature'),message(op,time,nonce,text))
    if(key)proof={key,time,nonce}
   }
-  if(!proof)return json({error:'Sign in with a GitHub repository collaborator key'},403)
+  if(!proof){
+   const late=request.headers.has('x-world-time')&&Math.abs(time-Date.now())>90000
+   return json({error:late?'Set this computer’s clock to the correct time and retry. It differs from the board by more than 90 seconds':'Sign in with a GitHub repository collaborator key'},403)
+  }
  }
  try{payload=JSON.parse(text)}catch{}
- if(!payload||typeof payload!=='object'||Array.isArray(payload))return json({error:'Expected a JSON object up to 64 KiB'},400)
+ if(!payload||typeof payload!=='object'||Array.isArray(payload))return json({error:malformed},400)
  try{
   if(image){
    return transaction(state=>{
