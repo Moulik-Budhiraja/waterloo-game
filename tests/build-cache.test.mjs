@@ -27,6 +27,8 @@ test('every input of the real stages is in its key, and reused output is identic
   const {stages}=await import('../tools/build-stages.mjs')
   const inputs=await stageInputs(),names=Object.keys(stages)
   assert.deepEqual(Object.keys(inputs),names)
+  // esbuild reads these settings in its own process and does not list them as inputs.
+  for(const name of ['streaming','navigation'])assert.ok(inputs[name].includes('tsconfig.json'),name)
 
   const direct=join(dir,'direct')
   clone(direct)
@@ -38,6 +40,7 @@ test('every input of the real stages is in its key, and reused output is identic
     const {reads,hidden}=JSON.parse(readFileSync(report,'utf8')),after=tree(direct)
     assert.deepEqual(hidden,[],name+' depends on more than files')
     assert.ok(reads.length>5,name+' was not recorded')
+    if(name==='navigation')assert.ok(reads.some(([file])=>file==='src/things/navigation/worker.ts'),'bundled files were not recorded')
     made[name]=Object.keys(after).filter(file=>after[file]!==before[file])
     const known=new Set([...inputs[name],'tools/build-stages.mjs'])
     const chained=new Set([...made[name],...made[stages[name].after]??[]])

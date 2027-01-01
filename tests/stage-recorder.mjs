@@ -94,7 +94,7 @@ const {stages}=await import(pathToFileURL(resolve('tools/build-stages.mjs')).hre
 recording=true
 const memo=(file,source,find)=>{finding=true;try{return find()}finally{finding=false}}
 await stages[name].run({out,scratch,memo:stages[name].memo&&memo})
-recording=false
 for(const file of bundled)read('file',file)
+recording=false
 fs.mkdirSync(dirname(report),{recursive:true})
 fs.writeFileSync(report,JSON.stringify({reads:[...reads].map(([file,kinds])=>[file,[...kinds]]),bundled,hidden:[...hidden]}))

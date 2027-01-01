@@ -34,7 +34,7 @@ export const stages={
     when:['tools/things/world-streaming/pack.mjs'],
     // The world packer also packs the walking routes, so it needs their inputs.
     entries:['tools/things/world-streaming/pack.mjs','tools/things/building-classification/pages.mjs','src/things/navigation/worker.ts'],
-    data:['src/things/building-classification/thing.ts','tools/things/navigation/roads.json'],
+    data:['src/things/building-classification/thing.ts','tools/things/navigation/roads.json','tsconfig.json'],
     async run({out}){
       const {version}=(await import('./things/world-streaming/pack.mjs')).pack(out)
       // Population and ground changes also change the world version. Bind the
@@ -49,7 +49,8 @@ export const stages={
   navigation:{
     when:['tools/things/navigation/pack.mjs'],
     entries:['tools/things/navigation/pack.mjs','src/things/navigation/worker.ts'],
-    data:['tools/things/navigation/roads.json'],
+    // esbuild compiles the route worker with the project's TypeScript settings.
+    data:['tools/things/navigation/roads.json','tsconfig.json'],
     // Navigation rewrites pages that streaming has just produced.
     after:'streaming',
     async run({out}){(await import('./things/navigation/pack.mjs')).pack(out)}
