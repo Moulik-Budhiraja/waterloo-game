@@ -121,6 +121,7 @@ export function createHost(entries:readonly Thing[],world:World,store?:Store,tra
       ready=false
       windowTarget?.removeEventListener('pagehide',hide)
       windowTarget?.removeEventListener('pageshow',show)
+      documentTarget?.removeEventListener?.('visibilitychange',leave)
       for(const slot of [...slots.values()].reverse())release(slot)
       if(active===api)active=undefined
     }
@@ -128,7 +129,13 @@ export function createHost(entries:readonly Thing[],world:World,store?:Store,tra
       if(e.persisted){paused=true;flush()}else stop()
     }
     function show(e:PageTransitionEvent){if(e.persisted)paused=false}
+    // A phone can close a background tab without a pagehide. Skip a tab that
+    // was never touched, so a spare copy cannot overwrite the one being played.
+    function leave(){
+      if(document.hidden&&!paused&&navigator.userActivation?.hasBeenActive!==false)flush()
+    }
     const windowTarget=typeof window==='undefined'?undefined:window
+    const documentTarget=windowTarget&&typeof document!=='undefined'?document:undefined
 
     async function setup(item:Thing){
       const {id}=item
@@ -179,6 +186,7 @@ export function createHost(entries:readonly Thing[],world:World,store?:Store,tra
         }
         windowTarget?.addEventListener('pagehide',hide)
         windowTarget?.addEventListener('pageshow',show)
+        documentTarget?.addEventListener?.('visibilitychange',leave)
         for(const group of groups){
           await Promise.all(group.map(item=>closing?undefined:setup(item)))
           if(closing)return

@@ -84,6 +84,16 @@ export function batch(l:Ledger,instant:number){
     transfer('Cycle rental',[[cash,-paid],[creditor,paid]])
     if(paid<due)business('Unpaid cycle rental',{type:'issue',value:{event:'rental/'+l.sequence,
       debtor:cash,creditor,due:instant,city:'Waterloo',charge:{cents:due-paid}}},creditor)
+  },settleRental(due:number){
+    // A debt from before the wallet has no bill. Otherwise the bill decides what's left,
+    // including nothing when it was already paid elsewhere.
+    const creditor=account('rental','till','cycles'),bills=[...l.book.bills.values()].filter(b=>b.creditor===creditor&&b.debtor===cash)
+    for(const bill of bills)if(bill.remaining)
+      business('Unpaid cycle rental',{type:'pay',value:{source:cash,invoice:bill.id,cents:bill.remaining}},creditor)
+    if(!bills.length)transfer('Unpaid cycle rental',[[cash,-due],[creditor,due]])
+  },refund(row:Receipt){
+    post({kind:'refund',input:{...envelope('Reversed '+row.request.input.reason),original:row.sequence,cents:Math.abs(row.entries[0].delta),
+      expected:row.entries.map(({id})=>[id,l.positions.get(id)!.revision])}})
   },repay(){
     for(const bill of debts(l)){
       const cents=Math.min(number(l,cash),bill.remaining)
@@ -93,7 +103,7 @@ export function batch(l:Ledger,instant:number){
   }}
 }
 type Draft=ReturnType<typeof batch>
-export function adapter(city:CityState,read:()=>Ledger,commit:(fn:(draft:Draft)=>void,separateSave?:boolean)=>boolean,flush:()=>boolean,qa:boolean){
+export function adapter(city:CityState,read:()=>Ledger,commit:(fn:(draft:Draft)=>void,separateSave?:boolean)=>boolean,flush:()=>boolean,qa:boolean,conflict?:()=>boolean){
   const d=city.data
   const available=()=>read().positions.get(cash)?.cents??0
   const owed=()=>debts(read()).reduce((n,b)=>n+b.remaining,0)
@@ -102,7 +112,7 @@ export function adapter(city:CityState,read:()=>Ledger,commit:(fn:(draft:Draft)=
     return false
   }
   const api={
-    flush,charged,
+    flush,charged,conflict,
     // Follow replacements in journal order. A fully refunded transfer still
     // owns its work ID, so retrying the same purchase needs a fresh one.
     paymentAttempt(event:string){
@@ -125,7 +135,15 @@ export function adapter(city:CityState,read:()=>Ledger,commit:(fn:(draft:Draft)=
         b.transfer(reason,[[cash,cents],[other,-cents]],event,objects)
       },separateSave)
     },
+    // Undo a posting whose work never happened. paymentAttempt then issues a fresh ID.
+    reverse(event:string){
+      const work=api.paymentAttempt(event)
+      for(const row of read().bySequence.values())
+        if(row.request.kind==='transfer'&&row.request.input.work===work)return commit(b=>b.refund(row))
+      return false
+    },
     rental:(due:number)=>commit(b=>b.rental(due)),
+    settleRental:(due:number)=>commit(b=>b.settleRental(due)),
     rival(buyer:number,seller:number,cents:number,event:string){
       if(charged(event))return false
       return commit(b=>b.transfer('Device sale',[[external('buyer/'+buyer),-cents],[external('seller/'+seller),cents]],event))

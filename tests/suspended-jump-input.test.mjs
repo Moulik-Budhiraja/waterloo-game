@@ -100,3 +100,38 @@ for(const rider of [false,true])test(`only full HUD suspension blocks Space for 
   space()
   assert.deepEqual(sample(),[true,true])
 })
+
+test('keys released under Command stop when Command comes up, and Shift stays',t=>{
+  const {controls}=setup(t)
+  controls.grab=false // W would ask for the pointer
+  document.body={classList:{toggle(){}}}
+  const edges=[]
+  controls.arbitration={enabled:true,edge:(...e)=>edges.push(e)}
+  const key=(type,code,meta=false)=>window.dispatchEvent(Object.assign(new Event(type),{code,key:code.startsWith('Meta')?'Meta':code,metaKey:meta}))
+  key('keydown','KeyW');key('keydown','ShiftLeft');key('keydown','KeyE')
+  key('keydown','MetaLeft',true)
+  assert.deepEqual([...controls.keys],['KeyW','ShiftLeft'])
+  // macOS reports no keyup for a letter released while Command is down.
+  key('keyup','MetaLeft')
+  assert.deepEqual([...controls.keys],['ShiftLeft'])
+  assert.deepEqual(edges,[['interact',true,'KeyE'],['interact',false,'KeyE']])
+  key('keydown','KeyW')
+  assert(controls.keys.has('KeyW'))
+})
+
+test('a key still held when Command comes up carries on with its next repeat',t=>{
+  const {controls}=setup(t)
+  controls.grab=false
+  document.body={classList:{toggle(){}}}
+  const key=(type,code,repeat=false)=>window.dispatchEvent(Object.assign(new Event(type),{code,key:code.startsWith('Meta')?'Meta':code,repeat}))
+  const screenshot=()=>{key('keydown','KeyW');key('keydown','MetaLeft');key('keyup','MetaLeft')}
+  screenshot()
+  assert(!controls.keys.has('KeyW'))
+  key('keydown','KeyW',true)
+  assert(controls.keys.has('KeyW'))
+  // Released, or given up by a menu, it does not come back by itself.
+  key('keyup','KeyW');key('keydown','KeyW',true)
+  assert(!controls.keys.has('KeyW'))
+  screenshot();controls.clear();key('keydown','KeyW',true)
+  assert(!controls.keys.has('KeyW'))
+})

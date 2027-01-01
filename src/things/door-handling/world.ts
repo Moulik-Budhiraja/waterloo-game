@@ -152,7 +152,7 @@ export class DoorWorld {
       const point=sound==='press'||sound==='dry'?platePoint(l):l.grip(1)
       const {x,y,z}=point
       this.ctx.get<Perception>('perception')?.emit({owner,serial:++this.sounds,world:'waterloo',revision:0,
-        time:this.ctx.player.elapsed,level:l.level,action:sound,actor:l.operator==='player'?'player':undefined,
+        time:this.ctx.player.elapsed,level:l.level,routine:true,action:sound,actor:l.operator==='player'?'player':undefined,
         points:[{x,y,z,role:'leaf',detail:'action'}],sound:{x,y,z,kind:sound==='slam'?'impact':'latch',subtype:sound}})
     }
     const frequency=sound==='press'?1480:sound==='dry'?310:sound==='click'?740:sound==='slam'?85:sound==='rattle'?215:510
