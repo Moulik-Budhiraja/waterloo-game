@@ -90,6 +90,7 @@ export const titles:Record<string,string>={
   'carbon-seat-post':'Tige de selle en carbone',
   'steering-column':'Colonne de direction',
   'titanium-bracket':'Équerre en titane',
+  'hanger-plate':'Patte de suspension',
   'truing-gauge':'Jauge de centrage',
   'precision-hand-plane':'Rabot de précision',
   'regenerative-hub':'Moyeu régénératif',
@@ -436,7 +437,7 @@ export const verbs:Record<string,string>={
   Saw:'Scier',Glue:'Coller',Form:'Former',File:'Limer',Join:'Joindre',Rivet:'Riveter',Weld:'Souder',Turn:'Tourner',
   Forge:'Forger',Mill:'Fraiser',Program:'Programmer',Solder:'Braser',Sew:'Coudre',Wire:'Câbler',Stitch:'Piquer',
   Knit:'Tricoter',Quilt:'Matelasser',Mix:'Mélanger',Boil:'Faire bouillir',Fry:'Frire',Toast:'Griller',Bake:'Cuire au four',
-  Blend:'Passer au mélangeur',Steam:'Cuire à la vapeur'
+  Blend:'Passer au mélangeur',Steam:'Cuire à la vapeur',Drill:'Percer'
 }
 // The material tells two kart frames apart, and the slot tells four wheels apart.
 export function partName({id,name,require}:Pick<Slot,'id'|'name'|'require'>){

@@ -13,7 +13,7 @@ type Detail=
  | {kind:'social',offer?:Offer,requested?:boolean,group?:string,slots:Slot[]}
  | {kind:'attendance',plan?:number,group?:string,start:number,place:string,guest:string}
  | {kind:'handoff',item:string,party:string}
- | {kind:'delay'|'withdraw'|'arrive'|'thanks'|'apology',detail:string,party:string}
+ | {kind:'delay'|'withdraw'|'arrive'|'thanks'|'apology'|'attention'|'parting',detail:string,party:string,group?:string}
 // An owner publishes only its shareable projection for this speaker and
 // audience. Evidence about the recipient is fetched separately at read time.
 export type Topic=Detail&{source:string,key:string,revision:number,speaker:string,observed:number,until:number,
@@ -21,7 +21,7 @@ export type Topic=Detail&{source:string,key:string,revision:number,speaker:strin
 export type AnswerFacts={identified?:boolean,responsible?:boolean,willing?:boolean,freeAt?:number,
   understands?:boolean,eta?:number,late?:boolean,place?:string,conflict?:boolean,danger?:boolean,urgent?:boolean,eligible?:boolean}
 export type Opening={fact:Topic,due:number,sent?:number,retired?:boolean}
-export const factKey=(f:Topic)=>JSON.stringify([f.source,f.key])
+export const factKey=(f:Pick<Topic,'source'|'key'>)=>JSON.stringify([f.source,f.key])
 export const invitation=(f?:Topic)=>f?.kind==='shift'||f?.kind==='social'
 export const urgent=(f:Topic|undefined,t:number)=>!!f&&(f.kind==='attendance'&&f.start<=t||f.kind==='shift'&&f.start-t<=60*minute&&t<f.start)
 export const priority=(f:Topic)=>f.kind==='cancel'?0:f.kind==='shift'?1:
@@ -44,7 +44,7 @@ export function validFact(f:Topic,t:number){
     case 'room':case 'floor':case 'practice':case 'cancel':case 'task':return text(f.group)&&text(f.detail)
     case 'attendance':return natural(f.start)&&text(f.place)&&f.audience.includes(f.guest)
     case 'handoff':return text(f.item)&&f.audience.includes(f.party)
-    case 'delay':case 'withdraw':case 'arrive':case 'thanks':case 'apology':return text(f.detail)&&f.audience.includes(f.party)
+    case 'delay':case 'withdraw':case 'arrive':case 'thanks':case 'apology':case 'attention':case 'parting':return text(f.detail)&&f.audience.includes(f.party)
     case 'dishes':return natural(f.used)&&f.used<=f.observed&&text(f.object)&&
       (f.responsible!==undefined?f.audience.includes(f.responsible):text(f.group))
     case 'shift':return text(f.site)&&text(f.job)&&natural(f.start)&&natural(f.end)&&f.start>=f.until&&f.end>f.start&&
@@ -99,6 +99,7 @@ export function answer(f:Topic,a:AnswerFacts,t:number,clock:GameClock,likes:bool
       if(!a.identified)return {purpose:'clarify',detail:'item'}
       return {purpose:willing&&a.responsible&&(a.freeAt??t)<f.until?'yes':'no',detail:'the washing up'}
     case 'shift':return {purpose:willing?'yes':'no',detail:'the shift'}
+    case 'attention':return {purpose:willing&&likes?'yes':'no',detail:f.detail}
     case 'social':{
       const s=slot(f,t)
       if(s)return {purpose:willing&&likes&&(a.freeAt??t)<=s.start?'yes':'no',detail:s.activity}
