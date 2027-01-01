@@ -120,7 +120,8 @@ export function tillCustomer(city:CityState){
   return [...customers.keys()].find(id=>id!==first&&(city.data.people[id]?.trust??0)>=0)??first
 }
 function endUnfinished(s:Roster){
-  const cents=wages(s)
+  // Minutes served without finishing a half are paid, but don't make it a worked shift.
+  const cents=wages(s,!s.paid)
   s.phase='finished'
   reply(s,fixed('shifts.screen.shift-ended'))
   earned(s,cents)

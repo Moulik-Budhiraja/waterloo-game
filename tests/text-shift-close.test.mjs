@@ -158,6 +158,26 @@ for(const meal of [false,true])test(`calling out ${meal?'at the meal':'after ser
     assert.deepEqual(cents(a),meal?[11700,11700]:[5400,5400])
   }))
 
+for(const half of [false,true])for(const late of [false,true])test(`${half?'the first half and an hour more':'an hour served'}, then a skip to closing, is a ${half?'completed':'missed'} text shift${late?' after the roster has moved on':''}`,()=>
+  accepted(({x,a,at,job,press,state,until,bind,unbind,shiftDay,from})=>{
+    until(shiftDay,840)
+    at.here=true
+    press('sign-in');press('ask-for-order');press('ring-up-order')
+    if(half){
+      press('work-until-18-00');until(shiftDay,1080);press('take-meal-break');until(shiftDay,1110)
+      at.customer=9000000021
+      press('resume-shift');press('ask-for-order');press('ring-up-order')
+    }
+    job().attended=60
+    if(late)unbind()
+    until(shiftDay,1320)
+    assert.equal(job().phase,'finished')
+    if(late){x.advance(x.clock.boundary(shiftDay,1320)+8*day-from);bind()}
+    assert.deepEqual(state(),[half?'completed':'missed',false,0])
+    payShift(a.city)
+    assert.deepEqual(cents(a),half?[13500,13500]:[6300,6300])
+  }))
+
 test('asking for tomorrow’s roster in the afternoon still brings the text and its shift',()=>accepted(({a,state,until,shiftDay})=>{
   until(shiftDay,840)
   assert.deepEqual(state(),['booked',true,0])

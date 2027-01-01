@@ -57,9 +57,10 @@ export function liveSources(city:Connections,h:Home,r:Residents,phone:PhoneNetwo
     const job=city.state.data.employment as Booked|undefined
     if(job?.chatReservation!==key)return
     // One skip can carry the roster past the booked day. Its till wages still say who worked.
-    if(reference!=='till/'+job.day)return job.receipts.some(r=>'till/'+r.day===reference&&r.task===till&&!r.missed)?'completed':'missed'
+    const worked=job.receipts.some(r=>'till/'+r.day===reference&&r.task===till&&!r.missed)
+    if(reference!=='till/'+job.day)return worked?'completed':'missed'
     if(job.phase==='finished'){
-      if(!job.paid)return 'missed'
+      if(!worked)return 'missed'
       if(job.minute>=1320)return 'completed'
     }
     if(job.phase==='dismissed'||job.phase==='reserve')return job.minute>=855?'missed':'cancelled'
