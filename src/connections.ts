@@ -1456,11 +1456,14 @@ export class Connections {
     this.refreshHint()
   }
   // Loading had to rebuild a damaged save. Say what the player lost, once the
-  // wallet has answered for the cash and nothing else is on screen.
+  // wallet has answered for the cash and nothing else is on screen. The city
+  // remembers until the notice has run, in case the tab closes before that.
+  private toldRepaired=false
   private tellRepaired(){
-    const {repaired,money,data}=this.state
+    const {money,data}=this.state,{repaired}=data
     if(!repaired||!money||this.p.elapsed<2||this.until>this.p.elapsed||this.open)return
-    this.state.repaired=undefined
+    if(this.toldRepaired){delete data.repaired;this.state.save();return}
+    this.toldRepaired=true
     const amount=cents(data.cash)
     this.notify(repaired.city==='restored'?label('connections.notice.save-restored'):
       repaired.city&&!repaired.wallet?label('connections.notice.save-restarted'):

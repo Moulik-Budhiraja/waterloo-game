@@ -2,6 +2,7 @@ import {ref,literal,type Reference} from './things/localized-text-system/index.t
 import {alias,cents,label,original,remember,type History,verbatim} from './things/localized-text-system/city.ts'
 import {recover,paymentCheck} from './things/economy/city.ts'
 import {keepAside} from './things/save-state/aside.ts'
+import {catchUp} from './things/inventory-and-ownership/catch-up.ts'
 import {groceryDebits} from './care.ts'
 import {box,issue,steward,type Stock} from './supply.ts'
 import {account,message,type Account} from './device-market.ts'
@@ -22,7 +23,7 @@ export function unopenedOrder(item?:Item):item is Item{
 }
 export type Memory={riceOrder?:number,pickup?:{day:number,product:string},trust:number,met:boolean,hits:number,relayed?:boolean,lunchReceived?:Product}
 export type IncidentReceipt={participants?:Record<number,string>,id:string,description:string,fine:number,witnesses:number[],victim?:number}
-export type Save=History & {groceryReceipt?:string,paymentSequence?:number,property?:import("./things/inventory-and-ownership/city.ts").Book,phoneAccount?:import('./things/phone-network-and-numbers/account.ts').Ledger,phoneReceipts?:PhoneReceipt[],incidents?:IncidentReceipt[],residentSerial?:number,clockTransaction?:number,supply?:Stock,learning?:import('./learning.ts').Term,picnic?:import('./picnic.ts').Picnic,lester?:import('./repairs.ts').Incident,health?:import('./recovery.ts').Episode,employment?:import("./shifts.ts").Roster,devices?:Account,custody?:Receipt,pendingReturn?:Receipt,serial?:number,busDuty?:import("./duty.ts").State,fleet?:import("./fleet.ts").State,transitPass?:{owner:string,valid:boolean},cash:number,jobs:number,owed:number,reports:number,people:Record<number,Memory>,work?:Order,item?:Item,keys:string[],taken:string[]}
+export type Save=History & {repaired?:{city?:'restored'|'restarted',wallet?:true},groceryReceipt?:string,paymentSequence?:number,property?:import("./things/inventory-and-ownership/city.ts").Book,phoneAccount?:import('./things/phone-network-and-numbers/account.ts').Ledger,phoneReceipts?:PhoneReceipt[],incidents?:IncidentReceipt[],residentSerial?:number,clockTransaction?:number,supply?:Stock,learning?:import('./learning.ts').Term,picnic?:import('./picnic.ts').Picnic,lester?:import('./repairs.ts').Incident,health?:import('./recovery.ts').Episode,employment?:import("./shifts.ts").Roster,devices?:Account,custody?:Receipt,pendingReturn?:Receipt,serial?:number,busDuty?:import("./duty.ts").State,fleet?:import("./fleet.ts").State,transitPass?:{owner:string,valid:boolean},cash:number,jobs:number,owed:number,reports:number,people:Record<number,Memory>,work?:Order,item?:Item,keys:string[],taken:string[]}
 export function firstName(id:number){
   if(id===steward)return 'Lin'
   const staff:Record<number,string>={9000000054:'Jas',9000000026:'Lee',9000000001:'Shift lead',9000000018:'Ira',9000000021:'Nell'}
@@ -50,8 +51,6 @@ export class CityState {
   money?:import("./things/economy/city.ts").CityMoney
   legacyCashPayment?:(party:string,reason:string,cost:number,opening:number)=>boolean
   invalidWallet=false
-  // What this load had to rebuild, for the player to be told once.
-  repaired?:{city?:'restored'|'restarted',wallet?:true}
   property?:import("./things/inventory-and-ownership/city.ts").Binding
   custody=new Custody(this)
   data:Save={cash:45,jobs:0,history:[],people:{},keys:[],taken:[],reports:0,owed:0}
@@ -70,6 +69,7 @@ export class CityState {
         const copy=read(recover(this.store!,null))
         if(copy)this.data=copy
         this.damaged={raw,city:copy?'restored':'restarted'}
+        catchUp(this.store!,this.data)
       }else{
         const text=!store&&this.store?recover(this.store,raw):raw,d=read(text)
         if(d)this.data=d
@@ -83,7 +83,9 @@ export class CityState {
   private damaged?:{raw:string,city:'restored'|'restarted'}
   replaceDamaged(){
     if(!this.damaged)return
-    const {raw,city}=this.damaged,text=JSON.stringify(this.data)
+    const {raw,city}=this.damaged
+    // Saved with the city until the player has been told.
+    const text=JSON.stringify({...this.data,repaired:{city}})
     try{
       if(this.store!.getItem(key)!==raw||!keepAside(this.store!,key,raw))return
       this.store!.setItem(key,text)
@@ -91,7 +93,7 @@ export class CityState {
     this.damaged=undefined
     this.lastCity={text}
     this.invalidWallet=false
-    this.repaired={city}
+    this.data.repaired={city}
   }
   // A reopened wallet numbers its payments from the start. Forget the old
   // count on disk too, or every later save would look older than the city.

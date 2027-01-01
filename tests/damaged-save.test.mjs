@@ -5,6 +5,9 @@ import {CityState,key} from '../src/city-state.ts'
 import economy,{account,cash,connect} from '../src/things/economy/thing.ts'
 import {accepts,createInventory,itemId,profiles} from '../src/things/inventory-and-ownership/index.ts'
 import {bindCity} from '../src/things/inventory-and-ownership/city.ts'
+import {adapters} from '../src/things/inventory-and-ownership/providers.ts'
+import {applyFleet,initial,settle as step} from '../src/fleet.ts'
+import {arrange,settle} from '../src/device-market.ts'
 import {createStore} from '../src/things/save-state/store.ts'
 import {resolve} from '../src/things/localized-text-system/index.ts'
 
@@ -48,8 +51,8 @@ function browser(t,rows=[]){
     const notify=phone.notify
     phone.notify=text=>{said.push(text);notify.call(phone,text)}
     return {state,data:state.data,bank:thing.service,inv,store,frame:thing.update,
-      said(lang='en-CA'){
-        for(let i=0;i<50;i++){p.elapsed+=.1;phone.tellRepaired?.();phone.warnUnsaved()}
+      said(lang='en-CA',seconds=10){
+        for(let i=0;i<seconds*10;i++){p.elapsed+=.1;phone.tellRepaired?.();phone.warnUnsaved()}
         return said.map(x=>resolve(x,lang).text)
       }}
   }
@@ -108,7 +111,7 @@ test('a damaged wallet opens again with the balance and fine the city saved, and
   const now=b.open()
   assert.deepEqual([now.data.cash,now.data.owed,now.data.jobs],[222.25,20,4])
   assert.equal(now.bank.balance(cash),22225)
-  assert.equal(now.said()[0],'Your wallet was damaged. You have $222.25 from your last save.')
+  assert.equal(now.said()[0],'Your wallet was damaged. You keep $222.25 and any fines. Bank money, other debts and payment history are lost.')
   // The first frame stores the new wallet, before anything is bought.
   now.frame()
   assert.equal(JSON.parse(b.disk.get(wallet)).data.journal.length,now.store.read('economy').data.journal.length)
@@ -134,7 +137,8 @@ test('closing the tab before the city saves against a reopened wallet does not s
   assert.equal(b.open().data.cash,211.25)
 })
 
-test('goods paid for before the wallet was damaged are still the player’s after it reopens',t=>{
+for(const [clock,change] of [['an hour later',3600000],['ten minutes behind the sale',-600000]])
+test(`goods paid for before the wallet was damaged are still the player’s after it reopens ${clock}`,t=>{
   const b=played(t),first=b.open(),shop='shop',source='stock',item=itemId(source,'lamp')
   first.inv.register(source,1,{units:[{key:'lamp',def:profiles.phone,owner:shop,place:{anchor:shop,offsite:true}}]})
   const till=account(shop,'till','counter')
@@ -149,10 +153,10 @@ test('goods paid for before the wallet was damaged are still the player’s afte
   assert.equal(first.inv.get(item)?.owner,'player')
   assert.ok(first.state.save())
   b.disk.set(wallet,half(b.disk.get(wallet)))
-  const now=b.open(noon+3600000)
+  const now=b.open(noon+change)
   now.frame()
   assert.equal(now.data.cash,213.25)
-  for(const page of [now,b.open()])assert.equal(page.inv.get(item)?.owner,'player')
+  for(const page of [now,b.open(noon+change),b.open()])assert.equal(page.inv.get(item)?.owner,'player')
 })
 
 test('with both files damaged the player starts over and both are kept',t=>{
@@ -166,6 +170,96 @@ test('with both files damaged the player starts over and both are kept',t=>{
   assert.ok(now.state.record('Lunch',-11,'food-counter'))
   const next=b.open()
   assert.deepEqual([next.data.cash,next.data.jobs,next.said()],[34,1,[]])
+})
+
+const scene={index:10,pose:{x:0,z:0},officer:{x:1,z:1},trail:[],bag:true}
+for(const [name,act,left] of [
+  ['held',s=>s.state.property.equip(true),3],
+  ['sipped',s=>{s.data.item.left=1;return s.state.save()},1],
+  ['finished',s=>{delete s.data.item;return s.state.save()}],
+  ['given away',s=>s.state.property.give(5,()=>{delete s.data.item;return s.state.save()})],
+  ['stored in review by an arrest',s=>{s.state.custody.start(scene);return s.state.save()},3]])
+test(`a coffee ${name} after the last payment does not block food, or the phone, in a city put back from that payment`,t=>{
+  for(const broken of [[key],[key,wallet]]){
+    const b=played(t),first=b.open()
+    assert.ok(first.state.purchase('coffee'))
+    assert.ok(act(first))
+    for(const k of broken)b.disk.set(k,half(b.disk.get(k)))
+    // The first load repairs the city. The second reads what that one saved.
+    for(let load=0;load<2;load++){
+      const page=b.open()
+      assert.equal(page.data.item?.left,left)
+      assert.equal(page.state.property.canUnpack(),left!==undefined)
+      assert.ok(page.state.property.online('phone'))
+      assert.ok(page.state.save())
+    }
+    const next=b.open()
+    if(left){delete next.data.item;assert.ok(next.state.save())}
+    assert.ok(next.state.purchase('tea'))
+    assert.equal(b.open().data.item.type,'tea')
+  }
+})
+
+test('a city that starts over can buy the same phone again',t=>{
+  const b=played(t),buy=s=>arrange(s.state,'compact',contact)&&settle(s.state,'compact',s.data.devices.offers.compact.version,contact.id,'player')
+  const first=b.open()
+  first.data.people[1]={trust:0,met:true,hits:0}
+  assert.ok(buy(first))
+  for(const k of [key,wallet])b.disk.set(k,half(b.disk.get(k)))
+  assert.ok(b.open().state.property.online('phone'))
+  const now=b.open()
+  assert.ok(buy(now))
+  assert.deepEqual([now.data.cash,now.data.devices.phone,b.open().state.property.online('phone')],[1,'compact',true])
+})
+
+// The inventory holds vehicle titles, and refuses every save of a city that disagrees.
+const vehicles=s=>{
+  const api=adapters(s.inv,()=>noon/60000),{settle:pay}=s.state.property
+  assert.ok(api.city(s.data))
+  s.state.outcome=()=>api.city(s.data)
+  return {
+    bike:()=>api.motorcycle(pay,()=>{s.data.keys.push('plaza-motorcycle');return s.state.record('Motorcycle',-5500,'plaza')}),
+    civic(action){
+      const before=structuredClone(s.data.fleet??initial()),{revision,epoch}=before
+      const next=step(before,{action,id:'step/'+revision,revision,minute:740+revision,epoch})
+      return api.fleet(next,pay,()=>applyFleet(s.state,before,next))&&s.state.save()
+    }
+  }
+}
+const bought=['talk','offer','inspect','buy'],parked=[...bought,'register','drive','fuel','park']
+for(const [name,lock,act,owns=true] of [
+  ['owns the motorcycle','plaza-motorcycle',v=>v.bike()],
+  ['owns the Civic','SIM-CIVIC-01',v=>bought.every(v.civic)],
+  ['lost the Civic and got it back','SIM-CIVIC-01',v=>[...parked,'leaveKey','loss','report','recover'].every(v.civic)],
+  ['sold the Civic','SIM-CIVIC-01',v=>[...parked,'packet','sell'].every(v.civic),false]])
+test(`a damaged city still saves, with the same title, for a player who ${name}`,t=>{
+  for(const broken of [[key],[key,wallet]]){
+    const b=played(t),first=b.open()
+    assert.ok(first.state.record('Lottery',30000,'employer'))
+    assert.ok(act(vehicles(first)))
+    for(const k of broken)b.disk.set(k,half(b.disk.get(k)))
+    for(const jobs of [7,8]){
+      const page=b.open()
+      vehicles(page)
+      page.data.jobs=jobs
+      assert.ok(page.state.save())
+      assert.deepEqual([b.open().data.jobs,page.data.keys.includes(lock)],[jobs,owns])
+    }
+  }
+})
+
+test('a repair is announced again on the next load until the notice has run, then never again',t=>{
+  for(const [broken,text] of [[[key],/at your last payment/],[[wallet],/Bank money, other debts and payment history are lost/],[[key,wallet],/start over with \$45/]]){
+    const b=played(t)
+    for(const k of broken)b.disk.set(k,half(b.disk.get(k)))
+    b.open().frame()
+    // Closed before it appeared, then while it was on screen.
+    assert.match(b.open().said('en-CA',1).join('|'),text)
+    const seen=b.open().said()
+    assert.equal(seen.length,1)
+    assert.match(seen[0],text)
+    assert.deepEqual(b.open().said(),[])
+  }
 })
 
 test('nothing is replaced when there is no room to keep the damaged file',t=>{

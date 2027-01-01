@@ -1036,7 +1036,7 @@ export const messages=[
   message("connections.notice.save-restarted","Damaged save replaced",{},"Your save was damaged. You keep your cash, but jobs, keys and classes start over.","Votre sauvegarde était endommagée. Vous gardez votre argent, mais les emplois, les clés et les cours recommencent."),
   message("connections.notice.save-restored","Damaged save recovered",{},"Your save was damaged. You keep your cash, and the rest is as it was at your last payment.","Votre sauvegarde était endommagée. Vous gardez votre argent et le reste revient à votre dernier paiement."),
   message("connections.notice.stop-where-there-is-room-by-a-door","connections · notice",{},"Stop where there is room by a door",null),
-  message("connections.notice.wallet-reopened","Damaged wallet replaced",{"amount":"price"},"Your wallet was damaged. You have {amount} from your last save.","Votre portefeuille était endommagé. Vous avez {amount}, selon votre dernière sauvegarde."),
+  message("connections.notice.wallet-reopened","Damaged wallet replaced",{"amount":"price"},"Your wallet was damaged. You keep {amount} and any fines. Bank money, other debts and payment history are lost.","Votre portefeuille était endommagé. Vous gardez {amount} et vos amendes. L’argent en banque, les autres dettes et l’historique des paiements sont perdus."),
   message("connections.notice.your-bag-is-full-open-your-phone","connections · notice",{},"Your bag is full. Open your phone.","Votre sac est plein. Ouvrez le téléphone."),
   message("connections.page.calling-customer","connections · page",{},"Calling customer","Appel au client"),
   message("connections.page.check-in-pending","connections · page",{},"Check-in pending",null),
