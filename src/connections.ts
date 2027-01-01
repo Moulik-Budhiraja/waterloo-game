@@ -39,7 +39,8 @@ const names=['Sedan','SUV','Hatchback','Sports car']
 
 import {exchangeContact} from './city-state.ts'
 export class Connections {
-  classifieds?:{open:()=>void,key:(e:KeyboardEvent)=>boolean,leave:()=>void}
+  classifieds?:{open:()=>void,key:(e:KeyboardEvent)=>boolean,leave:()=>void,
+    topic?:(id:number,choices:Choice[],valid:()=>boolean)=>void,tick?:(avatar:Person)=>void,presenting?:()=>boolean}
   mail?:{options:(choices:Choice[])=>void}
   voice?:{turn:(actor:Person,line:Reference,valid:()=>boolean)=>void,advance:()=>void,close:()=>void}
   mobile?:ReturnType<typeof import('./things/phone-network-and-numbers/live.ts').mobile>
@@ -111,7 +112,7 @@ export class Connections {
   combination=0
   meals=new Map<number,{type:Product,start:number,interval:number,hands:Gestures,receipt?:{point:Vector3,yaw:number}}>()
   get presentingOrder(){
-    if(this.exchange&&this.exchange.kind!=='message')return true
+    if(this.exchange&&this.exchange.kind!=='message'||this.classifieds?.presenting?.())return true
     if(this.meals.size)for(const meal of this.meals.values()){
       if(meal.receipt&&this.p.elapsed-meal.start<.34)return true
     }
@@ -924,6 +925,7 @@ export class Connections {
     this.state.save()
     if(!line)this.numbers?.topic(id,choices,()=>this.speaking(r))
     if(!line)this.dating?.topic(id,choices,()=>this.speaking(r))
+    if(!line)this.classifieds?.topic?.(id,choices,()=>this.speaking(r))
     if(!line)this.makerTopic?.(r,choices,()=>this.speaking(r),opening)
     if(readout)line=readout
     this.show(ref('connections.heading.resident',{name:literal(firstName(id)),
@@ -1345,6 +1347,7 @@ export class Connections {
   tick(dt:number,avatar:Person){
     const {life,p,drive,state,crowd}=this,d=state.data
     this.devices.tick(avatar)
+    this.classifieds?.tick?.(avatar)
     avatar.group.visible=!drive.car
     document.body.classList.toggle('driving',!!drive.car)
     for(const [id,meal] of this.meals){

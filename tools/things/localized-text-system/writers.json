@@ -107,6 +107,8 @@
     "src/things/character-animation/owners.ts | record | 'cycles'",
     "src/things/character-animation/owners.ts | record | 'renison-exchange/'+i",
     "src/things/character-animation/owners.ts | record | 'trail'",
+    "src/things/classifieds-and-marketplace/exchange.ts | present | giver",
+    "src/things/classifieds-and-marketplace/exchange.ts | present | taker",
     "src/things/events-calendar/index.ts | record | draft",
     "src/things/events-calendar/index.ts | record | s",
     "src/things/game-clock/calendar.ts | record | a+i",
