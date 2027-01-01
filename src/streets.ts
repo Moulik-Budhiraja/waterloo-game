@@ -20,7 +20,7 @@ import {busway,entryGrade,crossingGrade,southStart,southEdge,southBack,southRise
 import {stopLineEnd} from './terminal.ts'
 import {conductors,distribution,type Pole,type Span} from './streets-power.ts'
 import {local,lerp,clamp,segments,type Pt,type Ring} from './geo.ts'
-import {STEEL,STONE,type Batch,type V} from './mesh.ts'
+import {STEEL,STONE,type Batch,type Color,type V} from './mesh.ts'
 import type {CampusProps} from './site.ts'
 import type {Ground} from './height.ts'
 import {shelterSize,universityDrain,type Paint,type Signal} from './streets-data.ts'
@@ -334,7 +334,8 @@ function wires(site:CampusProps,span:Span){
   })
 }
 
-function hydrant(m:Batch,cap:number){
+export function bonnet(label?:string|null){return label==='Red'?0xb62821:label==='Green'?0x458054:0x386e96}
+export function hydrant(m:Batch,cap:Color){
   m.post(0,-.144,0,.287,.139,0x852f24,10)
   m.post(0,.128,0,.484,.099,0xcc432d,12)
   m.post(0,.568,0,.033,.149,0xb63225,12)
@@ -348,7 +349,7 @@ function hydrant(m:Batch,cap:number){
   m.tube([0,.396,0],[0,.396,.179],.093,.093,0xc73925,9)
   m.tube([0,.396,.177],[0,.396,.227],.103,.08,steel,8)
 }
-function drain(m:Batch,g:Ground,x:number,z:number,a:number,doubled:boolean){
+export function drain(m:Batch,g:Pick<Ground,'at'>,x:number,z:number,a:number,doubled:boolean){
   const line=(u:number,v:number,width:number,depth:number,color:number,y:number)=>{
     const corner=(i:number,j:number):V=>{
       const [px,pz]=local(x,z,a,u+i*width/2,v+j*depth/2)
@@ -592,14 +593,22 @@ export function furnish(site:CampusProps,glass:Batch){
   }
   const grid=distribution(plan)
   for(const line of grid.spans)wires(site,line)
-  for(const post of universityDrain(plan.posts)){
+  const survey=site.survey
+  for(const [row,post] of universityDrain(plan.posts).entries()){
+    const fixed=post[3]==='drain'||post[3]==='hydrant'
+    // Map pages publish both of these families in the running game.
+    if(fixed&&site.streamed)continue
     const [,,a,kind,label]=post,[x,z]=pommelPost(post[0],post[1])??(kind==='stop'?dietzStop(post[0],post[1])??signAt(post[0],post[1]):post)
-    const y=ground.at(x,z)
+    const y=(fixed&&survey?survey.ground:ground).at(x,z)
+    const id=row<plan.posts.length?'posts:'+row:'university-west-drain'
     if(kind==='drain'){
+      survey?.place({id,post,p:[x,y,z]})
       site.add(x,z,m=>drain(m,ground,x,z,a,label==='double'))
       continue
     }
-    if(site.plan.at(x,z)||site.plan.nearEntrance(x,z,.65)||physics.wet(x,z))continue
+    const blocked=site.plan.at(x,z)?'building':site.plan.nearEntrance(x,z,.65)?'entrance':physics.wet(x,z)?'water':undefined
+    if(fixed)survey?.place({id,post,p:[x,y,z],blocked})
+    if(blocked)continue
     if(lotFixture(site,post,y))continue
     if(kind==='shelter'){
       shelter(site,glass,x,y,z,a,label);continue
@@ -620,7 +629,7 @@ export function furnish(site:CampusProps,glass:Batch){
     if(kind==='stop')site.stopFaces.push(new Matrix4().makeRotationY(a-pi/2).setPosition(x,y,z))
     site.add(x,z,m=>m.frame(x,y,z,a-pi/2,()=>{
       if(tall)lamp(m,kind,grid.at(x,z),label==='paired')
-      else if(fire)hydrant(m,label==='Red'?0xb62821:label==='Green'?0x458054:0x386e96)
+      else if(fire)hydrant(m,bonnet(label))
       else sign(m,site,kind,label)
     }))
   }

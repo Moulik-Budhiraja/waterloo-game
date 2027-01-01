@@ -33,6 +33,8 @@ await page.route('**/*',r=>{
  return existsSync('public'+path)?r.fulfill({path:'public'+path}):r.abort()
 })
 page.setDefaultTimeout(6000)
+// Start on bare ground, whatever fell in this world's forecast.
+await page.addInitScript(()=>{localStorage['waterloo.atmosphere.v1']??='{"sky":"Clear"}'})
 async function boot(){
 await page.goto('http://127.0.0.1/?qa',{timeout:90000})
 await page.waitForSelector('body.ready',{timeout:90000})
@@ -90,7 +92,7 @@ await page.evaluate(()=>walk.chase.place(-2.648,.14));await move('s',85);await v
 await advance(180);await snap('reopen')
 await buyer();await tap();await snap('sale');assert.deepEqual(await roles(),original);await verify({3:63,4:'open',8:'bowl'})
 await boot();await buyer();await verify({3:63,4:'open',8:'bowl'})
-await page.addInitScript(()=>localStorage.clear());await boot()
+await page.addInitScript(()=>{localStorage.clear();localStorage['waterloo.atmosphere.v1']??='{"sky":"Clear"}'});await boot()
 await buyer();await tap();await verify({3:45,4:'fire'})
 await outside();await advance(580);await meet();await tap();await pick('Offer to work');await pick('Decline')
 await snap('declined');await verify({4:'contractor',3:45})

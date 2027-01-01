@@ -41,8 +41,9 @@ export function eligible(p:Residents,id:string,r:Session,travel:number,staff=fal
   for(const [key,entry] of Object.entries(person.values)){
     const [kind,owner]=JSON.parse(key)
     if(kind!=='commitment'||owner===provider)continue
+    // Assignments are in minutes, commitments in milliseconds.
     const v=(entry as {value:{start?:number,end?:number,until?:number,active?:boolean}}).value
-    if(v&&v.active!==false&&(v.start??0)<end&&(v.end??v.until??Infinity)>start)return false
+    if(v&&v.active!==false&&(v.start??0)<end*minute&&(v.end??v.until??Infinity)>start*minute)return false
   }
   return !person.conditions.some(c=>c.start<end&&(c.end??Infinity)>start&&/hospital|incapacitated/.test(c.key))
 }
