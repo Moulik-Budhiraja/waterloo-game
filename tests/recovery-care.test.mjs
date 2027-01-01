@@ -163,6 +163,50 @@ test('a finished visit stays finished while its own wounds heal',t=>{
     assert.equal(g.offers('Book '),false)
   }
 })
+for(const how of ['punch','bite','car'])test(`a ${how} injury after a finished visit can still be booked when its wound has healed but health is low`,t=>{
+  const g=visited(t),other=play(t,{minute:635})
+  for(const x of [g,other]){
+    hurt(x,how)
+    assert.ok(x.city.elapse(48*60,'clinic'));x.frame()
+    assert.equal(x.body().wounds.length,0)
+    assert.ok(x.model.hp<100)
+    x.open()
+  }
+  assert.ok(g.offers('Book '),g.buttons.join())
+  // The same page as for someone who never went to the clinic.
+  assert.deepEqual([g.lines,g.buttons],[other.lines,other.buttons])
+})
+test('one visit treats every wound, and the same injury gets no second booking while they heal',t=>{
+  const g=play(t),zones=['head','torso','leftArm','rightArm','leftLeg']
+  for(const zone of zones){g.model.contact('player','x','explicit',{zone,dose:15});g.run(8)}
+  assert.equal(g.body().wounds.length,5)
+  g.open().press('Book 10:20');g.ticket();g.until(tuesday*1440+625)
+  g.open().press(attend)
+  assert.ok(g.body().wounds.every(w=>w.care===4))
+  const visit=g.recovery.current,hp=g.model.hp
+  assert.ok(hp<100)
+  let checks=0
+  for(;;){
+    assert.ok(g.city.elapse(30,'clinic'));g.frame()
+    if(!g.body().wounds.length)break
+    g.open();checks++
+    assert.equal(g.recovery.current,visit)
+    assert.ok(g.lines.includes('Clinic visit complete'));assert.equal(g.offers('Book '),false)
+  }
+  assert.equal(checks,23)
+  assert.equal(g.model.hp,hp)
+})
+for(const [known,key] of [[false,'connections.notice.save-conflict'],[true,'interaction.house.reload']])test(`a visit stopped by another tab leaves the clock to say why, ${known?'after an earlier warning':'the first time'}`,t=>{
+  const g=called(t),other=play(t,{rows:g.rows})
+  assert.ok(other.city.elapse(1,'clinic'))
+  if(known)assert.equal(g.city.elapse(1,'clinic'),false)
+  g.open();g.notices.length=0
+  const hp=g.model.hp
+  g.press(attend)
+  assert.equal(g.city.open,false)
+  assert.deepEqual(g.notices.map(n=>n.key),[key])
+  assert.equal(g.recovery.current.seen,undefined);assert.equal(g.model.hp,hp)
+})
 test('Attend gives the care once, however long the page has been open',t=>{
   let healed=0
   for(const second of [0,13,26,40,53])for(const wait of [1,16,31,46])for(const dwell of [0,3,8,14,25]){

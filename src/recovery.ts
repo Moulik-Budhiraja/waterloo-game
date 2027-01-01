@@ -205,8 +205,9 @@ export class Recovery{
     if(c.out||c.state.data.custody||c.drive.car||c.otherDuty()){c.close();return}
     const past=this.current,body=c.damage?.readBody()
     // A visit raises the care of every wound it treats, and a new hit sets it back.
-    // So a finished visit with a less treated wound belongs to an earlier injury.
-    if(past?.seen?body?.wounds.some(w=>w.care<4):!past&&c.damage?.needsCare){
+    // A finished visit therefore covers the body only while treated wounds are all it has.
+    const covered=past&&(!past.seen||!!body?.wounds.length&&body.wounds.every(w=>w.care===4))
+    if(!covered&&c.damage?.needsCare){
       c.state.data.health={cause:'Injury',rest:0,walk:0,latest:Math.max(this.now,past?.latest??0)}
       c.state.save()
     }
@@ -286,7 +287,8 @@ export class Recovery{
         h.seen=true
         if(!advance(10)){
           delete h.seen;c.state.save();c.close()
-          c.notify(needsHouseholdReload.has(c)?fixed('interaction.house.reload'):words('recovery.notice.appointment-not-completed'))
+          // The clock has already said when another tab stops it.
+          if(!needsHouseholdReload.has(c))c.notify(words('recovery.notice.appointment-not-completed'))
           return
         }
         c.damage?.complete('professional','clinic/'+slot+'/'+h.ticket)
