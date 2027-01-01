@@ -142,8 +142,10 @@ function unpaidRelief(){
  assert.equal(city.data.people[c.customer].pickup.day,c.day)
  c.minute=1079
  assert.ok(shiftPage(city,c).choices.has('Work until 18:00'))
- c.minute=1080
+ // A live last minute would be paid. This wait for relief is skipped to the end.
+ c.minute=1080;c.skipped=true
  run('Take meal break')
+ c.skipped=false
  assert.deepEqual([s().phase,s().minute,s().paid,city.data.cash],['meal',1110,0,99])
  return f
 }

@@ -165,7 +165,7 @@ nav button{display:flex;align-items:center;height:min(5.6vh,48px);font:600 clamp
 @media(max-width:740px){#place{max-width:calc(100vw - var(--left) - var(--right) - 106px)}.actions{gap:6px}.actions button{width:34px;height:34px}.actions svg{width:18px}.brand{font-size:9px;letter-spacing:.09em;gap:5px}#phonePanel{bottom:10%}}
 @media(max-height:520px){#phonePanel{bottom:5%;max-height:90%}}
 @media(min-width:850px){#phonePanel{left:auto;right:var(--right);transform:none;width:min(370px,40vw);bottom:var(--bottom)}}
-.driving #help{display:none}
+:is(.driving,.at-table) #help{display:none}
 .driving #act{bottom:var(--bottom)}
 @media(pointer:coarse),(max-width:620px){.driving #act{bottom:23%}}
 @media(min-width:850px){#routeHint{bottom:auto;top:var(--top);max-width:38vw}}
