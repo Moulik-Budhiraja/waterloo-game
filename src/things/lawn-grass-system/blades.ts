@@ -48,13 +48,15 @@ export type Art=Awaited<ReturnType<typeof load>>
 export function batch(art:Art,uniforms:Uniforms){
   const m=new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.68,metalness:0})
   roles.set(m,'grass')
-  m.customProgramCacheKey=()=>'turf-blades-1'
+  m.customProgramCacheKey=()=>'turf-blades-2'
   m.onBeforeCompile=s=>{
     Object.assign(s.uniforms,uniforms)
     s.vertexShader=vertex+s.vertexShader.replace('void main() {','void main() {'+stand)
       .replace('#include <beginnormal_vertex>','vec3 objectNormal=lgNormal;')
       .replace('#include <begin_vertex>','vec3 transformed=lgPoint;')
-    s.fragmentShader='varying vec3 lgTint;\n'+s.fragmentShader
+    // A blade shares the sky of the ground it stands on. Its upright face is
+    // not the foot of a wall, and its root is already shaded.
+    s.fragmentShader='#define AMBIENT_FACE vec3(0.,1.,0.)\nvarying vec3 lgTint;\n'+s.fragmentShader
       .replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=lgTint;')
       // The vertex stage already turned the blade toward the eye.
       .replace('#include <normal_fragment_maps>','normal=normalize(vNormal);')

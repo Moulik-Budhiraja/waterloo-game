@@ -53,7 +53,7 @@ float lgTufts(vec2 p){
 // Two blades in every 22 mm cell, none longer than its neighbours' reach.
 float lgStrokes(vec2 p){
   ivec2 c=ivec2(floor(p/.022));
-  float top=-1.,shade=.46;
+  float top=-1.,shade=.6;
   for(int i=0;i<18;i++){
     ivec2 at=c+ivec2(i%3,(i/3)%3)-1;
     uint n=lgHash(at,i/9);
@@ -61,13 +61,13 @@ float lgStrokes(vec2 p){
     vec2 u=vec2(cos(a),sin(a)),q=p-(vec2(at)+vec2(lgPart(n,0,6),lgPart(n,6,6)))*.022;
     float t=.5+dot(q,u)/.04312;
     if(high>top&&abs(t-.5)<.5&&abs(dot(q,vec2(-u.y,u.x)))<.0031*(1.-.5*t*t)){
-      top=high;shade=(.66+.62*lgPart(n,26,6))*(.74+.48*t);
+      top=high;shade=(.76+.4*lgPart(n,26,6))*(.82+.34*t);
     }
   }
-  return shade/.697;
+  return shade/.7697;
 }
 float lgSward(vec2 p,float texel){
-  float fine=1.-smoothstep(.002,.007,texel),rough=1.-smoothstep(.02,.07,texel);
+  float fine=1.-smoothstep(.0015,.009,texel),rough=1.-smoothstep(.015,.07,texel);
   return (fine>0.?mix(1.,lgStrokes(p),fine):1.)*(rough>0.?mix(1.,lgTufts(p),rough):1.);
 }
 `
@@ -75,7 +75,7 @@ const anchor='vec3 soil=texture2D(earthTex,grassP).rgb;'
 // The ground keeps the library's grain, slope and wear. Only its turf colour
 // changes, plus the blades which are too far away to draw one by one.
 const finish=`
-float lgTexel=max(length(dFdx(p)),length(dFdy(p)));
+float lgTexel=sqrt(length(dFdx(p))*length(dFdy(p)));
 if(substrate==1.){
   float lgWeight=lgMask(p);
   if(lgWeight>0.){

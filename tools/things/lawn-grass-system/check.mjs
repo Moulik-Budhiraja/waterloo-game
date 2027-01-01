@@ -77,7 +77,7 @@ const trials={
    c.position.fromArray(v.at);c.rotation.set(-v.angles[1],v.angles[0],0,'YXZ')
    return q.compare([{at:c.position.toArray(),rotation:c.quaternion.toArray()}],['full']).rows[0]
   },views[2])
-  check('a blade mask close up',faces.pixels>500,faces)
+  check('a blade mask close up',faces.pixels>500&&faces.pixels<300000,faces)
  },
  async 2({open}){
   const {page,shots}=await open(summer,'Clear')
@@ -142,13 +142,13 @@ const trials={
    await snow.shots('melt-'+cover,['macro'])
   }
   check('covered blades leave nothing and thin snow shows them',melt.every((r,i)=>near(r.cover,[1,.56,.32,.08][i]))&&
-   !melt[0].pixels&&!melt[1].pixels&&melt[2].pixels>100&&melt[3].pixels>melt[2].pixels,melt.map(r=>r.pixels))
+   !melt[0].pixels&&!melt[1].pixels&&melt[2].pixels>100&&melt[3].pixels>melt[2].pixels&&melt[3].pixels<300000,melt.map(r=>r.pixels))
   check('melting changes neither colour nor roots',melt.every(r=>all(r.colour,linear8('8c805f'),1e-6)&&r.ids===melt[0].ids))
  },
  async 3({open}){
   const {page}=await open(summer,'Clear')
   const swap=await page.evaluate(async()=>{
-   const q=walk.grassQA,gl=walk.renderer.getContext(),wait=ms=>new Promise(r=>setTimeout(r,ms)),log=[]
+   const q=walk.grassQA,gl=walk.renderer.getContext(),log=[]
    const image=()=>{
     for(let i=0;i<4;i++)walk.render()
     const px=new Uint8Array(960*540*4);gl.readPixels(0,0,960,540,gl.RGBA,gl.UNSIGNED_BYTE,px)
@@ -159,11 +159,10 @@ const trials={
    const memory=()=>({geometries:walk.renderer.info.memory.geometries,textures:walk.renderer.info.memory.textures})
    const first=image(),roots=ids(),before=memory()
    const note=async(t,s)=>{const {owners,pending,error,live}=await s;log.push({t,owners,pending,error,live})}
-   const t0=elapsedNow(),at=async s=>wait(Math.max(0,s*1000-(elapsedNow()-t0)))
    await note(0,q.fault('gate'))
-   await at(1);await note(1,q.fault('cancel'))
-   await at(2);await note(2,q.fault('retry'));await q.settled()
-   await at(3);await note(3,q.fault('late'))
+   await holdTo(1);await note(1,q.fault('cancel'))
+   await holdTo(2);await note(2,q.fault('retry'));await q.settled()
+   await holdTo(3);await note(3,q.fault('late'))
    return {log,change:change(first,image()),same:roots===ids(),before,after:memory(),
     ticket:await q.deadline([45000],0,[44999,45000]),
     pair:await q.deadline([8000,8000],2000,[7999,9999,10000,17999,18000])}
@@ -210,13 +209,15 @@ const trials={
   const cold=await open(summer,'Clear',{missing:true})
   const fallback=await cold.page.evaluate(async()=>{
    const q=walk.grassQA
-   const ready=await walk.grassQA.settled().then(()=>'resolved',e=>String(e))
+   // The first try failed on arrival. Its gap ends on the test clock.
+   await holdTo(1);const held=q.stats().pending;await holdTo(3)
+   const answer=await q.settled().then(()=>'resolved',e=>String(e))
    walk.update(0,true);walk.render()
-   return {ready,...q.stats(),clumps:walk.grass.mesh.count,ground:walk.terrain.ground.surfaces.groundAt(-705,-696)?.part}
+   return {answer,held,...q.stats(),clumps:walk.grass.mesh.count,ground:walk.terrain.ground.surfaces.groundAt(-705,-696)?.part}
   })
-  check('a missing blade keeps the old meadow and says so',/blade/.test(fallback.ready)&&!fallback.owners&&!fallback.finished&&
+  check('a missing blade keeps the old meadow and says so',/blade/.test(fallback.answer)&&fallback.held===1&&!fallback.owners&&!fallback.finished&&
    fallback.clumps>3000&&fallback.ground==='area-904'&&cold.errors.some(e=>e.includes('lawn-grass-system')),
-   {ready:fallback.ready,clumps:fallback.clumps,reported:cold.errors.filter(e=>e.includes('lawn-grass-system')).length})
+   {answer:fallback.answer,clumps:fallback.clumps,reported:cold.errors.filter(e=>e.includes('lawn-grass-system')).length})
  },
  async 9({open}){
   for(const [name,when,sky] of [['lawn',summer,'Clear'],['winter',winter,'Snow']]){
@@ -233,7 +234,7 @@ const trials={
    for(const [i,{rows,worst}] of found.entries()){
     check(name+(i?' wide to close':' close to wide')+': same mask, colour and residual',rows.length===121&&!worst.mask&&worst.colour<=1&&worst.residual<=1,worst)
     const close=rows[i?120:0],wide=rows[i?0:120]
-    if(name==='lawn')check('blades show close up',close.pixels>500,close.pixels)
+    if(name==='lawn')check('blades show close up',close.pixels>500&&close.pixels<300000,close.pixels)
     check(name+': the reference submits its whole window',close.full>=Math.max(close.automatic,300)&&close.full<=625,close)
     check(name+': fewer squares in automatic at Wide',wide.automatic<wide.full||!wide.full,wide)
    }
@@ -304,6 +305,13 @@ await withViewBuild(out,async root=>{
    if(missing)await page.route('**/lawn-grass-system/blade.glb*',r=>r.fulfill({status:404,body:''}))
    await page.addInitScript(()=>{window.elapsedNow=performance.now.bind(performance)})
    await page.addInitScript(prime,c)
+   // Run the timers up to a test second without stepping the city.
+   await page.addInitScript(()=>{window.holdTo=async s=>{
+    const step=walk.advance
+    walk.advance=()=>{}
+    try{__take.advance(s*60)}finally{walk.advance=step}
+    await __take.drain();for(let i=0;i<20;i++)await Promise.resolve()
+   }})
    await page.goto(origin+'?qa')
    await page.waitForFunction(()=>{
     if(!document.querySelector('#retry').hidden)throw Error(document.querySelector('#status').textContent)

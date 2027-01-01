@@ -110,9 +110,11 @@ export function residents(lawn:T.Texture,time:{value:number}){
       index.fill(-1)
       const left=Math.min(...chosen.map(c=>c.i)),top=Math.min(...chosen.map(c=>c.j)),row=span+2
       let n=0
-      for(const {i,j,block} of chosen)for(let k=0;k<4;k++){
+      // A corner's height comes from the ground, never from whichever square
+      // is drawn first. Skipping a square must not stir its neighbours.
+      for(const {i,j} of chosen)for(let k=0;k<4;k++){
         const at=(i-left+(k&1))*row+j-top+(k>>1)
-        if(index[at]<0){index[at]=n;corners.set([i+(k&1),block.low,j+(k>>1)],3*n++)}
+        if(index[at]<0){index[at]=n;corners.set([i+(k&1),source.height(i+(k&1),j+(k>>1)),j+(k>>1)],3*n++)}
       }
       wind(corners.subarray(0,3*n),flow.subarray(0,2*n))
       const out=views.image.data as unknown as Float32Array

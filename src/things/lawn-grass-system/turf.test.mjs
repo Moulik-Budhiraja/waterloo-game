@@ -205,6 +205,30 @@ test('each camera draws its own bounded window and shares the planted squares',(
  assert.equal(slots.size,capacity)
  store.dispose();assert.equal(store.stats().blocks,0)
 })
+test('skipping a square never changes the air over its neighbours',()=>{
+ // Sloped ground, and air which quickens with height as it does over a wall.
+ const stem=seed(run,'ground'),slope=(x,z)=>.2*x+.1*z
+ const source={bounds:[-900,-900,900,900],height:slope,plant(i,j){
+  const rows=[]
+  for(let c=4*i;c<4*i+4;c++)for(let r=4*j;r<4*j+4;r++)for(const q of cell(stem,c,r))rows.push({...q,y:slope(q.x,q.z),normal:[0,1,0],join:1})
+  return rows
+ }}
+ const wind=(p,out)=>{for(let i=0;i<p.length/3;i++){out[2*i]=p[3*i+1];out[2*i+1]=p[3*i]}}
+ const renderer={getCurrentViewport:v=>v.copy(new Vector4(0,0,960,540))}
+ const store=residents(new Texture(),{value:0}),data=store.uniforms.lgWindow.value.image.data
+ const air=(yaw,full)=>{
+  const c=new PerspectiveCamera(56,960/540,.05,1250)
+  c.position.set(.5,4,.5);c.rotation.set(-.5,yaw,0,'YXZ');c.updateMatrixWorld();c.updateProjectionMatrix()
+  const n=store.view(renderer,c,source,wind,.13,full)
+  return new Map(Array.from({length:n},(_,k)=>[data.slice(12*k,12*k+2).join(),[...data.slice(12*k+4,12*k+12)]]))
+ }
+ for(const yaw of [0,.7,2.4,-1.3]){
+  const some=air(yaw,false),all=air(yaw,true)
+  assert.ok(some.size>50&&some.size<all.size)
+  for(const [k,v] of some)assert.deepEqual(v,all.get(k),k)
+ }
+ store.dispose()
+})
 test('the service separates missing ground, exclusions and turf',async()=>{
  const tiles=new Map([['0_0',{}]])
  const surface={tiles,revision:1,groundAt:(x,z)=>x<0?null:{x,y:2,z,part:x>10?'walk':run},

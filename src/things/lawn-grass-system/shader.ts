@@ -80,9 +80,10 @@ export const stand=`
   float lgTrue=lg.width*lgShare;
   lgPoint=lg.point;lgNormal=lg.normal;
   // Blend a blade thinner than a pixel into the turf behind it. It keeps its
-  // share of the light and does not sparkle as the camera moves.
-  float lgWide=max(lgTrue,min(lgPixel*lgReach,.02)),lgSolid=lgTrue/max(lgWide,1.e-6);
-  if(lg.live&&lgTrue>0.&&lgHigh>0.){
+  // share of the light and does not sparkle as the camera moves. The limit on
+  // the gain lets a blade leave by narrowing, so an empty rank draws nothing.
+  float lgWide=max(lgTrue,min(8.*lgTrue,min(lgPixel*lgReach,.02))),lgSolid=lgTrue/max(lgWide,1.e-6);
+  if(lg.live&&lgTrue>1.e-7&&lgHigh>0.){
     vec4 north=texelFetch(lgWindow,ivec2(1,gl_InstanceID),0),south=texelFetch(lgWindow,ivec2(2,gl_InstanceID),0);
     vec2 f=lg.point.xz-lgBlock.xy;
     vec2 wind=mix(mix(north.xy,north.zw,f.x),mix(south.xy,south.zw,f.x),f.y);
@@ -91,7 +92,7 @@ export const stand=`
     lgPoint+=lg.normal*(u*lgHigh)+lean*(u*u)+lg.side*(blade.x*lgWide);
     vec3 flat_=normalize(cross(lg.side,lg.normal*lgHigh+lean*(2.*u)));
     flat_*=sign(dot(flat_,cameraPosition-lgPoint)+1.e-9);
-    lgNormal=normalize(mix(lg.normal,normalize(flat_+lg.normal*.8),lgSolid));
+    lgNormal=normalize(mix(lg.normal,normalize(flat_+lg.normal*1.3),lgSolid));
   }
   lgTint=lgColour*lgTone(lgLawn,lg.point.xz)*mix(1.,blade.z,lgSolid);
 `

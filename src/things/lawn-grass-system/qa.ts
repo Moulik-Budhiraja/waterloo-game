@@ -138,7 +138,7 @@ export function controls(lawn:Lawn){
           for(const masked of [false,true])for(const [k,m] of modes.entries()){
             inputs.mode=m
             renderer.setRenderTarget(target);renderer.clear()
-            if(masked)only(mesh,()=>renderer.render(ctx.scene,eye));else renderer.render(ctx.scene,eye)
+            if(masked)only(renderer,mesh,()=>renderer.render(ctx.scene,eye));else renderer.render(ctx.scene,eye)
             renderer.readRenderTargetPixels(target,0,0,w,h,k?b:a)
             squares[m]=mesh.geometry.instanceCount
             if(!k){if(masked)for(let i=0;i<a.length;i+=4)pixels+=Number(a[i]>0x3800);continue}
@@ -223,15 +223,20 @@ function gaps(a:Uint16Array,b:Uint16Array){
   return out
 }
 // Draw only the blades, white on nothing, through their own vertex program.
-function only(mesh:T.Mesh,draw:()=>void){
+function only(renderer:T.WebGLRenderer,mesh:T.Mesh,draw:()=>void){
   const m=mesh.material as T.MeshStandardMaterial,hidden:T.Object3D[]=[]
   let root:T.Object3D=mesh
   while(root.parent)root=root.parent
-  root.traverse(o=>{if(o!==mesh&&'isMesh' in o&&o.visible&&!contains(o,mesh)){hidden.push(o);o.visible=false}})
+  root.traverse(o=>{
+    if(o!==mesh&&o.visible&&!contains(o,mesh)&&['isMesh','isPoints','isLine','isSprite'].some(k=>k in o)){hidden.push(o);o.visible=false}
+  })
+  const scene=root as T.Scene,{background}=scene,clear=renderer.getClearColor(new T.Color()),alpha=renderer.getClearAlpha()
+  scene.background=null;renderer.setClearColor(0,0);renderer.clear()
   const {emissive,emissiveIntensity}=m,old=emissive.getHex()
   emissive.set(0xffffff);m.emissiveIntensity=100
   try{draw()}finally{
     emissive.setHex(old);m.emissiveIntensity=emissiveIntensity
+    scene.background=background;renderer.setClearColor(clear,alpha)
     for(const o of hidden)o.visible=true
   }
 }
