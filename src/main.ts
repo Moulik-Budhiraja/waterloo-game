@@ -159,6 +159,7 @@ import {Physics,Walker} from './physics.ts'
 import {Chase} from './camera.ts'
 import {Sound} from './sound.ts'
 import {watchRelease} from './release.ts'
+import {font} from './fonts.ts'
 import {mixQA} from '../tools/things/audio-mix-and-priorities/qa.ts'
 import {audioQA} from './things/audio-system/qa.ts'
 import {settingsQA} from './things/settings-menu/qa.ts'
@@ -230,7 +231,7 @@ async function start(){
   const origin=startTarget(places[0],onDuty)
   const [session,models,vehicles]=await Promise.all([
     bootstrap(origin),
-    getModels(),motorModels(),gfx.load(renderer),loadFountain(),loadLounge(),document.fonts.load('700 44px "Barlow Condensed"'),document.fonts.load('700 15px Inter')
+    getModels(),motorModels(),gfx.load(renderer),loadFountain(),loadLounge(),font('barlow-condensed-700.woff2','Barlow Condensed'),font('inter-700.woff2','Inter')
   ])
   status.textContent=copy('shell.boot.trees')
   const data:Campus=session.campus
