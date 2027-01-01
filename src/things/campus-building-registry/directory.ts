@@ -37,7 +37,7 @@ async function read(transport:Transport,file:string,signal:AbortSignal){
  }finally{stream.releaseLock()}
 }
 export async function loadHeader(signal:AbortSignal,transport:Transport=fetch):Promise<Header>{
- const raw=await read(transport,'release.json',AbortSignal.any([signal,AbortSignal.timeout(45000)]))
+ const raw=await read(transport,'release.json',signal)
  if(typeof raw==='number')throw Error('Campus release HTTP '+raw)
  const {header,digest:expected}=JSON.parse(decoder.decode(raw))
  if(header.version!==1||!valid(header.release)||!valid(header.places)||!valid(header.entrances)||

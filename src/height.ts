@@ -24,6 +24,9 @@ export class Ground {
   }
   // Whether the height here can be read now. A streamed ground holds only part.
   known(_x:number,_z:number){return true}
+  // Overview reads stop with the flight that asked for them, so a flight that
+  // is abandoned in an outage doesn't wait for the network first.
+  flight?:AbortSignal
   async sampleView(points:[number,number][]){return points.map(([x,z])=>this.at(x,z))}
   surface(x:number,z:number) {
     if(!this.cover&&this.code===Ground.prototype.code)return 0

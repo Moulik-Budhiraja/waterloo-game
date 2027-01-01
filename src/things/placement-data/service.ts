@@ -46,7 +46,7 @@ function acquire<T>(cache:Map<string,Entry<T>>,layer:string,file:string,decode:(
     }
     const created:Entry<T>={ctrl,pending:true,refs:0,promise:load().catch(error=>{
       if(cache.get(file)===created)cache.delete(file)
-      throw Error(layer+' '+file+': '+error)
+      throw Error(layer+' '+file+': '+error,{cause:error})
     }).finally(()=>{created.pending=false})}
     cache.set(file,created)
     entry=created

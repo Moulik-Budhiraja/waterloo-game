@@ -35,6 +35,7 @@ import {rainHeight} from './shelter.ts'
 import type {Batch, Uv} from './mesh.ts'
 import {LightPool,roomInputs,roomShade} from './lighting.ts'
 import {POSTER} from './mesh.ts'
+import {steadyImage} from './steady.ts'
 
 export const URL_BASE='/assets/'
 export class Signs {
@@ -1338,7 +1339,7 @@ export class Graphics {
   async load(renderer?:T.WebGLRenderer){
     const names=['cement','wall','bark','gravel','sky','lawn','asphalt','walk','pavers','earth','canopy','oak','weave','counter','terrazzo','signs','wear','posters']
     await Promise.all([this.poster.load(),...names.map(async(name)=>{
-      const t=await loadSheet(name,URL_BASE,renderer)??await this.loader.loadAsync(URL_BASE+name+'.webp')
+      const t=await loadSheet(name,URL_BASE,renderer)??await steadyImage(URL_BASE+name+'.webp',url=>this.loader.loadAsync(url))
       t.colorSpace=T.SRGBColorSpace
       t.wrapS=t.wrapT=T.RepeatWrapping
       t.anisotropy=['pavers','walk','asphalt'].includes(name)?8:4
