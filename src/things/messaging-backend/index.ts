@@ -26,6 +26,8 @@ type Source=Owner&{
   introduction?:(key:string,actor:string)=>boolean
   preference?:(actor:string)=>string|undefined
   unmatch?:(key:string,actor:string)=>void
+  // Whether a text this owner answers for may reach one of these two from the other.
+  adults?:(a:string,b:string)=>boolean
   current:(fact:Topic,t:number)=>boolean,answer?:Access['answer'],
   subscribe:(publish:(fact:Topic)=>void)=>()=>void}
 type Result={status:string,receipt?:State['receipts'][number]}
@@ -189,11 +191,14 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     for(const x of legs(l))x.closed='failed'
     emit('failed',l,l.from)
   }
+  // The plan a text is about: one it offers, acts on or answers.
+  const about=(l:Line)=>l.offer??(l.action?agenda.plans.get(l.action.id)?.terms:l.parent?d.lines[l.parent-1].offer:undefined)
   // Owners attach after their conversations are restored. Until then nobody
-  // can answer, deliver or retire a social invitation on their behalf. Shifts
-  // and chores stand without an owner's permission.
-  const unattached=(o?:Offer&{kind?:Terms['kind']})=>!!o?.owner&&o.owner!==id&&(o.kind??'social')==='social'&&
-    !sources.has(o.owner)&&d.cursor<(o.deadline??o.start)
+  // can answer, deliver or retire a social invitation on their behalf, and
+  // whatever was said about one waits for them. Shifts and chores stand without
+  // an owner's permission.
+  const unattached=(o?:Offer&{kind?:Terms['kind']},until=o?.deadline??o?.start??0)=>!!o?.owner&&o.owner!==id&&(o.kind??'social')==='social'&&
+    !sources.has(o.owner)&&d.cursor<until
   // A partner's own words, and a question about somebody's date, are only
   // theirs to send while the owner says the two are still together.
   function voucher(f?:Topic){
@@ -204,7 +209,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
   const unvouched=(f?:Topic)=>{const owner=voucher(f);return owner!==undefined&&!sources.has(owner)}
   function awaitingOwner(l:Line){
     const g=channels.get(l.to)
-    return unvouched(topicOf(l))||g?.kind==='match'&&!g.closed&&!sources.has(g.owner)||unattached(l.offer??(l.action&&agenda.plans.get(l.action.id)?.terms))
+    return unvouched(topicOf(l))||g?.kind==='match'&&!g.closed&&!sources.has(g.owner)||unattached(about(l),l.offer?undefined:Infinity)
   }
   function transmit(l:Line){
     if(awaitingOwner(l))return
@@ -221,6 +226,8 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
       if(!person(author))return
       if(!route||route.closed||!authorised(l,route))return fail(l)
     }
+    // An answer may outlive the question it settles, but not either person's age.
+    const adults=sources.get(voucher(f)??about(l)?.owner??'')?.adults
     const ready:Leg[]=[]
     let waiting=false
     for(const x of legs(l)){
@@ -229,7 +236,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
       const offer=l.offer??(l.action?agenda.plans.get(l.action.id)?.terms:undefined)
       const host=l.offer?l.from:l.action?agenda.plans.get(l.action.id)?.host:undefined
       if(!authorised(l,x)||l.attachment&&(!apps.permits(l.from,l.attachment)||!apps.permits(x.to,l.attachment))||offer&&host&&!agenda.authorized(offer,host,l.offer?x.to:l.action!.guest)||allowedNow&&!allowedNow.has(x.to)||
-        x.delivered===undefined&&!l.parent&&voucher(f)&&!current(l.topic!)){
+        x.delivered===undefined&&(adults?.(l.from,x.to)===false||!l.parent&&voucher(f)&&!current(l.topic!))){
         if(x.delivered===undefined){x.closed='failed';emit('failed',l,l.from)}
         continue
       }

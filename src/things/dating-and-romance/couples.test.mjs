@@ -405,22 +405,25 @@ const halfway={
     x.partners(A,B,U);x.advance(1000);assert.equal(x.d.issue(B,'end',A),'committed')
     x.advance(M);x.d.update();return x
   },
-  // B asked the player out, and is now waiting there alone.
-  attendance(t){
+  invited(t){
     const x=world(t,{ties:known(A,B,[2,3,1,0,0]),grants:true})
     assert.equal(x.d.ask(A,B,()=>true,()=>{},true),true)
     x.advance(567);x.d.update()
     for(let i=12;i<=20;i++){x.advance(i*M);x.d.update()}
-    const l=x.msg.save().lines.find(l=>l.offer)
+    return x
+  },
+  // B asked the player out, and is now waiting there alone.
+  attendance(t){
+    const x=halfway.invited(t),l=x.msg.save().lines.find(l=>l.offer)
     x.command('read',A,B,{message:l.id});x.command('respond',A,B,{parent:l.id,decision:'accept'})
     x.state.at=a=>a===B?{point,connected:true}:undefined
     x.advance(l.offer.start-U+5*M);return x
   }}
 const absent={issue:()=>'committed',attach(){},subscribe(){},stop(){},save:()=>null}
-for(const [kind,make] of Object.entries(halfway))
+for(const kind of ['attention','parting','attendance'])
   test('a half-sent '+kind+' text waits for dating, and never comes from somebody under 18',t=>{
     for(const [stage,[later,online]] of Object.entries(stages)){
-      const x=make(t),start=x.clock.now().instant-U
+      const x=halfway[kind](t),start=x.clock.now().instant-U
       if(online)x.state.online=online
       x.advance(start+later)
       const [book,history]=snap(x),t0=start+later,ties=known(A,B,x.score(A,B),kind==='attention'?'partners':undefined)
@@ -564,4 +567,93 @@ test('an answer to a complaint still arrives once the two have met',t=>{
   x.state.online=()=>true;x.advance(7*M)
   const reply=x.msg.save().lines.find(v=>v.parent===l.id)
   same([reply.from,reply.closed,reply.delivered!==undefined],[A,undefined,true])
+})
+test('a complaint still waiting for signal is dropped once the two have met',t=>{
+  for(const met of [false,true]){
+    const x=halfway.attention(t)
+    x.state.online=a=>a!==A;x.advance(M+9000)
+    const line=()=>x.msg.save().lines.find(l=>l.from===B&&l.intent==='attention')
+    same([line().sent!==undefined,line().delivered],[true,undefined])
+    if(met)x.talked('visit',A,B)
+    x.state.online=()=>true;x.advance(M+10000);x.msg.refresh()
+    assert.equal(line().delivered!==undefined,!met)
+  }
+})
+// The player's answer to something B sent, still on its way to B.
+const asked={
+  attention:['attention',{intent:'answer',body:'Dinner tonight?'}],
+  attendance:['attendance',{intent:'answer',body:'Two minutes away.'}],
+  invite:['invite',{intent:'clarify'}]}
+function answering(t,kind){
+  const x=halfway[kind==='invite'?'invited':kind](t),[intent,fields]=asked[kind]
+  x.advance(x.clock.now().instant-U+3*M);x.d.update()
+  const l=x.msg.save().lines.find(l=>l.from===B&&l.intent===intent)
+  if(l.read===undefined)x.command('read',A,B,{message:l.id})
+  x.state.online=a=>a!==B
+  x.command('respond',A,B,{parent:l.id,...fields});x.advance(x.clock.now().instant-U+5000)
+  const sent=y=>y.msg.save().lines.find(v=>v.parent===l.id&&v.intent===fields.intent)
+  same([sent(x).sent!==undefined,sent(x).delivered],[true,undefined],kind)
+  return [x,sent]
+}
+for(const kind of Object.keys(asked))
+  test('an answer to '+(kind==='invite'?'an invitation':'an '+kind+' text')+' only arrives between two adults',t=>{
+    const [x,sent]=answering(t,kind),[book,history]=snap(x),t0=x.clock.now().instant-U
+    const ties=known(A,B,x.score(A,B),kind==='attention'?'partners':undefined)
+    const aged=(who,age)=>{const b=structuredClone(book);b.profiles[who].age=age;return b}
+    const ages={adults:[book],'B is 17':[book,young],'B is unknown':[aged(B,null)],'player is 17':[aged(A,17)],'player is unknown':[aged(A,null)]}
+    for(const [name,[save,residents]] of Object.entries(ages)){
+      const y=world(t,{ties,grants:true,residents})
+      y.state.at=x.state.at;y.f.advanceTo(U+t0+5000);y.reload(save,history)
+      y.advance(t0+M);y.d.update()
+      assert.equal(sent(y).delivered!==undefined,name==='adults',name)
+      y.close()
+    }
+    const z=setup({...game,datingQA:{reset:()=>absent}},'saves',same,{ties,grants:true})
+    t.after(()=>z.close())
+    z.reload(book,history);z.advance(t0+180*M)
+    same([sent(z).closed,sent(z).delivered],[undefined,undefined],'without dating')
+  })
+test('a text waiting for signal is not delivered once an age is unknown',t=>{
+  const waiting={
+    attention:x=>x.msg.save().lines.find(l=>l.from===B&&l.intent==='attention'),
+    parting:x=>x.msg.save().lines.find(l=>l.from===B&&l.intent==='parting')}
+  for(const [kind,line] of Object.entries(waiting))for(const who of [undefined,A,B]){
+    const x=halfway[kind](t)
+    x.state.online=a=>a!==A;x.advance(M+9000);assert.notEqual(line(x).sent,undefined)
+    // One second is well before dating's own check each minute.
+    if(who)x.change(who,{age:null})
+    x.state.online=()=>true;x.advance(M+10000);x.msg.refresh()
+    assert.equal(line(x).delivered!==undefined,!who,kind+' '+who)
+    x.close()
+  }
+  for(const [kind,who] of [['attention',A],['attendance',B],['invite',B]]){
+    const [x,sent]=answering(t,kind),at=x.clock.now().instant-U
+    x.change(who,{age:null})
+    x.state.online=()=>true;x.advance(at+1000);x.msg.refresh()
+    assert.equal(sent(x).delivered,undefined,'answer to '+kind+' '+who)
+    x.close()
+  }
+})
+test('loading during a date does not lose what the player just said about it',t=>{
+  const here={point,connected:true},ends=x=>[x.seat(),x.d.evenings(A).map(e=>e.status),x.score(A,B),x.score(B,A)]
+  for(const [decision,status] of [['withdraw','withdrawn'],['cancel','cancelled']])for(const quiet of [A,B]){
+    const x=invited(t),what=decision+' without signal for '+quiet
+    x.advance(2518);x.state.at=a=>a===B?here:undefined
+    x.advance(35*M);x.state.online=a=>a!==quiet
+    x.command('send',A,B,{plan:1,guest:B,decision});x.advance(35*M+5000)
+    const [book,history]=snap(x),line=y=>y.msg.save().lines.find(l=>l.action?.decision===decision)
+    same([line(x).sent!==undefined,line(x).delivered],[quiet===B,undefined],what)
+    function wakes(service=game){
+      const y=setup(service,'saves',same,{ties:[[A,B,x.score(A,B)],[B,A,x.score(B,A)]],grants:true})
+      t.after(()=>y.close())
+      y.state.at=x.state.at;y.f.advanceTo(U+35*M+10000);y.reload(book,history)
+      return y
+    }
+    const y=wakes(),z=wakes({...game,datingQA:{reset:()=>absent}})
+    z.advance(180*M);same([line(z).closed,line(z).delivered],[undefined,undefined],what+' without dating')
+    x.state.online=()=>true
+    for(const v of [x,y]){v.advance(36*M);v.d.update();v.advance(62*M);v.d.update()}
+    same(ends(y),ends(x),what)
+    same([x.seat(),line(y).delivered!==undefined],[status,true],what)
+  }
 })

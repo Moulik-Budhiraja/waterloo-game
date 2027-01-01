@@ -543,7 +543,7 @@ export function dating(r:Residents,social:Relationships,msg:Messaging,phone:Phon
   }
   sync();index()
   couple.restore()
-  const detach=msg.attach(id,{...couple.source,current:couple.current,subscribe:()=>()=>{},matchLabels,
+  const detach=msg.attach(id,{...couple.source,current:couple.current,adults:(a,b)=>!minor(a)&&!minor(b),subscribe:()=>()=>{},matchLabels,
     answer:(f,a)=>f.kind==='social'?couple.consider(a,f.speaker):{willing:keen(a,f.speaker)},
     match:(name,a,b)=>s.matches[pair(a,b)]?.key===name&&eligible(a,b,true)&&profile(a).enrolled&&profile(b).enrolled,
     introduction:(name,a)=>Object.values(s.matches).some(m=>m.key===name&&!m.introduced&&
