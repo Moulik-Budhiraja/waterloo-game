@@ -1,11 +1,15 @@
 // Runs inside the game's document before its own scripts. It can hold, spoil
 // or stall one download, and drives the fixtures for check.mjs.
 export function install(){
-  const net={mode:'',match:'',calls:0,timers:[]}
+  const net={mode:'',match:'',calls:0,open:0,timers:[]}
   const native=window.fetch.bind(window),timeout=AbortSignal.timeout.bind(AbortSignal)
   // A cancelled download still fails for the game at once, but runs to its
   // end here. The session takes a request that stops early for a lost file.
-  const load=async(url,{signal,...options}={})=>{
+  const load=async(...args)=>{
+    net.open++
+    try{return await finish(...args)}finally{net.open--}
+  }
+  const finish=async(url,{signal,...options}={})=>{
     if(!signal)return native(url,options)
     signal.throwIfAborted()
     const whole=native(url,options).then(async r=>new Response(await r.arrayBuffer(),r))
@@ -212,10 +216,17 @@ export function install(){
       const before=propQA.stats().draw
       for(let i=0;i<30;i++)draw()
       const after=propQA.stats().draw,shown=rolls()
+      // Every submission of one family, in any pass, has to match a selection.
+      const gl=walk.renderer.getContext(),native=gl.drawElementsInstanced,sizes=new Map([...propQA.batch.kinds.values()].map(k=>[k.geometry.index.count,k.family.id])),draws=[]
+      gl.drawElementsInstanced=function(mode,count,type,offset,copies){
+        if(sizes.has(count))draws.push([sizes.get(count),copies])
+        return native.call(this,mode,count,type,offset,copies)
+      }
+      try{draw()}finally{gl.drawElementsInstanced=native}
       propQA.batch.group.visible=false
       const hidden=rolls()
       propQA.batch.group.visible=true
-      return {bytes:after.uploadedBytes-before.uploadedBytes,rows:after.rowsWritten-before.rowsWritten,rolls:[shown,hidden],visible:after.kinds.map(k=>k.visible)}
+      return {bytes:after.uploadedBytes-before.uploadedBytes,rows:after.rowsWritten-before.rowsWritten,rolls:[shown,hidden],draws,kinds:after.kinds.map(k=>({family:k.family,count:k.count,...k.visible}))}
     },
 
     async corner(){
@@ -269,9 +280,12 @@ export function install(){
       try{
         const done=walk.streaming.prepare(spot(pose)).commit().catch(e=>{error=String(e)})
         if(mode==='stall'){
-          // The other downloads of this trip finish first and drop their timers.
-          while(!net.calls||walk.streaming.stats().jobs>1)await turns(1)
-          const {timers}=net,early=timers.map(t=>t.advance(44999)).some(Boolean)
+          // Let every other download of this trip finish. A timer that starts
+          // later would miss part of the time below.
+          const {timers}=net
+          for(let count=0,since=realNow();realNow()-since<1000;await turns(1))
+            if(!net.calls||net.open||timers.length!==count){count=timers.length;since=realNow()}
+          const early=timers.map(t=>t.advance(44999)).some(Boolean)
           await turns(20)
           wait={limits:[...new Set(timers.map(t=>t.ms))],early,pending:!error&&walk.streaming.stats().jobs>0,late:timers.map(t=>t.advance(1)).every(Boolean)}
         }

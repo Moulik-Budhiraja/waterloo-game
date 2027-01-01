@@ -6,7 +6,7 @@ import {span} from './bins.ts'
 import {Table} from './table.ts'
 import {bindProps} from './shader.ts'
 import {model,type Family,type Mark} from './families.ts'
-import {onShadow} from '../level-of-detail/instances.ts'
+import {onShadow,ownRows} from '../level-of-detail/instances.ts'
 
 export type Look={palette:number,wear:0|1|2,seed:number,marks:string}
 // One drawn part. The matrix keeps full precision here. The instance buffer
@@ -215,7 +215,9 @@ export class PropBatch{
     }
     mesh.onBeforeRender=(_r,_s,camera)=>select(camera===this.eye?'eye':'other',camera)
     mesh.onBeforeShadow=(_r,_o,_c,camera)=>select(camera===this.seen.sun.camera?'sun':'other',camera)
-    mesh.onAfterRender=mesh.onAfterShadow=()=>{g.attributes=attributes;mesh.count=count}
+    const restore=()=>{g.attributes=attributes;mesh.count=count}
+    mesh.onAfterRender=mesh.onAfterShadow=restore
+    ownRows.set(mesh,camera=>{select(camera===this.eye?'eye':'other',camera);return restore})
     this.group.add(mesh)
     return s
   }

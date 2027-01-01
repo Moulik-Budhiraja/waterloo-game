@@ -203,6 +203,10 @@ async function variation(s,profile){
   }
   const still=await s.gate(s.page.evaluate(()=>propCheck.still()))
   check(label+' a still view uploads and rolls nothing',!still.bytes&&!still.rows&&still.rolls[0]===still.rolls[1],still)
+  check(label+' each pass draws only the copies it chose',still.draws.length>3&&still.draws.every(([family,copies])=>{
+    const {eye,sun,other}=still.kinds.find(k=>k.family===family)
+    return [eye,sun,other].includes(copies)
+  }),still.draws)
 }
 
 // What a whole visit to U holds, to compare after everything that disturbs it.
@@ -258,14 +262,19 @@ async function staging(s,profile){
   check(label+' no drawn frame mixes two districts',!watch.mixed&&watch.seen>20,watch)
 }
 async function restart(s,profile){
-  const label=profile+'-restart',{whole,unchanged}=await visit(s,label)
+  const label=profile+'-restart',{whole}=await visit(s,label),before=await take(s,label+'-start',poses.U,['props','none'],['close'])
   const hidden=await s.gate(s.page.evaluate(a=>propCheck.hide(a),poses.S.go))
   equal(label+' a hidden page keeps U, then arrives',hidden,{kept:true,arrived:true,fixtures:there.length})
   await whole('a hidden page')
   const stopped=await s.gate(s.page.evaluate(()=>propCheck.restart()))
   equal(label+' stopping twice removes the fixtures, batches and circles',stopped,{qa:false,meshes:0,circles:0})
   await whole('a restart')
-  await unchanged('a restart','after')
+  // Other features do not all get their look back. Compare the fixtures with
+  // themselves wherever the picture behind them has stayed the same.
+  const after=await take(s,label+'-end',poses.U,['props','none'],['close']),[p,n,q,m]=[before,after].flatMap(i=>[i['props-close'],i['none-close']])
+  const gap=(a,b,i)=>Math.max(...[0,1,2].map(k=>Math.abs(a.data[i+k]-b.data[i+k]))),found={pixels:0,worst:0}
+  for(let i=0;i<p.data.length;i+=4)if(gap(p,n,i)>1&&gap(n,m,i)<2){found.pixels++;found.worst=Math.max(found.worst,gap(p,q,i))}
+  check(label+' the fixtures look the same after a restart',found.pixels>1000&&found.worst<2,found)
 }
 async function context(s,profile){
   const label=profile+'-context',{whole}=await visit(s,label)

@@ -144,6 +144,9 @@ export function onShadow(world:T.Scene,fn:Follow){
   followers.set(world,set);set.add(fn)
   return ()=>{set.delete(fn)}
 }
+// A pass that draws the player's list again goes around the mesh's own hooks.
+// It asks here for the rows to draw, then puts the full set back.
+export const ownRows=new WeakMap<T.Object3D,(camera:T.Camera)=>()=>void>()
 export function shadowInstances(renderer:T.WebGLRenderer,world:T.Scene,light:T.DirectionalLight,render:()=>void){
   for(const fn of followers.get(world)??[])fn(light)
   const pass=additional.get(world)

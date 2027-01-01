@@ -10,7 +10,7 @@ import {families} from '../src/things/street-prop-instancing/families.ts'
 import {hydrantShape,solid} from '../src/things/street-prop-instancing/shape.ts'
 import {isolated,steps,variation} from '../src/things/street-prop-instancing/fixtures.ts'
 import {bucket} from '../src/things/material-library/catalog.ts'
-import {shadowInstances} from '../src/things/level-of-detail/instances.ts'
+import {ownRows,shadowInstances} from '../src/things/level-of-detail/instances.ts'
 import {decode} from '../tools/things/street-prop-instancing/decode.mjs'
 
 const slope={at:(x,z)=>.03*x-.02*z}
@@ -257,6 +257,13 @@ test('each camera gets the copies in its view and a still one uploads nothing',t
   upload(batch)
   assert.deepEqual(seen(eye),expected(eye))
   assert.ok(seen(eye).length>20&&seen(eye).length<300)
+  // The sun shafts draw the player's list again without Three's hooks.
+  const again=batch.group.children.reduce((n,m)=>{
+    const restore=ownRows.get(m)(eye),{count}=m
+    restore();assert.equal(m.count,200)
+    return n+count
+  },0)
+  assert.equal(again,expected(eye).length)
   const bytes=batch.report().uploadedBytes
   for(let i=0;i<5;i++){draw(eye);upload(batch)}
   assert.equal(batch.report().uploadedBytes,bytes)
