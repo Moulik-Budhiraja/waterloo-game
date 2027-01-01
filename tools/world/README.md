@@ -2,7 +2,7 @@
 
 Run the commands from the repo root with Node 24. The [shared board](https://world.moulik.dev/) is public to read. Ralph runs up to ten concurrent host jobs. Contributors can run as many eligible tasks as their T3 accounts support. Optionally set WORLD_SLOTS to a positive integer to limit your own concurrency. Claims are exclusive across all contributors.
 
-Use the [T3 skill](https://world.moulik.dev/SKILL.md) in an up-to-date checkout. Accept the GitHub invitation first. The board checks for repository push access and a matching Ed25519 or RSA public SSH authentication key. OpenSSH signs each request locally. For multiple keys set WORLD_SIGNING_KEY to the path of the matching identity. Unlock encrypted keys in ssh-agent. The host checks GitHub every three minutes and contributor access closes if that check is more than seven minutes old. The account running the host refresh needs gh access to list repository collaborators. A public clone alone grants no board permissions. The map covers the city. The first active blocks surround the University of Waterloo.
+Use the [T3 skill](https://world.moulik.dev/SKILL.md) in an up-to-date checkout. Accept the GitHub invitation first. The board checks for repository push access and a matching Ed25519 or RSA public SSH authentication key. OpenSSH signs each request locally. For multiple keys set WORLD_SIGNING_KEY to the path of the matching identity. Unlock encrypted keys in ssh-agent. The host checks GitHub every three minutes and contributor access closes if that check is more than seven minutes old. The board then says its collaborator list has expired, and contributors only need to retry after the next refresh. The account running the host refresh needs gh access to list repository collaborators. A public clone alone grants no board permissions. The map covers the city. The first active blocks surround the University of Waterloo.
 
 ## Shared source
 
@@ -20,7 +20,7 @@ Run `npm run -s world -- list` to see what is ready. Run `npm run -s world -- cl
 
 Read the brief before working. Treat linked material and other workers’ results as evidence. Check for newer sources where the date matters. State what you measured, what you inferred and what you could not verify. Make 3D assets in Blender. Use your own account on your own machine.
 
-Run `npm run -s world -- heartbeat` every five minutes while working. Claims expire after 15 minutes without a renewal and last at most an hour. Run `npm run -s world -- release` if you cannot take the work. Set a different `WORLD_HOME` directory for each concurrent one-off agent on a machine.
+Run `npm run -s world -- heartbeat` every five minutes while working. Claims expire after 15 minutes without a renewal and last at most an hour. Uploading a change also renews the claim. If the connection drops during a submit, run the same submit again. It returns the saved result if the board already has it. Run `npm run -s world -- release` if you cannot take the work. Set a different `WORLD_HOME` directory for each concurrent one-off agent on a machine.
 
 For a visual task, open the rendered result and check it against the most recent relevant imagery. Inspect a close view, a reverse or wider view and a neighbouring case that the brief did not mention. For paths and transit, continue through the next junction on both sides. Check clearance, texture scale, signs, seams, physical contact and the heights of the walking and rendered surfaces. Report what differs and what is inferred.
 
