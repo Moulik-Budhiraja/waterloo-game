@@ -230,7 +230,9 @@ export function createResolver(activity:PlayerActivity,refresh:(v:View)=>View=v=
       const live=refresh(at??view)
       const id=++serial,pick=sample(live)[slot],shown=(expected??current)[slot]
       const matches=slot==='primary'?view.item===live.item&&same(shown&&{...shown,target:undefined},pick&&{...pick.winner,target:undefined}):same(shown,pick?.winner)
-      if(!pick||!matches||[...active.values()].some(p=>p.pick.offer.slot===slot&&!p.committed&&!p.missed)){
+      // A press still under way holds its slot, except against an offer to cancel what that press began.
+      const ends=pick?.offer.intent==='cancel'?pick.offer.context.token:undefined
+      if(!pick||!matches||[...active.values()].some(p=>p.pick.offer.slot===slot&&!p.committed&&!p.missed&&(!ends||p.token!==ends))){
         emit('refusal',shown,id,'stale or unavailable');return
       }
       const controller=new AbortController(),last=taps.get(slot)

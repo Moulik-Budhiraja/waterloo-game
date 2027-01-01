@@ -104,6 +104,7 @@ export class Chase {
   place(yaw:number,pitch:number){this.detail.clear();this.table=undefined;this.lawn=undefined;this.pitch=pitch;this.yaw=yaw;this.arm=this.distance;this.follow?.look.reset(yaw,pitch)}
   tick(dt:number,p:Walker,physics:Physics,snap=false,sitting=false,passing?:{start:number,reverseAt?:number,x:number,z:number,market?:{x:number,z:number}}) {
     if(!(this.camera.aspect>0&&Number.isFinite(this.camera.aspect+dt+this.pitch+this.yaw))||dt<0)return
+    this.step=dt
     const look=this.syncLook()
     if(snap){this.views.reset();look?.reset(this.yaw,this.pitch);this.follow?.emit('followReset')}
     const cabin=onboardBus(p.x,p.z)
@@ -326,7 +327,15 @@ export class Chase {
     const fov=this.detail.view(dt,p,physics,this.camera,lens)
     this.project(fov)
   }
+  private step=0
   private project(fov:number){
+    if(this.views.fixed){
+      const {position,rotation}=this.camera
+      rotation.reorder('YXZ')
+      const v=this.views.place({x:position.x,y:position.y,z:position.z,yaw:rotation.y,pitch:-rotation.x,field:fov},this.step,!!this.follow?.look.reduced)
+      position.set(v.x,v.y,v.z);rotation.set(-v.pitch,v.yaw,0)
+      fov=v.field
+    }
     if(Math.abs(this.camera.fov-fov)>.00001){this.camera.fov=fov;this.camera.updateProjectionMatrix()}
     this.camera.updateMatrixWorld()
     this.follow?.present()
