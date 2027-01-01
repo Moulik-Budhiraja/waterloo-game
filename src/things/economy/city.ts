@@ -93,7 +93,7 @@ export function batch(l:Ledger,instant:number){
   }}
 }
 type Draft=ReturnType<typeof batch>
-export function adapter(city:CityState,read:()=>Ledger,commit:(fn:(draft:Draft)=>void,separateSave?:boolean)=>boolean,flush:()=>boolean,qa:boolean){
+export function adapter(city:CityState,read:()=>Ledger,commit:(fn:(draft:Draft)=>void,separateSave?:boolean)=>boolean,flush:()=>boolean,qa:boolean,conflict?:()=>boolean){
   const d=city.data
   const available=()=>read().positions.get(cash)?.cents??0
   const owed=()=>debts(read()).reduce((n,b)=>n+b.remaining,0)
@@ -102,7 +102,7 @@ export function adapter(city:CityState,read:()=>Ledger,commit:(fn:(draft:Draft)=
     return false
   }
   const api={
-    flush,charged,
+    flush,charged,conflict,
     // Follow replacements in journal order. A fully refunded transfer still
     // owns its work ID, so retrying the same purchase needs a fresh one.
     paymentAttempt(event:string){
