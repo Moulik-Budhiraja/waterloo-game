@@ -107,6 +107,8 @@ async function start(browser,url,device){
     // Play on for a moment, leaving time for a room that is being read.
     arrive:seconds=>page.evaluate(async s=>{for(let t=0;t<s;t+=.05){walk.update(.05);await new Promise(r=>setTimeout(r,10))}},seconds),
     async speak(locale){
+      // A notice left over from the last language would stay as it is through the restart.
+      if(await page.evaluate(()=>document.documentElement.lang)!==locale)await game.arrive(4.5)
       await page.evaluate(async locale=>{
         if(document.documentElement.lang===locale)return
         walk.things.stop();localStorage.setItem('waterloo.thing.1.localized-text-system',JSON.stringify({version:1,data:{locale,text:1,subtitle:1}}))

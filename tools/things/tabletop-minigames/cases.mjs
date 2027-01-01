@@ -261,7 +261,7 @@ async function hint(g){
       return {text:n.textContent,width:b.width,height:b.height,inside:b.x>=0&&b.y>=0&&b.right<=innerWidth&&b.bottom<=innerHeight&&n.scrollWidth<=n.clientWidth+1,
         covers:['#act','#primary','#pause','.readout-extra','#place h1'].filter(q=>meets(box(q)))}
     })
-    assert.equal(r.inside,true,name+' '+JSON.stringify(r));assert.deepEqual(r.covers,[],name);assert(/Espace|Space|bouton|button/.test(r.text),r.text)
+    assert.equal(r.inside,true,name+' '+JSON.stringify(r));assert.deepEqual(r.covers,[],name);assert((lang==='fr-CA'?/Espace|bouton/:/Space|button/).test(r.text),name+' says '+r.text)
     seen.push({name,...r})
     await g.tapAct(1.4);await g.to(1.8)
   }
