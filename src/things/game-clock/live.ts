@@ -116,10 +116,12 @@ export function install(ctx:Context,link:Link,seed:number){
   function wait(untilMs:number,reason:string){
     if(!allowed()||untilMs<normal()||!Number.isSafeInteger(untilMs)||untilMs>253402318799999)return false
     if(needsHouseholdReload.has(c)||!homes.ownsSave())return conflict()
+    const wake=c.mobile?.sleep()
     const prior=manual
     manual=reason==='manual'
     service.acknowledge('game',sequence)
     const receipt=service.skip({owner:'game',id:String(++sequence),untilMs,reason})
+    wake?.()
     if(receipt.status!=='complete'&&receipt.status!=='interrupted'){manual=prior;return false}
     pinTime=undefined
     w.set({...w.choice,minute:manual?service.now().minuteOfDay:undefined},false)
