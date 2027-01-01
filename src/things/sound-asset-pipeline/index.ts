@@ -195,7 +195,7 @@ export class SoundAssets extends Variations {
     for(const d of result.deliveries){
       const removed=this.withdrawn.get(d.assetId+'@'+d.revision)
       if(removed!==undefined)return {approved:false,reason:removed}
-      if(manifest.status!=='reviewed'||d.status!=='reviewed'||!d.expires)return {approved:false,reason:'pending review'}
+      if(d.status!=='reviewed'||!d.expires)return {approved:false,reason:'pending review'}
       if(d.expires!=='perpetual'&&!(Date.now()<Date.parse(d.expires)))return {approved:false,reason:'expired grant'}
     }
     return {approved:true,reason:'reviewed'}

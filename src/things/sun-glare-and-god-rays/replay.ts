@@ -1,4 +1,5 @@
 import {doorReplay} from '../level-of-detail/entrances.ts'
+import {ownRows} from '../level-of-detail/instances.ts'
 import * as T from 'three'
 import type {Host} from '../exposure-and-tonemapping/binding.ts'
 import type {SurfaceStage} from '../surface-weather-layer/shader.ts'
@@ -133,7 +134,8 @@ export function replay({renderer,lens}:Host,stage:SurfaceStage,bindings:ReturnTy
             else v.solarNormal.value.setScalar(0)
             object.modelViewMatrix.multiplyMatrices(camera.matrixWorldInverse,object.matrixWorld)
             object.normalMatrix.getNormalMatrix(object.modelViewMatrix)
-            renderer.renderBufferDirect(camera,batch,geometry,v.copy,object,group)
+            const restore=ownRows.get(object)?.(camera)
+            try{renderer.renderBufferDirect(camera,batch,geometry,v.copy,object,group)}finally{restore?.()}
           }
         }
       }

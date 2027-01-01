@@ -2,7 +2,7 @@ import type {Option,Value} from '../../map-settings.ts'
 import type {WorldFinishes} from '../material-library/world.ts'
 import {literal,ref,type TextService} from '../localized-text-system/index.ts'
 import {check} from './qa.ts'
-import {qualities,type Quality} from '../../graphics-quality.ts'
+import {qualities,type DetailKey,type Quality} from '../../graphics-quality.ts'
 
 // main.ts supplies the picture. Everything here works without one.
 export type Display={
@@ -10,6 +10,12 @@ export type Display={
   setScale(scale:number,adaptive?:boolean):void,setQuality(value:Quality):void,scaleLimit():number,render():void
   // Travel without the flight.
   setDirect(on:boolean):void
+  // One part of the picture, or 'auto' to follow the quality again.
+  setDetail(key:DetailKey,value:string):void,resetDetails():void
+  // Frames a second at most, or 0 for as many as the screen shows.
+  setLimit(rate:number):void,rate():number
+  // A share of the usual cars, and whether the world waits behind another window.
+  setTraffic(share:number):void,setAway(on:boolean):void
 }
 // The title screen can come before the picture, so its arrival is news.
 function hosts(){
@@ -99,7 +105,7 @@ export function qualityOption(host:Display,read:(id:string)=>Value|undefined):Op
     preview:'world',choices:qualities.map(value=>({value,label:ref(`settings-menu.quality.${value}`)})),
     note:()=>{
       const value=read(id)
-      return value==='balanced'?ref('settings-menu.quality.fair'):value==='performance'?ref('settings-menu.quality.fast'):undefined
+      return value==='balanced'?ref('settings-menu.quality.fair'):value==='performance'?ref('settings-menu.quality.fast'):ref('settings-menu.quality.note')
     },
     apply:value=>host.setQuality(value as Quality)
   }

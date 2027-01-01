@@ -29,9 +29,9 @@ function slaps(r:Room,t:Tenant){
   vent(m,-1.094,5.219,h)
   for(const s of [-1,1]){
     const x=s*(right-.113)
-    m.box(x,.639,4.001,.09,1.276,7.794,0xeee9df,TILE)
-    m.box(x,1.282,4.001,.151,.052,7.797,pine,WOOD)
-    m.box(x,.07,4.001,.157,.14,7.824,0x6f6257)
+    m.box(x,.639,3.981,.09,1.276,7.754,0xeee9df,TILE)
+    m.box(x,1.282,3.981,.151,.052,7.757,pine,WOOD)
+    m.box(x,.07,3.981,.157,.14,7.784,0x6f6257)
     for(let j=0;j<21;j++){
       const z=.282+.366*j
       for(let k=0;k<3;k++){

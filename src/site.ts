@@ -149,6 +149,10 @@ export function wordmark(m:Batch,phy:Physics,sign:T.Group,parent:T.Group,site?:A
   artsPatio(m,phy,site)
 }
 export type StreetSpan={x:number,z:number,len:number,yaw:number,j:number,line:Pick<Line,'sky'|'bridge'|'type'|'w'|'cross'>}
+// The packer records the hydrants and drains it keeps. Their heights come
+// from a ground of its own, since the running game never samples them here.
+export type PropSurvey={ground:Pick<import('./height.ts').Ground,'at'>,
+  place(row:{id:string,post:import('./streets-data.ts').Post,p:V,blocked?:string}):void}
 type Cell={rail?:boolean,x:number,z:number,work:((m:Batch)=>void)[],obj?:T.Mesh}
 export class CampusProps extends Activity {
   private sourceRows=new Map<string,number>()
@@ -175,8 +179,11 @@ export class CampusProps extends Activity {
   physics:Physics
   plan:Plan
   gfx:Graphics
-  constructor(phy:Physics,gfx:Graphics,sign:T.Group,record?:(prop:Prop,height:number,offset:number,umbrella:boolean)=>void,streamRails=false,marking?:(mark:import('./stalls.ts').Mark)=>void,span?:(s:StreetSpan)=>void){
+  readonly streamed:boolean
+  readonly survey?:PropSurvey
+  constructor(phy:Physics,gfx:Graphics,sign:T.Group,record?:(prop:Prop,height:number,offset:number,umbrella:boolean)=>void,streamRails=false,marking?:(mark:import('./stalls.ts').Mark)=>void,span?:(s:StreetSpan)=>void,survey?:PropSurvey){
     super()
+    this.streamed=streamRails;this.survey=survey
     this.gfx=gfx
     this.physics=phy;this.plan=phy.plan;phy.streetActivity=this
     this.parking=new CycleParking(phy,gfx.walls)

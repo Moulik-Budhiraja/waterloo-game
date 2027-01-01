@@ -3,10 +3,12 @@ import {ref} from './things/localized-text-system/index.ts'
 import {english} from './things/localized-text-system/screen.ts'
 import {caption} from './things/localized-text-system/controls.ts'
 import type {Product} from './actions.ts'
-import type {CityState} from './city-state.ts'
+import type {CityState,Memory} from './city-state.ts'
 
 // Existing first cook and middle queue patron in the Lazeez room.
 export const cook=5901510843,customer=5901510846
+// Lunch lasts the day it arrived. Marks saved before the day was kept have run out.
+export const lunchOn=(m:Memory|undefined,day:number)=>m?.lunchDay===day?m.lunchReceived:undefined
 export const steward=9000000087
 export const pickupSpot={x:263.34948,z:-255.22787}
 const recipes={rocks:[2,0],half:[1,1],sticks:[0,2]}
@@ -47,7 +49,7 @@ function advance(s:Stock,now:number,d:CityState['data'],unavailable:(id:number)=
   const age=now-s.start
   // One lunch service per two-hour block. Settle the old outbound loads
   // before opening a fresh batch, even on a large clock jump.
-  if(s.minute<1&&age>=1&&!unavailable(customer)&&!d.people[customer]?.lunchReceived&&d.work?.customer.id!==customer){
+  if(s.minute<1&&age>=1&&!unavailable(customer)&&!lunchOn(d.people[customer],Math.floor(s.start/1440))&&d.work?.customer.id!==customer){
     s.rival=issue(s,'rocks')
     if(s.rival)onOrder?.(s.start)
   }

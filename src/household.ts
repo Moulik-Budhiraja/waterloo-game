@@ -1,5 +1,8 @@
+import type {Walk} from './household-walk.ts'
 export type Point={x:number,z:number}
 export const path=[[462.8,-689.15],[458.44,-686.81],[439.97,-719.18],[436.8,-725],[430,-737],[439.56,-741.34],[440.7,-738.36]].map(([x,z])=>({x,z}))
+// Where Ivo stands at Nora's door to collect the box.
+export const collect:Point={x:462.07,z:-688.76}
 export const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z)
 type Resident={id:string,name:string,household:string,languages:string[],role:string,duty:string,work:string|null,shift:number[]|null,appearance:Record<string,string|number>}
 export type Town={people:Resident[],edges:string[][],households:{id:string,members:string[],incomeBand:number,vehicles:string[]}[],fleet:{id:string,household:string,permitted:string[],parked:string}[]}
@@ -58,45 +61,55 @@ export function carry(s:Save,p:Point,clear:boolean){
   const u=Math.min(1,Math.max(0,((q.x-a.x)*dx+(q.z-a.z)*dz)/(dx*dx+dz*dz||1)))
   if(distance(p,q)<=1.2||(distance(a,p)<.65&&distance({x:a.x+u*dx,z:a.z+u*dz},q)<=1.2)){s.next++;s.revision++}
 }
-export function recover(s:Save,dt:number,free:boolean,blocked:(p:Point)=>boolean,ready?:(lifting:boolean)=>boolean){
+// The stretch of his walk where Ivo turns off for a box. He comes from the
+// porch, so a box lying on two stretches belongs to the first he reaches.
+function turning(box:Point){
+  const gaps=path.slice(1).map((b,i)=>{
+    const a=path[i],dx=b.x-a.x,dz=b.z-a.z
+    const t=Math.min(1,Math.max(0,((box.x-a.x)*dx+(box.z-a.z)*dz)/(dx*dx+dz*dz)))
+    return distance(box,{x:a.x+t*dx,z:a.z+t*dz})
+  })
+  const near=Math.max(.9,Math.min(...gaps))
+  let leg=0
+  gaps.forEach((d,i)=>{if(d<=near)leg=i})
+  return leg
+}
+function beside(a:Point,box:Point):Point{
+  const k=.84/(distance(a,box)||1)
+  return {x:box.x+(a.x-box.x)*k,z:box.z+(a.z-box.z)*k}
+}
+export function recover(s:Save,dt:number,free:boolean,blocked:(p:Point,leaving?:boolean)=>boolean,ready?:(lifting:boolean)=>boolean,walk?:Walk){
   if(dt<=0||!free||s.time<1040||!['retry','primary'].includes(s.phase))return false
-  const a=s.ivo,b=s.target===0?(s.ground?{x:s.ground.x-.84,z:s.ground.z}:{x:462.07,z:-688.76}):path[s.target],d=distance(a,b),u=Math.min(1,dt*1.42/(d||1))
-  // A dropped box can lie on the return route itself. Stop on the porch side
-  // of it, then retrace this segment rather than walking on to Nora first.
-  let step=u
-  if(s.phase==='retry'&&s.target>0&&s.ground&&s.inventory.books==='p0003'){
-    const gap=distance(a,s.ground)
-    // Older saves can be stopped just outside the parcel collider but too close to lift.
-    if(gap>=.72&&gap<.74){
-      const back=path[s.target+1],length=distance(a,back)
-      if(!length||blocked(a))return false
-      const retreat=Math.min(1,dt*1.42/length,.02/length)
-      const q={x:a.x+(back.x-a.x)*retreat,z:a.z+(back.z-a.z)*retreat}
-      if(distance(q,s.ground)<=gap||blocked(q))return false
-      s.ivo=q
-      return true
-    }
-    if(gap>=.74&&gap<=.9){
-      if(blocked(a)||ready&&!ready(true))return false
-      s.phase='primary';s.inventory.books='p0001';s.position={...a}
-      s.next=++s.target;s.revision++
-      return true
-    }
-    if(gap>.9&&d>0)step=Math.min(step,(gap-.84)/d)
+  const a=s.ivo,leg=s.phase==='retry'&&s.ground?turning(s.ground):-1
+  const box=s.target<=leg?s.ground!:undefined,gap=box?distance(a,box):Infinity
+  const stand=box&&(walk?walk.stand(box,a):beside(a,box))
+  if(box&&stand&&gap>=.74&&gap<=.86&&(walk?.reach(a,box)??true)){
+    if(blocked(a)||ready&&!ready(true))return false
+    s.phase='primary';s.inventory.books='p0001';s.position={...a}
+    s.next=s.target=leg+1;s.revision++
+    return true
   }
-  const p={x:a.x+(b.x-a.x)*step,z:a.z+(b.z-a.z)*step}
-  if(blocked(p))return false
+  const goal=stand??(s.target===0?collect:path[s.target]),b=walk?walk.next(a,goal):goal
+  if(!b)return false
+  const d=distance(a,b)
+  // A box can land against him, and an older save can hold him against it.
+  // Let him back away from it, but not through anything else.
+  const close=gap<.74,step=d?Math.min(1,dt*1.42/d,close?.02/d:1):1
+  const p=step===1?{...b}:{x:a.x+(b.x-a.x)*step,z:a.z+(b.z-a.z)*step}
+  if(blocked(p,close&&distance(p,box!)>gap))return false
   s.ivo=p
   if(s.phase==='primary')s.position={...p}
-  if(step===1||d===0){
-    if((s.target===0||s.target===6)&&ready&&!ready(s.target===0))return false
-    if(s.target===0){
-      s.phase='primary';s.inventory.books='p0001';s.target=s.next=1
-    }else if(s.target===6){s.next=7;deliver(s)}
-    else if(s.phase==='primary')s.next=++s.target
-    else s.target--
-    s.revision++
-  }
+  if(stand||step<1||distance(b,goal)>1e-6)return d>0
+  if(s.target===0){
+    // Nothing to lift until the box is back at Nora's.
+    if(s.ground||ready&&!ready(true))return d>0
+    s.phase='primary';s.inventory.books='p0001';s.target=s.next=1
+  }else if(s.target===6){
+    if(ready&&!ready(false))return false
+    s.next=7;deliver(s)
+  }else if(s.phase==='primary')s.next=++s.target
+  else s.target--
+  s.revision++
   return true
 }
 

@@ -12,7 +12,7 @@ For a local game, run `npm ci` once, then `npm run play` and open [localhost:417
 
 The default 100% render resolution keeps the full scene resolution, anti-aliasing, shadows and reflections for your device. For slower devices, choose **Settings → Graphics → Render resolution → Adaptive**. This mode targets 60 FPS by adjusting the scene resolution, anti-aliasing, shadow detail and how often shadows and reflections refresh. Text, menus and touch controls keep their usual resolution.
 
-**Settings → Graphics → Graphics quality** trades detail for speed. It works with any render resolution.
+**Settings → Graphics → Graphics quality** trades detail for speed. It works with any render resolution. Each part of the picture also has its own row below it: scene detail, edge smoothing, shadows, reflections, sunlight, rain, snow, grass, trees, people and rooms. A row on Auto follows the chosen quality.
 
 - **Full detail** is the default and changes nothing.
 - **Balanced** draws a slightly softer scene, updates sun shadows every other frame, and leaves out sunlight reflected onto nearby surfaces.
@@ -50,11 +50,11 @@ On a phone, use the stick to walk, drag to look around and tap the prompts to in
 
 ## Check a build
 
-Run `npm run check` and `npm test` for type, geometry and movement checks. After building, `npm run verify` plays through the game in desktop and touch layouts using an installed copy of Google Chrome.
+Run `npm run check` and `npm test` for type, geometry and movement checks. `npm test` runs the files in `tests` and the ones kept beside the code in `src` and `tools`. Two sign face files have their own script, `npm run test:sign-faces`, because they need the Python packages in `tools/things/sign-face-generator/requirements.txt`. Point `FACE_PYTHON` at that interpreter and run it after changing sign faces. Releases don't run it. To run one file, use `node --test path/to/file.test.mjs`. After building, `npm run verify` plays through the game in desktop and touch layouts using an installed copy of Google Chrome.
 
 ### Track frame pacing
 
-Run `npm run fps` to measure live play in Arts Quad and rainy University Shops Plaza at 1280 × 720. Use `npm run fps -- --retina` for 1440 × 900 at 2× or `npm run fps -- --touch` for an emulated touch layout. Add `--orbit` to any layout to test repeated camera rotations. Add `--quality balanced` or `--quality performance` to measure a reduced graphics quality.
+Run `npm run fps` to measure live play in Arts Quad and rainy University Shops Plaza at 1280 × 720. Use `npm run fps -- --retina` for 1440 × 900 at 2× or `npm run fps -- --touch` for an emulated touch layout. Add `--orbit` to any layout to test repeated camera rotations. Add `--quality balanced` or `--quality performance` to measure a reduced graphics quality, and `--detail grass=none,people=few` to change single rows on top of it.
 
 The diagnostic builds a temporary copy and opens a fresh Chrome session. The standard routes warm up for four seconds, then the player turns and runs for ten seconds with the game clock advancing. The report includes average FPS, callback times, animation frame intervals over 25 ms, elapsed game time and the number of frames at each combination of resolution, anti-aliasing samples and shadow map size. This local diagnostic is separate from release certification.
 

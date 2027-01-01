@@ -7,6 +7,7 @@ import type {SaveState} from '../save-state/service.ts'
 import type {GameClock} from '../game-clock/index.ts'
 import {links} from '../game-clock/live.ts'
 import {accepts,createResidents,type Residents} from './index.ts'
+import {forgetDoors} from '../perception/accounts.ts'
 import {balances,working} from '../../household.ts'
 
 const id='resident-model'
@@ -61,7 +62,8 @@ export default {
       const {status}=store.snapshot(id,'status')
       if(status!=='durable')console.warn(id,status)
     }
-    const service=createResidents(now(),homes.town,ctx.saved as ReturnType<Residents['save']>,checkpoint,homes.s)
+    const saved=ctx.saved as ReturnType<Residents['save']>|undefined
+    const service=createResidents(now(),homes.town,saved&&forgetDoors(saved),checkpoint,homes.s)
     const session=sessions.get(ctx.plan)
     if(session)service.loadIdentity=async id=>{
       if(!service.get(id)){
@@ -92,13 +94,17 @@ export default {
     if(station)ctx.onCleanup(responseLink(service,station))
     homes.guard.resident=householdLink(service,homes.s)
     homes.guard.resident()
-    ctx.onCleanup(()=>{homes.guard.resident=undefined})
+    // Someone on an arranged trip has their own body there, not the one at home.
+    homes.guard.away=id=>!!ctx.people.errands?.has(id)
+    ctx.onCleanup(()=>{homes.guard.resident=homes.guard.away=undefined})
     if(homes.actors.length!==4)throw Error('Missing Lester actors')
+    const seats=new Map<string,{body:object,release?:()=>void}>()
     for(const [i,body] of homes.actors.entries()){
       const person=homes.town.people[i].id
       if(person!=='p000'+(i+1))throw Error('Unexpected Lester resident '+person)
-      if(service.get(person)?.death===undefined)ctx.onCleanup(service.bind(person,'lester/'+person,body))
+      if(service.get(person)?.death===undefined)seats.set(person,{body,release:service.bind(person,'lester/'+person,body)})
     }
+    ctx.onCleanup(()=>{for(const s of seats.values())s.release?.()})
     ctx.onCleanup(clock.subscribe(id,e=>service.advanceTo(Math.floor(('reached' in e?e.reached:e.instant)/60000))))
     if(link.qa){
       const qa=probe(bodies.observe,service,store,homes)
@@ -107,6 +113,12 @@ export default {
     }
     return {service,save:service.save,teardown:service.stop,update(){
       started=true
+      for(const [person,s] of seats){
+        const away=homes.guard.away!(person)
+        if(away&&s.release){s.release();s.release=undefined}
+        else if(!away&&!s.release&&!service.current(person)?.present&&service.get(person)?.death===undefined)
+          s.release=service.bind(person,'lester/'+person,s.body)
+      }
       service.advanceTo(now())
       if(pending)checkpoint()
     }}

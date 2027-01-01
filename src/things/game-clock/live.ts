@@ -22,7 +22,8 @@ export function install(ctx:Context,link:Link,seed:number){
   let manual=saved?saved.selection==='manual':w.choice.minute!==undefined
   let pending:number|undefined,preview:number|undefined,pinTime:number|undefined,legacy=link.qa
   let duty:number|undefined,origin=saved?.dutyStart,exercise=Date.UTC(2026,11,17,12,59,20)
-  let sequence=saved?.revision??0
+  const receipts=(saved?.receipts??[]).flatMap(([,,r])=>r.owner==='game'?[Number(r.id)]:[])
+  let sequence=Math.max(saved?.revision??0,...receipts,...(saved?.retired??[]).map(([owner,n])=>owner==='game'?n:0))
   const gates=new Set<string>()
   const trace:unknown[]=[]
   let journal=saved?.journal,writing=false,recovering=!!journal
@@ -35,10 +36,19 @@ export function install(ctx:Context,link:Link,seed:number){
     c.notify(fixed('interaction.house.reload'))
     return false
   }
+  let overwritten=false
   function flush(){
-    if(!journal||writing)return
+    if(writing)return
     const snap=store.snapshot('game-clock')
-    if(snap.status==='conflict')return conflict()
+    if(snap.status==='conflict'){
+      // Later checkpoints report the same conflict, so say it once.
+      journal=undefined
+      needsHouseholdReload.add(c)
+      if(!overwritten)c.notify(fixed('connections.notice.save-conflict'))
+      overwritten=true
+      return
+    }
+    if(!journal)return
     if(snap.status!=='durable'||(snap.record?.data as Saved)?.journal?.id!==journal.id)return
     // Validate before replaying either side. A new tab has already loaded the
     // latest household, so checking its own write permission alone isn't enough.
@@ -69,14 +79,17 @@ export function install(ctx:Context,link:Link,seed:number){
   flush()
   recovering=false
   const service=createClock(saved?seed:adopt(seed,c.state.data,h),{saved,checkpoint(record){
-    const {learning,employment,supply,picnic,health,cash,history,people,lester}=c.state.data
+    const {learning,employment,supply,picnic,health,cash,history,people,lester,notices}=c.state.data
     if(!homes.ownsSave())return conflict()
     const id=record.transaction
-    journal=JSON.parse(JSON.stringify({id,priorHome:homes.savedHome,city:{clockTransaction:id,learning,employment,supply,picnic,health,cash,history,people,lester},
+    journal=JSON.parse(JSON.stringify({id,priorHome:homes.savedHome,city:{clockTransaction:id,learning,employment,supply,picnic,health,cash,history,people,lester,notices},
       home:{...h,clockTransaction:id}})) as Journal
     ctx.checkpoint()
     return !journal&&!needsHouseholdReload.has(c)
   }})
+  // Each receipt lists every event it crossed. Only the newest can still be asked for.
+  const stale=receipts.length>1
+  if(stale)service.acknowledge('game',Math.max(...receipts)-1)
   const normal=()=>service.now().instant
   w.choice={...w.choice,minute:manual?service.now().minuteOfDay:undefined}
   let lastDay=-1,midnight=0,previous=0
@@ -103,13 +116,19 @@ export function install(ctx:Context,link:Link,seed:number){
   function wait(untilMs:number,reason:string){
     if(!allowed()||untilMs<normal()||!Number.isSafeInteger(untilMs)||untilMs>253402318799999)return false
     if(needsHouseholdReload.has(c)||!homes.ownsSave())return conflict()
+    const wake=c.mobile?.sleep()
     const prior=manual
     manual=reason==='manual'
+    service.acknowledge('game',sequence)
     const receipt=service.skip({owner:'game',id:String(++sequence),untilMs,reason})
+    wake?.()
     if(receipt.status!=='complete'&&receipt.status!=='interrupted'){manual=prior;return false}
     pinTime=undefined
     w.set({...w.choice,minute:manual?service.now().minuteOfDay:undefined},false)
     publish(true)
+    // Save notices queue while flush runs as a listener, so a new wallet hears
+    // that its first save worked too late for the city. Finish the journal now.
+    flush()
     if(!journal)ctx.checkpoint()
     return receipt.status==='complete'&&!needsHouseholdReload.has(c)
   }
@@ -130,7 +149,7 @@ export function install(ctx:Context,link:Link,seed:number){
   }
   function ready(){
     if(ctx.signal.aborted)return
-    if(needsHouseholdReload.has(c))ctx.checkpoint()
+    if(stale||needsHouseholdReload.has(c))ctx.checkpoint()
     if(!link.duty&&origin!==undefined&&c.state.data.busDuty){
       duty=c.state.data.busDuty.seconds
       setDuty(false)

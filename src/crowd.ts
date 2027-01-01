@@ -53,6 +53,8 @@ export class Crowd {
   detailAt?:(x:number,z:number)=>boolean
   detailResidents?: (remaining:Resident[])=>void
   guidance=new Map<number,Guidance>()
+  /** Residents out on an arranged trip, by resident ID, with the number of the one body they have meanwhile. */
+  readonly errands=new Map<string,number>()
   belongings?:(selected:Resident[])=>void
   residentRole?:(n:number,ns:string,k:string,slot:number)=>void
   residentPatron?:(n:number,building:number,level:number,slot:number,action:string)=>void
@@ -85,6 +87,8 @@ export class Crowd {
   next=0
   passing=new Map<number,number>()
   mobile:boolean
+  // The player's own choice of how many to draw and how far.
+  reach?:Readonly<{range:number,most:number}>
   models:T.Group[]
   constructor(phys:Physics,models:T.Group[],mobile=false,transit?:Transit,riderStart?:number){
     this.phys=phys;this.mobile=mobile
@@ -242,7 +246,7 @@ export class Crowd {
       if(!g.inLift&&Math.abs(g.y-p.y)<6.24&&d(g.x,g.z)<29)found.push(guided(id,g,d(g.x,g.z)-9))
     }
     if(!active||active.ground) {
-      const range=active?29:this.mobile?78:107
+      const range=active?29:this.reach?.range??(this.mobile?78:107)
       for(const m of this.walks.grid.at(p.x,p.z)||[]){
         if(m.absent||this.guidance.has(m.tag))continue
         sample(m,p.elapsed)
@@ -302,7 +306,7 @@ export class Crowd {
     for(const r of found)if(this.phys.bodies?.falls?.owns(r.id))r.rank=-Infinity
     for(const id of this.passing.keys())if(!found.some(r=>r.id===id))this.passing.delete(id)
     found.sort((a,b)=>a.rank-b.rank)
-    this.selected=found.slice(0,(this.mobile?26:43)-this.reserved).map(r=>({...r}))
+    this.selected=found.slice(0,Math.max(0,(this.reach?.most??(this.mobile?26:43))-this.reserved)).map(r=>({...r}))
     this.detailResidents?.(found.slice(this.selected.length))
     for(const a of this.pool){a.used=false;a.person.group.visible=false}
     for(const r of this.selected){

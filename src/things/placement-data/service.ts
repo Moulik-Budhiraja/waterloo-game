@@ -38,7 +38,7 @@ function acquire<T>(cache:Map<string,Entry<T>>,layer:string,file:string,decode:(
     const [owner,family]=layer.split('/')
     const url='/assets/things/'+owner+'/placements/'+family+'/'+file
     const load=async()=>{
-      const response=await fetch(url,{signal:ctrl.signal,cache:'no-store'})
+      const response=await fetch(url,{signal:ctrl.signal})
       if(!response.ok)throw Error('HTTP '+response.status)
       const value=await decode(await response.arrayBuffer())
       if(retain&&cache.get(file)===created)created.drop=retain(value)
@@ -46,7 +46,7 @@ function acquire<T>(cache:Map<string,Entry<T>>,layer:string,file:string,decode:(
     }
     const created:Entry<T>={ctrl,pending:true,refs:0,promise:load().catch(error=>{
       if(cache.get(file)===created)cache.delete(file)
-      throw Error(layer+' '+file+': '+error)
+      throw Error(layer+' '+file+': '+error,{cause:error})
     }).finally(()=>{created.pending=false})}
     cache.set(file,created)
     entry=created

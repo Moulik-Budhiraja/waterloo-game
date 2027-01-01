@@ -100,6 +100,8 @@ await withViewBuild(dir,async root=>{
       return record
     }
     const Q=await page.evaluate(settle,c)
+    // Measure the layer's own estimate. snow-cover-accumulation has its own check.
+    await page.evaluate(()=>walk.snowQA.bind(false))
     await conditions('Rain')
     const quad=await page.evaluate(boundary,{tick:0,views:c.cameras})
     results.Q={Q,quad}
@@ -251,6 +253,8 @@ await withViewBuild(dir,async root=>{
     close(snow[0].snowDepthM,.05);close(snow[1].snowDepthM,0)
     for(const [i,v] of views.entries()){
       await page.evaluate(dt=>walk.surfaceWeatherQA.advance(dt),i?1:0)
+      // As above, distant trees settle only after the first frame of a view.
+      await page.evaluate(draw,{view:v,tick:0,control:true})
       const a=await take(v,'snow-'+v.id)
       await take(v,'snow-full-'+v.id,true,'full')
       a.difference=await difference(join(dir,'snow-'+v.id+'.png'),join(dir,'snow-full-'+v.id+'.png'))

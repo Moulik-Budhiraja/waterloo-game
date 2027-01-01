@@ -6,7 +6,7 @@ import {registerCapture} from '../capture-harness/thing.ts'
 import {chases} from '../../camera.ts'
 import {Look} from './look.ts'
 
-import type {Pose} from './views.ts'
+import type {Eye,Pose} from './views.ts'
 import type {Safety} from './safety.ts'
 
 let generation=0
@@ -90,11 +90,11 @@ export default {
         chase.safety.resolver=fn
         return ()=>{if(live()&&chase.safety.resolver===fn)chase.safety.resolver=undefined}
       },
-      requestView(name:string,mode:string,pose:Pose,generation:number){
+      requestView(name:string,mode:string,pose:Pose,generation:number,eye?:Eye){
         if(!live()||generation!==id||!authorized(name))return
         const a=ctx.controls.activity!.read()
         if(mode==='travel'&&(a.action?.owner!==name||a.action.kind!=='travel'))return
-        return chase.views.request(name,mode,pose,a.revision)
+        return chase.views.request(name,mode,pose,a.revision,eye)
       },
       submitFrame(name:string,update:number,values:Partial<Pose>){
         return live()&&update===serial&&ctx.controls.permits('look')&&chase.views.submit(name,values)
@@ -103,7 +103,7 @@ export default {
         const {gain,invert,field,reduced}=values
         if(!live()||!Number.isFinite(gain+field)||!Number.isSafeInteger(next)||next<=revision||!(gain>=.25&&gain<=4&&field>=45&&field<=75)||
           typeof invert!=='boolean'||typeof reduced!=='boolean')return false
-        revision=next;chase.options={gain,invert,field};look.reduced=reduced
+        revision=next;chase.options={...chase.options,gain,invert,field};look.reduced=reduced
         if(reduced)look.reset(chase.yaw,chase.pitch)
         return true
       },
