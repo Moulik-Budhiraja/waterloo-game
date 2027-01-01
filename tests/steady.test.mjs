@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {below} from '../src/things/ui-framework/index.ts'
 import {steady,steadyImage,watchLink,unreachable,Unreachable} from '../src/steady.ts'
 import {Session} from '../src/things/world-streaming/ground.ts'
 import {WorldStreaming} from '../src/things/world-streaming/index.ts'
@@ -187,4 +188,15 @@ test('a cached copy that fails its digest is fetched once more past the cache',a
   heals=false
   await assert.rejects(world.payload(ref,signal),/Integrity/)
   assert.equal(caches.length,4);assert.equal(world.stats().reserved,0)
+})
+
+test('the connection notice moves below the notices that it would cover',()=>{
+  const box={x:100,y:115,width:200,height:40},edge={x:130,y:60,width:150,height:40},save={x:20,y:108,width:280,height:70}
+  const none={x:0,y:0,width:0,height:0}
+  assert.equal(below(box,[none,none]),115)
+  assert.equal(below(box,[edge,none]),115)
+  assert.equal(below(box,[edge,save]),186)
+  // Clearing the first one can land on the next.
+  assert.equal(below(box,[{...edge,y:180},save]),228)
+  assert.equal(below(box,[{...save,x:320,width:90}]),115)
 })

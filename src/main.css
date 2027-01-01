@@ -50,7 +50,7 @@ kbd{padding:2px 6px;border:1px solid #ffffff88;border-radius:4px;font:700 13px/1
 #act{max-width:68vw;background:#172421ee;font-size:16px}
 #act kbd{color:var(--gold);border-color:#ffcf3699}
 #boundary{bottom:auto;top:17%}
-#connection{position:absolute;z-index:4;top:24%;left:50%;transform:translateX(-50%);width:max-content;max-width:85vw;border-radius:8px;background:var(--glass);color:white;padding:11px 16px;pointer-events:none}
+#connection{position:absolute;z-index:4;left:50%;transform:translateX(-50%);width:max-content;max-width:85vw;border-radius:8px;background:var(--glass);color:white;padding:11px 16px;pointer-events:none}
 #stick,#jump{display:none}
 .walking:not(.hints-always) #help{opacity:0}
 .hints-never #help{display:none}

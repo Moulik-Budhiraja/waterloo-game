@@ -156,6 +156,7 @@ import {Plan} from './layout.ts'
 import {controls as areaControls} from './things/world-streaming/qa.ts'
 import {bootstrap,sessions,startTarget} from './things/world-streaming/ground.ts'
 import {install,Unreachable,unreachable,watchLink} from './steady.ts'
+import {below} from './things/ui-framework/index.ts'
 import {Physics,Walker} from './physics.ts'
 import {Chase} from './camera.ts'
 import {Sound} from './sound.ts'
@@ -208,7 +209,13 @@ function progress(next=phase){
 function waiting(on:boolean){
   if(on)held||=performance.now()
   else held=0
-  el('connection').hidden=!offline&&!(held&&performance.now()-held>1500)
+  const n=el('connection')
+  n.hidden=!offline&&!(held&&performance.now()-held>1500)
+  if(n.hidden)return
+  // A hint, such as the warning that saving stopped, can be up at the same time.
+  const {x,width,height}=n.getBoundingClientRect()
+  const top=below({x,y:innerHeight*.24,width,height},['boundary','routeHint'].map(id=>el(id).getBoundingClientRect()))+'px'
+  if(n.style.top!==top)n.style.top=top
 }
 function fail(error:unknown) {
   console.error(error)
@@ -979,7 +986,7 @@ async function start(){
     }
     if(!snap&&dt>0){
       const ready=session.supported(p,Math.min(30,6+Math.max(45,p.speed)*dutyDelta(dt)))
-      if(!ready||held)waiting(!ready)
+      if(!ready||held||offline)waiting(!ready)
       if(!ready)return
     }
     if(snap)budget.reset()
