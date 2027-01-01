@@ -1,7 +1,8 @@
 // Count source inputs separately. A footprint is not an occupied room.
 import {existsSync,readFileSync} from 'node:fs'
 import {load} from '../../wishlist.mjs'
-const read=file=>JSON.parse(readFileSync(file,'utf8'))
+import {parse} from '../../../things/building-classification/pages.mjs'
+const read=file=>parse(readFileSync(file,'utf8'))
 const {people,households}=read('public/assets/population.json')
 const id='wall-decor-and-personal-items',items=load()
 const root='public/assets/things/building-classification/placements/footprints/'

@@ -5,9 +5,10 @@ import {plan,data,ground} from '../../../../tests/world.mjs'
 import {local,winding} from '../../../../src/geo.ts'
 import {lobbyDoor} from '../../../../src/city-entries.ts'
 import {albertLobbies} from '../../../../src/city-albert-plan.ts'
+import {parse} from '../../../things/building-classification/pages.mjs'
 
 const root='public/assets/things/building-classification/placements/footprints/'
-const read=f=>JSON.parse(readFileSync(root+f,'utf8'))
+const read=f=>parse(readFileSync(root+f,'utf8'))
 const manifest=read('manifest.json')
 const cells=manifest.cells.flatMap(c=>read(c.file).rows)
 const unique=new Map()

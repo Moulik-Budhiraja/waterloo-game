@@ -8,6 +8,7 @@ import {hash} from '../../../things/placement-data/records.mjs'
 import {inRing,insideWorld,local} from '../../../../src/geo.ts'
 import {homeEntries,homes} from '../../../../src/city-homes.ts'
 import {data,plan,phys} from '../../../../tests/world.mjs'
+import {parse} from '../../../things/building-classification/pages.mjs'
 
 const root='public/assets/things/building-classification/placements/footprints/'
 const manifest=JSON.parse(readFileSync(root+'manifest.json'))
@@ -15,7 +16,7 @@ const byId=new Map()
 for(const cell of manifest.cells){
  const bytes=readFileSync(root+cell.file)
  assert.equal(hash(bytes),cell.digest)
- for(const row of JSON.parse(bytes).rows)byId.set(row.id,row)
+ for(const row of parse(bytes).rows)byId.set(row.id,row)
 }
 const rows=[...byId.values()],sheds=rows.filter(r=>r.attributes.type==='shed')
 const by=(a,f)=>Object.fromEntries(Object.entries(Object.groupBy(a,f)).sort().map(([k,v])=>[k,v.length]))

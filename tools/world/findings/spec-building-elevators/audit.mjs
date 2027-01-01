@@ -4,8 +4,9 @@ import {venues,interior,data} from '../../../../tests/world.mjs'
 import {storeys} from '../../../../src/levels.ts'
 import {calls} from '../../../../src/things/reach-and-press/surfaces.ts'
 import {parts} from '../../../../src/things/reach-and-press/fit.ts'
+import {parse} from '../../../things/building-classification/pages.mjs'
 const root='public/assets/things/building-classification/placements/footprints/'
-const read=p=>JSON.parse(readFileSync(root+p))
+const read=p=>parse(readFileSync(root+p))
 const rows=readdirSync(root+'pages').sort().flatMap(f=>{
   const c=read('pages/'+f).payload.cell
   return c?read(c.file).rows:[]

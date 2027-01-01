@@ -6,10 +6,12 @@ import {unpack} from '../../../src/things/placement-data/packed.ts'
 const directory='assets/things/building-classification/placements/footprints'
 export const base='public/'+directory
 // One published file of the family as plain data: the manifest, a page or a cell.
-export function read(file){
- const data=JSON.parse(fs.readFileSync(join(base,file)))
+// Any other JSON passes through `parse` unchanged.
+export function parse(bytes){
+ const data=JSON.parse(bytes)
  return data.packed===1?unpack(data):data
 }
+export const read=file=>parse(fs.readFileSync(join(base,file)))
 export function pages(root,version,keys,check=false){
  return packPages(join(root,'public'),version,keys,check)
 }

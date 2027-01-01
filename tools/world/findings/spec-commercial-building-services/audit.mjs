@@ -6,7 +6,8 @@ import {backRow,SLAP,BABA,MOM,WOK,HOU} from '../../../../src/shops-plan.ts'
 import {where,data} from '../../../../tests/world.mjs'
 import {surveyedFront} from '../../../../src/shops-front.ts'
 import {Batch} from '../../../../src/mesh.ts'
-const read=file=>JSON.parse(readFileSync('public/assets/things/'+file))
+import {parse} from '../../../things/building-classification/pages.mjs'
+const read=file=>parse(readFileSync('public/assets/things/'+file))
 const root='building-classification/placements/footprints/'
 const {revision,cells,coverage}=read(root+'manifest.json')
 const rows=cells.flatMap(c=>read(root+c.file).rows)

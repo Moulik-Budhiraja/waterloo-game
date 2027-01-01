@@ -5,8 +5,9 @@ import assert from 'node:assert/strict'
 import {load} from '../../wishlist.mjs'
 import {data,where,interior} from '../../../../tests/world.mjs'
 import {actions,approaches} from '../../../../tests/activity.mjs'
+import {parse} from '../../../things/building-classification/pages.mjs'
 
-const read=f=>JSON.parse(readFileSync(f,'utf8'))
+const read=f=>parse(readFileSync(f,'utf8'))
 const dir='public/assets/things/building-classification/placements/footprints/'
 const {cells,revision,coverage}=read(dir+'manifest.json')
 const rows=new Map()

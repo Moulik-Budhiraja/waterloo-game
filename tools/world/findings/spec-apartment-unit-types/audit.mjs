@@ -8,7 +8,8 @@ import {mkvCentre,mkvHouses,mkvWorld} from '../../../../src/city-mkv-plan.ts'
 import {BLAIR} from '../../../../src/city-square-plan.ts'
 import {lobbyDoor} from '../../../../src/city-entries.ts'
 import {local,winding} from '../../../../src/geo.ts'
-const read=f=>JSON.parse(readFileSync('public/assets/'+f))
+import {parse} from '../../../things/building-classification/pages.mjs'
+const read=f=>parse(readFileSync('public/assets/'+f))
 const base='things/building-classification/placements/footprints/'
 const manifest=read(base+'manifest.json'),unique=new Map()
 const rows=manifest.cells.flatMap(cell=>read(base+cell.file).rows)

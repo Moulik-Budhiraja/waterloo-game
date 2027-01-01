@@ -6,9 +6,10 @@ import {lawnAt} from '../../../../src/grass.ts'
 import {yards} from '../../../../src/yard-life.ts'
 import {inRing} from '../../../../src/geo.ts'
 import {project} from '../../../things/placement-data/geometry.mjs'
+import {parse} from '../../../things/building-classification/pages.mjs'
 
 const family='public/assets/things/building-classification/placements/footprints/'
-const read=file=>JSON.parse(readFileSync(family+file,'utf8'))
+const read=file=>parse(readFileSync(family+file,'utf8'))
 const manifest=read('manifest.json')
 const sites=new Map()
 for(const {file} of manifest.cells)for(const {id,city,attributes} of read(file).rows){

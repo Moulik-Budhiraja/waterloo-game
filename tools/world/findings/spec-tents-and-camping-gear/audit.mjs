@@ -5,6 +5,7 @@ import {load} from '../../wishlist.mjs'
 import {createResidents} from '../../../../src/things/resident-model/index.ts'
 import {personalities} from '../../../../src/things/personality-traits/index.ts'
 import {createInventory,itemId} from '../../../../src/things/inventory-and-ownership/index.ts'
+import {parse} from '../../../things/building-classification/pages.mjs'
 
 const read=file=>JSON.parse(readFileSync('public/assets/'+file+'.json','utf8'))
 const town=read('population'),map=read('campus'),producer='tents-and-camping-gear'
@@ -19,7 +20,7 @@ console.log('map date, blocks, shops, matching named records',map.date,map.block
  [...map.blocks,...map.shops].filter(b=>pattern.test(b.name)).map(b=>b.name))
 const dir='public/assets/things/building-classification/placements/footprints/'
 const cells=JSON.parse(readFileSync(dir+'manifest.json','utf8')).cells,buildings=new Map()
-for(const c of cells)for(const row of JSON.parse(readFileSync(dir+c.file,'utf8')).rows)buildings.set(row.id,row)
+for(const c of cells)for(const row of parse(readFileSync(dir+c.file,'utf8')).rows)buildings.set(row.id,row)
 console.log('cells, unique footprints, term hits',cells.length,buildings.size,
  [...buildings.values()].filter(r=>pattern.test(JSON.stringify(r))).map(r=>r.id))
 const models=readdirSync('public',{recursive:true}).filter(p=>p.endsWith('.glb')),matches=[]

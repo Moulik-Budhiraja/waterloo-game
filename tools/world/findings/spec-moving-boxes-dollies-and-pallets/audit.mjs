@@ -5,7 +5,7 @@ const root='public/assets/things/building-classification/placements/footprints/'
 const sites=new Map(), counts={}, entrances={}, totals=[0,0,0,0,0,0]
 const kit={'student-residence':[3,1,1,1,0,0],retail:[4,1,0,1,1,1],industrial:[8,1,1,1,2,1],warehouse:[8,1,1,1,2,1]}
 for(const f of readdirSync(root).filter(f=>/^-?\d+_-?\d+_[0-9a-f]+\.json$/.test(f)).sort()){
- for(const row of JSON.parse(readFileSync(root+f)).rows)sites.set(row.id,row)
+ for(const row of parse(readFileSync(root+f)).rows)sites.set(row.id,row)
 }
 for(const {attributes:a,city} of sites.values()){
  if(!Object.hasOwn(kit,a.type)||a.condition!=='standing')continue
@@ -19,6 +19,7 @@ console.log({sites:sites.size,counts,entrances,totals,consumers:load().filter(x=
 // Replay the capacity examples against the existing inventory, without a world save.
 import assert from 'node:assert/strict'
 import {createInventory,itemId,profiles,bin} from '../../../../src/things/inventory-and-ownership/index.ts'
+import {parse} from '../../../things/building-classification/pages.mjs'
 for(const masses of [[1500,1500],[19400],[19401],[25000],[25001]]){
  const s=createInventory(),id=itemId('fixture','carton'),owner='player'
  const units=[{key:'carton',owner,place:{anchor:'fixture',offsite:true},

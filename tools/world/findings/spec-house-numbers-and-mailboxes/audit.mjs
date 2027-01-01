@@ -10,8 +10,9 @@ import {mounts} from '../../../../src/things/door-handling/mounts.ts'
 import {local,inRing} from '../../../../src/geo.ts'
 import additional from './additional.json' with {type:'json'}
 import evidence from './addresses.json' with {type:'json'}
+import {parse} from '../../../things/building-classification/pages.mjs'
 
-const json=f=>JSON.parse(readFileSync(f))
+const json=f=>parse(readFileSync(f))
 const points=json('tools/city-address.json'),numbers=addressNumbers(data.blocks,points)
 const group=(rows,key)=>Object.fromEntries(Object.entries(Object.groupBy(rows,key)).map(([k,v])=>[k,v.length]))
 function cells(dir){

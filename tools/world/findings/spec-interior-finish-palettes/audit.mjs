@@ -3,6 +3,7 @@ import {load} from '../../wishlist.mjs'
 import {inventory} from '../../../../src/things/interior-shell-kit/inventory.ts'
 import {fixture,planShell} from '../../../../src/things/interior-shell-kit/plan.ts'
 import {selectShell} from '../../../../src/things/interior-shell-kit/selection.ts'
+import {parse} from '../../../things/building-classification/pages.mjs'
 
 const read=name=>JSON.parse(readFileSync('public/assets/'+name+'.json'))
 const map=read('campus'),{households}=read('population')
@@ -29,7 +30,7 @@ const root='public/assets/things/building-classification/placements/footprints/'
 const {cells}=JSON.parse(readFileSync(root+'manifest.json'))
 const buildings=new Map()
 for(const {file} of cells){
- for(const {id,attributes,city} of JSON.parse(readFileSync(root+file)).rows){
+ for(const {id,attributes,city} of parse(readFileSync(root+file)).rows){
   const {unitCount,era,basis,collective}=attributes
   buildings.set(id,{city,unitCount,era,confidence:basis.era.confidence,reason:basis.era.reason,collective})
  }

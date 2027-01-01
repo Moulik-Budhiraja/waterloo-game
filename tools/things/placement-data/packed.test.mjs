@@ -5,6 +5,7 @@ import {join} from 'node:path'
 import {gzipSync} from 'node:zlib'
 import {pack,unpack} from '../../../src/things/placement-data/packed.ts'
 import {cellRows} from '../../../src/things/placement-data/decode.ts'
+import {createService} from '../../../src/things/placement-data/service.ts'
 import {json} from './records.mjs'
 import {run,readFamily} from './cli.mjs'
 
@@ -63,6 +64,13 @@ test('a packed family reads the same as a plain one and names linked features',a
   assert.deepEqual(await decode(p),await decode(q))
   const size=list=>list.reduce((n,[,bytes])=>n+bytes.length,0)
   assert(size(q)<size(p)*.6,size(q)+' of '+size(p)+' bytes')
+  // So does a query of the running game, which reads the manifest first.
+  const stop=new AbortController(),service=createService({signal:stop.signal})
+  t.mock.method(globalThis,'fetch',async url=>new Response(fs.readFileSync(join(small,'public',url))))
+  service.register('example','homes')
+  const handle=await service.query(layer,[0,0,300,9],stop.signal)
+  assert.deepEqual(handle.rows,b.query([0,0,300,9]))
+  handle.release();stop.abort()
   // A later revision keeps the earlier row in its packed history.
   const dir=join(small,'tools/things/example/placements/homes'),next=JSON.parse(fs.readFileSync(join(dir,'family.json')))
   next.sources.town.locator='homes, second edition'

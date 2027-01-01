@@ -8,9 +8,10 @@ import {assemble} from '../../../../src/things/storefront-kit/families.ts'
 import {insideWorld,local} from '../../../../src/geo.ts'
 import {point} from '../../../elevation.mjs'
 import {load} from '../../wishlist.mjs'
+import {parse} from '../../../things/building-classification/pages.mjs'
 const dir='public/assets/things/building-classification/placements/footprints/'
 const all=readdirSync(dir).filter(f=>/^-?\d+_-?\d+_[a-f0-9]+\.json$/.test(f))
- .flatMap(f=>JSON.parse(readFileSync(dir+f)).rows)
+ .flatMap(f=>parse(readFileSync(dir+f)).rows)
 const ids=new Map()
 for(const row of all){
  if(ids.has(row.id))assert.deepEqual(ids.get(row.id),row)

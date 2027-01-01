@@ -10,6 +10,7 @@ import {load} from '../../wishlist.mjs'
 import campus from '../../../../public/assets/campus.json' with {type:'json'}
 import {athletics} from '../../../../src/life-desk.ts'
 import {unionWorld} from '../../../../src/union-plan.ts'
+import {parse} from '../../../things/building-classification/pages.mjs'
 
 const count=rows=>[rows.length,rows.filter(b=>b.entries?.length).length,rows.reduce((n,b)=>n+(b.entries?.length||0),0)]
 const {blocks}=campus
@@ -17,7 +18,7 @@ console.log(campus.date,count(blocks),load().filter(w=>w.deps.includes('building
 for(const k of ['university','college','dormitory','office','apartments'])console.log(k,count(blocks.filter(b=>b.kind===k)))
 for(const ref of ['TC','UTD','SLC','ECH'])console.log(ref,count(blocks.filter(b=>b.ref===ref)))
 const rootPath='public/assets/things/building-classification/placements/footprints/'
-const read=file=>JSON.parse(readFileSync(file,'utf8'))
+const read=file=>parse(readFileSync(file,'utf8'))
 const cells=read(rootPath+'manifest.json').cells.flatMap(c=>read(rootPath+c.file).rows)
 const sites=[...new Map(cells.map(r=>[r.id,r])).values()]
 console.log('rows, unique',cells.length,sites.length)

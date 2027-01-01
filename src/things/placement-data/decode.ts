@@ -21,7 +21,7 @@ function requireValid(ok:unknown,field:string){
 }
 function parse(bytes:ArrayBuffer,layer:string){
   let data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
-  if(data.packed)data=unpack(data)
+  if(data.packed===1)data=unpack(data)
   requireValid(data.version===1&&data.owner+'/'+data.family===layer&&key(data.owner)&&key(data.family),'layer or version')
   return data
 }

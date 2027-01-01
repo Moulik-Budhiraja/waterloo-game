@@ -7,8 +7,9 @@ import {data,plan,venues,phys} from '../../../../tests/world.mjs'
 import {officeLocal,officePoint,officeSill} from '../../../../src/west-office-plan.ts'
 import {seats,approaches} from '../../../survey/seat-check.mjs'
 import {upperDavis} from '../../../../src/davis-offices.ts'
+import {parse} from '../../../things/building-classification/pages.mjs'
 
-const read=file=>JSON.parse(readFileSync('public/assets/things/building-classification/placements/footprints/'+file))
+const read=file=>parse(readFileSync('public/assets/things/building-classification/placements/footprints/'+file))
 const {revision,cells,coverage}=read('manifest.json')
 const rows=cells.flatMap(c=>read(c.file).rows)
 const byId=new Map()

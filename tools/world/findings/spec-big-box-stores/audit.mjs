@@ -10,12 +10,13 @@ import {Architecture} from '../../../../src/buildings.ts'
 import {landing} from '../../../../src/travel.ts'
 import {point} from '../../../elevation.mjs'
 import {load} from '../../wishlist.mjs'
+import {parse} from '../../../things/building-classification/pages.mjs'
 const shops=plan.layouts.filter(l=>l.b.shop),doors=shops.flatMap(l=>l.doors)
 const area=b=>Math.abs(winding(b.p))-(b.holes??[]).reduce((n,r)=>n+Math.abs(winding(r)),0)
 const round=n=>+n.toFixed(3)
 const count=(a,key)=>Object.fromEntries(Object.entries(Object.groupBy(a,key)).map(([k,v])=>[k,v.length]))
 console.log(data.date,data.blocks.length,shops.length,doors.length,load().filter(i=>i.deps.includes('big-box-stores')).map(i=>i.id))
-const read=p=>JSON.parse(readFileSync(p))
+const read=p=>parse(readFileSync(p))
 const classified=new Map()
 for(const path of globSync('public/assets/things/building-classification/placements/footprints/*_*.json')){
  for(const r of read(path).rows)classified.set(r.id,r.attributes)

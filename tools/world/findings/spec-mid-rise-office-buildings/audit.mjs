@@ -6,7 +6,8 @@ import {plan,data,ground} from '../../../../tests/world.mjs'
 import {local,insideWorld,edgeRadius,CENTER} from '../../../../src/geo.ts'
 import {lobbyDoor} from '../../../../src/city-entries.ts'
 import {load} from '../../wishlist.mjs'
-const read=name=>JSON.parse(readFileSync('public/assets/things/building-classification/placements/footprints/'+name,'utf8'))
+import {parse} from '../../../things/building-classification/pages.mjs'
+const read=name=>parse(readFileSync('public/assets/things/building-classification/placements/footprints/'+name,'utf8'))
 const {cells,revision}=read('manifest.json'),rows=cells.flatMap(c=>read(c.file).rows),records=new Map()
 for(const row of rows){
   if(records.has(row.id))assert.deepEqual(records.get(row.id),row)

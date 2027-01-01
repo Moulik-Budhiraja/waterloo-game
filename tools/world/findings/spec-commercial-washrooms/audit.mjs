@@ -5,8 +5,9 @@ import {venues,interior,data} from '../../../../tests/world.mjs'
 import {storeys} from '../../../../src/levels.ts'
 import {stations} from '../../../../src/things/furniture-interactions/fronts.ts'
 import {load} from '../../wishlist.mjs'
+import {parse} from '../../../things/building-classification/pages.mjs'
 
-const read=name=>JSON.parse(readFileSync('public/assets/things/building-classification/placements/footprints/'+name))
+const read=name=>parse(readFileSync('public/assets/things/building-classification/placements/footprints/'+name))
 const {cells,revision,coverage}=read('manifest.json')
 const rows=cells.flatMap(c=>read(c.file).rows),byId=new Map()
 for(const row of rows){
