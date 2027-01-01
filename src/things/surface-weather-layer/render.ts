@@ -95,7 +95,7 @@ export function display(ctx:Context,env:EnvironmentState,layer:ReturnType<typeof
   const {film,solid,report}=layer
   const world=worlds.get(ctx.city),woods=forests.get(ctx.city),u=ctx.gfx.surfaceStage.uniforms,glass=glassIndex()
   const cars=fleets.get(ctx.ground)
-  const mobility=cars&&fleet(cars,env,woods)
+  const mobility=cars&&fleet(cars,env,woods,ctx.gfx.surfaceStage)
   const binding={report,air:ctx.gfx.air}
   let mounted=false,enabled=true,patch:Patch|undefined,detail='auto',stride=1
   let anchor='',dirty=true,inputs=true,contactRevision=-1
@@ -105,6 +105,7 @@ export function display(ctx:Context,env:EnvironmentState,layer:ReturnType<typeof
   // carried deposit can outlast them, even as the player moves on.
   function needsShelter(){
     if(!mounted||!enabled)return false
+    if(stage.snow?.carrying)return true
     const top=solid().sample(1,1)
     return !!(film().sample(1,600)||top.ice||top.snowDepthM||dawn(env.current()))
   }
@@ -115,7 +116,7 @@ export function display(ctx:Context,env:EnvironmentState,layer:ReturnType<typeof
     if(lastCommit===f.instant)return
     lastCommit=f.instant
     const top=ice.sample(1,1)
-    if(!f.sample(1,600)&&!top.ice&&!top.snowDepthM){
+    if(!f.sample(1,600)&&!top.ice&&!top.snowDepthM&&!stage.snow?.carrying){
       if(carrying){moving.clear();mobility?.clear();carrying=false}
       return
     }
@@ -180,7 +181,7 @@ export function display(ctx:Context,env:EnvironmentState,layer:ReturnType<typeof
     u.swTravel.value=Number(layer.committed()&&carrying)
     stride=Math.max(pack(f,u.swHistory.value,u.swStart.value,0,patch?intervals-16:intervals),
       packWinter(solid(),u.swCold.value,u.swWinter.value,dawn(env.current())))
-    u.swNeeded.value=Number(!!(u.swStart.value[0]||u.swStart.value[3]||u.swWinter.value.some(v=>v>0)||
+    u.swNeeded.value=Number(!!(stage.snow?.carrying||u.swStart.value[0]||u.swStart.value[3]||u.swWinter.value.some(v=>v>0)||
       u.swChanges.value||u.swPin.value>0||u.swFrozenPins.value.some(v=>v>0)))
     if(patch){
       const {x,z,radius,A,offset,regular}=patch

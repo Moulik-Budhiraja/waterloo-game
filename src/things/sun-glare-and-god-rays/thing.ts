@@ -42,7 +42,7 @@ export default {
         const glass=arch?[ctx.rooms.glass,...arch.glazing,arch.doorGlass,arch.displayGlass,arch.shopGlass.material]:[ctx.rooms.glass]
         const sw=ctx.gfx.surfaceStage.uniforms
         const snow=air.snowpack.value>0||sw.swFrozenPins.value[1]>0||sw.swWinter.value[0]>0||
-          sw.swWinter.value[2]>0||sw.swChanges.value>0
+          sw.swWinter.value[2]>0||sw.swChanges.value>0||!!ctx.gfx.surfaceStage.snow?.carrying
         return {snow,uniforms,glass,sun:air.toSun.value.toArray(),T:[r,g,b],
           strength:uniforms.bankStrength?.value??0,ground:(x,z)=>ctx.ground.known(x,z)?ctx.ground.at(x,z):-Infinity}
       },ctx.gfx.surfaceStage,bindings,recorder?fixture:undefined)
