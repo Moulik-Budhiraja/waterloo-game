@@ -104,6 +104,7 @@ import {catalogue} from './things/feature-modules/catalog.ts'
 import {drawGround} from './things/ground-surfaces/flight.ts'
 import {Surfaces} from './things/ground-surfaces/index.ts'
 import {groundQA} from './things/ground-surfaces/thing.ts'
+import {terrainQA} from './things/city-terrain-elevation/qa.ts'
 import {practiceTable} from './porter-practice.ts'
 import {dressStudent} from './eng-hoodie.ts'
 import {tryFrames} from './optical-frames.ts'
@@ -1741,6 +1742,7 @@ async function start(){
     },
     get bicycleQA(){return bicycleProbes.get(cycles)},
     get groundQA(){return groundQA.get(ground)},
+    get terrainQA(){return terrainQA.get(ground)},
     get groundFeel(){return groundFeelQA(city)},
     get moonQA(){return moonQA.get(gfx)},
     get skyQA(){return skyQA(gfx)},

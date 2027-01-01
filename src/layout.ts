@@ -121,7 +121,9 @@ export class Plan {
   constructor(data:Campus,terrain:Ground) {
     this.terrain=terrain
     this.data=data
-    terrain.grade([graduateGrade,...campusGrades(terrain,data.props),merchantGrade,...scienceGrades,cimLane,needlesWalk,...creekGrades(terrain)])
+    const grades={graduate:[graduateGrade],'campus-props':campusGrades(terrain,data.props),merchant:[merchantGrade],science:scienceGrades,
+      'cim-lane':[cimLane],needles:[needlesWalk],creek:creekGrades(terrain)}
+    terrain.grade(Object.values(grades).flat(),grades)
     for(const street of data.streets){
       if(street.name==='Barrel Yards Bouldevard')street.name='Barrel Yards Boulevard'
     }
