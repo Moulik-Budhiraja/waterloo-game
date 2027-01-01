@@ -207,7 +207,8 @@ export function foosball(r:Room,x:number,z:number,a=0){
     shot.advance(dt)
     if(!before&&shot.scored){
       const i=shot.scored*side>0?0:1
-      if(score[i]===5)score.fill(0)
+      // Five goals win, on either side, and the next one starts another game.
+      if(score.includes(5))score.fill(0)
       score[i]++
     }
     draw()

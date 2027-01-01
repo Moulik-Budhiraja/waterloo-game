@@ -117,6 +117,39 @@ test('a field goal clears the crossbar before the scoreboard adds three points e
   assert.equal(board.userData.score,6)
 })
 
+test('the field goal board still counts after the 33rd goal, and keeps two digits below a hundred',()=>{
+  const board=site.group.getObjectByName('Laurier practice score')
+  const control=controls.find(q=>q.label==='Kick a field goal')
+  const figures=[63,6,91,79,102,109,125,7,127,111]
+  const parts=[[0,1.019],[.514,.507],[.514,-.508],[0,-1.019],[-.514,-.508],[-.514,.507],[0,0]]
+  /** The home digits, left to right. Each is seven segments, lit or dark. */
+  const read=()=>{
+    const {position,color}=board.geometry.attributes,segments=[]
+    for(let i=0;i<position.count;i+=4)segments.push({
+      x:(position.getX(i)+position.getX(i+2))/2,y:(position.getY(i)+position.getY(i+2))/2-7.28,
+      left:Math.min(position.getX(i),position.getX(i+2)),right:Math.max(position.getX(i),position.getX(i+2)),lit:color.getX(i)>.5
+    })
+    const home=segments.filter(s=>s.x<0),digits=[]
+    assert.equal(home.length%7,0)
+    for(let i=0;i<home.length;i+=7){
+      const set=home.slice(i,i+7),middle=set[0].x
+      set.forEach((s,k)=>assert.ok(Math.abs(s.x-middle-parts[k][0])<1e-4&&Math.abs(s.y-parts[k][1])<1e-4))
+      digits.push({n:figures.indexOf(set.reduce((m,s,k)=>m|(s.lit?1<<k:0),0)),left:Math.min(...set.map(s=>s.left)),right:Math.max(...set.map(s=>s.right)),middle})
+    }
+    // Inside the face, clear of the divider and of each other.
+    assert.ok(digits[0].left>-8.084&&digits.at(-1).right<-3.266)
+    digits.slice(1).forEach((d,i)=>assert.ok(d.left>digits[i].right+.2))
+    return digits
+  }
+  const total=()=>board.userData.score
+  while(total()<99){control.run();site.tick(6,{});assert.equal(Number(read().map(d=>d.n).join('')),total())}
+  assert.deepEqual(read().map(d=>[d.n,+d.middle.toFixed(3)]),[[9,-6.409],[9,-4.769]])
+  for(const text of ['102','105']){
+    control.run();site.tick(6,{})
+    assert.equal(read().map(d=>d.n).join(''),text)
+  }
+})
+
 test('travel back to the tee preserves a pending field goal and permits replay after scoring',()=>{
   const pin=landing(phys,...local(...tee,kickYaw,0,-1.22))
   assert.equal(pin?.offset,0)

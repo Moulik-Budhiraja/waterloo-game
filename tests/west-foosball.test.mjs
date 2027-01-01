@@ -2,10 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
-import {Group,Vector3} from 'three'
+import {Group,Matrix4,Vector3} from 'three'
 import {Person} from '../src/people.ts'
 import {Gestures} from '../src/gestures.ts'
 import {foosball,TableSoccer} from '../src/west-foosball.ts'
+import {poolTable} from '../src/west-pool.ts'
 import {Activity} from '../src/actions.ts'
 import {Batch} from '../src/mesh.ts'
 import {local} from '../src/geo.ts'
@@ -36,6 +37,51 @@ test('foosball launches on contact and produces consistent rebounds and goals at
   assert.equal(goal[4].at(-1),1108)
   assert.equal(miss[0],0)
   assert.ok(miss[1]>0)
+})
+
+test('five goals win, and the next goal of either side starts a new game',()=>{
+  const r={world:(x,z)=>[x,z],yaw:0,y:0,m:new Batch(),group:new Group(),cleanup:[],activity:new Activity(),block(){}}
+  foosball(r,0,0)
+  const ends=[...new Set([...r.activity.points.cells.values()].flat())].sort((a,b)=>b.z-a.z)
+  const beads=r.group.children[0].children.filter(o=>!o.name)
+  assert.equal(beads.length,10)
+  const score=()=>[0,1].map(i=>beads.slice(i*5,i*5+5).filter(b=>b.position.z*(i?-1:1)>0).length)
+  const goal=end=>{ends[end].run(()=>{});for(let i=0;i<30;i++)r.activity.tick(.1,{});return score()}
+  // The winner scores again, then the loser does.
+  assert.deepEqual([0,0,0,0,0,0].map(goal),[[1,0],[2,0],[3,0],[4,0],[5,0],[1,0]])
+  assert.deepEqual([1,1,1,1,1,0].map(goal),[[1,1],[1,2],[1,3],[1,4],[1,5],[1,0]])
+  // Four all is still on.
+  assert.deepEqual([0,0,0,1,1,1,1,0,1].map(goal).slice(-3),[[4,4],[5,4],[0,1]])
+})
+
+test('the yellow is back on the cloth as soon as the balls stop, in its next place, and a broken rack stays as it lies',()=>{
+  const table=exercise=>{
+    const r={world:(x,z)=>[x,z],yaw:0,y:0,m:new Batch(),group:new Group(),cleanup:[],activity:new Activity(),block(){}}
+    poolTable(r,0,0,0,exercise)
+    const [q]=[...r.activity.points.cells.values()].flat(),balls=r.group.children[0].children.filter(o=>o.isInstancedMesh)
+    /** Where each ball lies, and whether it can be seen. */
+    const lie=()=>balls.flatMap(set=>Array.from({length:set.count},(_,i)=>{
+      const m=new Matrix4();set.getMatrixAt(i,m)
+      const v=new Vector3().setFromMatrixPosition(m)
+      return [v.x,v.z,+(new Vector3().setFromMatrixScale(m).x>.5)].map(n=>+n.toFixed(4))
+    }))
+    return {q,lie,shoot(seconds){q.run(()=>{},q.yaw+Math.PI);for(let i=0;i<seconds*60;i++)r.activity.tick(1/60,{})}}
+  }
+  const drill=table(true),[white,yellow]=drill.lie()
+  assert.equal(yellow[2],1)
+  drill.shoot(3)
+  assert.equal(drill.lie()[1][2],0,'the yellow is down')
+  for(const side of [-1,1,-1]){
+    drill.shoot(6)
+    const [w,y]=drill.lie()
+    assert.deepEqual(w,white)
+    assert.deepEqual(y.slice(1),yellow.slice(1))
+    assert.ok(Math.abs(Math.abs(y[0])-Math.abs(yellow[0]))<1e-9)
+  }
+  const rack=table(false),start=rack.lie()
+  rack.shoot(13)
+  const broken=rack.lie()
+  assert.ok(broken.filter((b,i)=>Math.hypot(b[0]-start[i][0],b[1]-start[i][1])>.05).length>8)
 })
 
 test('student grips both rods through the strike, from either side of a rotated table',async()=>{

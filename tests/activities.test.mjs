@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Matrix4} from 'three'
+import {Group,Matrix4} from 'three'
 import {choices} from '../src/things/interaction-arbitration/live.ts'
 import {project} from '../src/things/interaction-arbitration/index.ts'
 import {clear} from '../src/things/interaction-arbitration/geometry.ts'
@@ -9,6 +9,11 @@ import {Walker,Physics} from '../src/physics.ts'
 import {SimulatedRooms} from './routes.mjs'
 import {Chase} from '../src/camera.ts'
 import {Activity} from '../src/actions.ts'
+import {Batch} from '../src/mesh.ts'
+import {wrap} from '../src/geo.ts'
+import {foosball} from '../src/west-foosball.ts'
+import {poolTable} from '../src/west-pool.ts'
+import {shootout} from '../src/city-wmrc-puck.ts'
 import {plan,interior,labels,venues,where,site} from './world.mjs'
 import {approaches,actions} from './activity.mjs'
 
@@ -89,6 +94,42 @@ test('Activities respect walls, occupied seats, floor height, and the direction 
   assert.equal(offer(),'Order')
 })
 
+test('a game that turns the camera after a shot still shoots straight, and aims wherever the player turns it',()=>{
+  const open={blocked:()=>false,height:()=>0,slope:()=>0,move:(x,z,y,dx,dz)=>[x+dx,z+dz]}
+  const room=build=>{
+    const r={world:(x,z)=>[x,z],yaw:0,y:0,m:new Batch(),group:new Group(),cleanup:[],activity:new Activity(),block(){}}
+    build(r)
+    return [actions(r)[0],r.activity,r.group]
+  }
+  const cricket=motion=>[[...site.points.cells.values()].flat().find(q=>q.motion===motion),site]
+  for(const [q,a,group] of [room(r=>foosball(r,0,0)),room(r=>poolTable(r,0,0,0,true)),room(r=>poolTable(r,0,0,0)),
+    room(r=>shootout(r,0,0,26.137,()=>{})),cricket('drive'),cricket('deliver')]){
+    const p=new Walker(),cam=new Chase(),life=new Life(),rooms={phys:open},aims=[],run=q.run,straight=q.yaw+Math.PI
+    q.run=(note,aim)=>{aims.push(wrap(aim-straight));run(note,aim)}
+    /** Press once the prompt is back, with the camera as it is or turned first. */
+    const shoot=turn=>{
+      for(let i=0;i<400&&(life.motion||life.delay>p.elapsed||q.available?.()===false);i++){life.step(.05,p,wait,cam,open);a.tick(.05,p)}
+      turn?.(cam)
+      assert.equal(life.execute(p,cam,rooms,a,quiet,{},{label:q.label,point:q}),undefined)
+      return aims.at(-1)
+    }
+    p.teleport(q.x,q.y,q.z,straight);cam.place(straight,.13)
+    for(let n=0;n<4;n++)assert.ok(Math.abs(shoot())<1e-9,`${q.label}, shot ${n+1} with the camera left alone: ${aims.at(-1)}`)
+    assert.ok(Math.abs(shoot(c=>{c.yaw=straight}))<1e-9,q.label+' with the camera put straight')
+    // A nudge moves the aim by no more than itself.
+    for(const by of [-.1,.1])assert.ok(Math.abs(shoot(c=>{c.yaw+=by}))<=.1+1e-9,q.label+' after a nudge')
+    for(const look of [-1.2,-.5,-.25,.9,1.5])assert.ok(Math.abs(shoot(c=>{c.yaw=straight+look})-look)<1e-9,`${q.label} looking ${look}: ${aims.at(-1)}`)
+    q.run=run
+    if(q.motion!=='foosball')continue
+    // And the ball goes in every time.
+    const ball=group.getObjectByName('Foosball')
+    for(let n=0;n<4;n++){
+      shoot(n?undefined:c=>{c.yaw=straight});let scored=false
+      for(let i=0;i<44;i++){a.tick(.05,p);scored||=!ball.visible}
+      assert.ok(scored,'goal '+(n+1))
+    }
+  }
+})
 test('the table camera keeps each return and the next serve in view in the quad and MKV',()=>{
   for(const [indoor,portrait] of [[false,false],[true,false],[false,true],[true,true]]){
     const life=new Life(),cam=new Chase(),p=new Walker(),world=new Physics(plan),rooms=new SimulatedRooms(world,labels)

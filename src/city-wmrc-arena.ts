@@ -183,25 +183,27 @@ export function scoreboard(r:Room){
   })
   m.box(x,y-.979,z,3.076,.082,3.076,midnight,STEEL)
   const matrix=new T.Matrix4(),pos=new T.Vector3(),scale=new T.Vector3(),rotation=new T.Quaternion(),axis=new T.Vector3(0,1,0)
-  const digits=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({color:0xffb54f}),4*7*6)
+  const digits=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({color:0xffb54f}),4*7*10)
   digits.name='Arena score and clock'
   digits.frustumCulled=false
   r.group.add(digits)
   r.cleanup.push(()=>{digits.dispose();digits.geometry.dispose();digits.material.dispose()})
   const masks=[63,6,91,79,102,109,125,7,127,111]
-  const score=[0,0]
+  const score=[0,0],pitch=.306
   let remaining=1200,shown=-1
   const update=()=>{
     const sec=Math.ceil(remaining)
     if(shown===sec)return
     shown=sec
     let count=0
-    const value=[Math.floor(sec/600),Math.floor(sec/60)%10,Math.floor(sec%60/10),sec%10,...score]
+    const value=[Math.floor(sec/600),Math.floor(sec/60)%10,Math.floor(sec%60/10),sec%10].map((v,j)=>[v,[-.537,-.231,.231,.537][j],.647])
+    // Each score is centred under its name, and its digits stand as close as those of the clock.
+    for(const [i,n] of score.entries())for(const [j,v] of [...String(n)].entries())
+      value.push([Number(v),(i?1.022:-1.022)+(j-(String(n).length-1)*.5)*pitch,-.246])
     for(let i=0;i<4;i++){
       const a=i*half
       rotation.setFromAxisAngle(axis,a)
-      for(const [j,v] of value.entries()){
-        const X=[-.537,-.231,.231,.537,-1.022,1.022][j],Y=j<4?.647:-.246
+      for(const [v,X,Y] of value){
         for(let k=0;k<7;k++){
           if(!(masks[v]&(1<<k)))continue
           const u=[0,1,1,0,-1,-1,0][k],h=[2,1,-1,-2,-1,1,0][k]
@@ -218,7 +220,7 @@ export function scoreboard(r:Room){
   r.activity.animate(dt=>{remaining-=dt;if(remaining<=0)remaining=1200;update()})
   return (side:number)=>{
     const i=side>0?0:1
-    score[i]=(score[i]+1)%10;shown=-1;update()
+    score[i]=Math.min(999,score[i]+1);shown=-1;update()
   }
 }
 
