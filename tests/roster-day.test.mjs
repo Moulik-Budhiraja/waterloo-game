@@ -106,7 +106,7 @@ test('someone hired in the afternoon gets tomorrow’s lessons and then the shif
 })
 
 test('a week after a dismissal the lead answers in time for that day’s lessons',t=>{
-  let x=begin(t,900,{phase:'dismissed',modules:3,misses:2})
+  let x=begin(t,900,{phase:'dismissed',modules:3,misses:2,ended:day})
   x.press('wait-one-week')
   assert.deepEqual([x.now(),x.at()],[[7,660],[7,660,'ask',0]])
   x=x.reload()

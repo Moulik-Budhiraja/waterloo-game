@@ -72,10 +72,12 @@ function instrument(page){
     if(['error','warning'].includes(msg.type())&&!msg.text().includes('ReadPixels'))failed.push(msg.text())
   })
 }
-async function open(url,width,height,mobile=false){
+async function open(url,width,height,mobile=false,sky){
   const p=await browser.newPage({viewport:{width,height},hasTouch:mobile,isMobile:mobile,deviceScaleFactor:mobile?2:1})
   p.setDefaultTimeout(15000)
   instrument(p)
+  // A sky chosen before loading starts on bare ground, not under past snow.
+  if(sky)await p.addInitScript(sky=>{localStorage['waterloo.atmosphere.v1']=JSON.stringify({sky})},sky)
   const trace=startup(p)
   try{
     await trace.install()
@@ -1178,7 +1180,7 @@ try{
       try{await lunchMemory(customer,type,gift)}finally{await customer.close()}
     }
     for(const [w,h,phone] of [[1120,700,false],[390,844,true]]){
-      const side=await open(url,w,h,phone)
+      const side=await open(url,w,h,phone,'Clear')
       try{
         check(await leafView(side,{list:seats.slice(0,6),turn:{...sweep,step:.1}}))
         check(await leafView(side,{list:seats.filter(s=>s.name==='silver north')}))

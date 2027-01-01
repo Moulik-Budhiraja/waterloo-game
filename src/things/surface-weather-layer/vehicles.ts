@@ -4,14 +4,14 @@ import type {EnvironmentState} from '../environment-state/index.ts'
 import type {Woods} from '../../trees.ts'
 import {type Film,transmission,type Position} from './film.ts'
 import {Path} from './motion.ts'
-import type {SurfaceStage} from './shader.ts'
+import type {Load,SurfaceStage} from './shader.ts'
 import type {Winter} from './winter.ts'
 
 // Matrix identity survives the parked -> occupied -> parked transition.
 // The two distance tiers also share this identity, never a draw-slot number.
 export const fleets=new WeakMap<object,Motors>()
 
-export function fleet(owner:Motors,env:EnvironmentState,woods?:Woods){
+export function fleet(owner:Motors,env:EnvironmentState,woods?:Woods,stage?:SurfaceStage){
   const buffers=owner.bins.map((mesh,i)=>{
     // Geometry owns the buffer. Reuse it on a host restart, clearing
     // the previous generation before the first render.
@@ -24,12 +24,12 @@ export function fleet(owner:Motors,env:EnvironmentState,woods?:Woods){
     owner.panes[i]?.geometry.setAttribute('swRide',a)
     return a
   })
-  let carried=carrier(env,woods)
+  let carried=carrier(env,woods,stage)
   let latest=-Infinity,active=false
   function clear(){
     if(!active)return
     active=false;latest=-Infinity
-    carried=carrier(env,woods)
+    carried=carrier(env,woods,stage)
     for(const a of buffers){a.array.fill(-1);a.needsUpdate=true}
   }
   const invalidate=()=>{latest=-Infinity}
@@ -60,8 +60,8 @@ export function fleet(owner:Motors,env:EnvironmentState,woods?:Woods){
 // A shared carrier for moving objects. Static items retain fragment-level
 // shelter. Moving owners close an exposure segment at the roof or shoulder
 // every 20 cm and use the carried value until the static solution catches up.
-function carrier(env:EnvironmentState,woods?:Woods){
-  type State=Position & {E:number,path:Path,carried:boolean}
+function carrier(env:EnvironmentState,woods?:Woods,stage?:SurfaceStage){
+  type State=Position & {E:number,path:Path,carried:boolean,load?:Load}
   const states=new WeakMap<object,State>()
   return (id:object,p:Position,film:Film,solid:Winter,moving=true)=>{
     const {x,y,z}=p
@@ -74,14 +74,20 @@ function carrier(env:EnvironmentState,woods?:Woods){
       const path=state?.path??new Path(),face={A:E,B:E,up:1}
       const deposit=path.read(film,solid,360,face)??{wetness:film.sample(E,360),...solid.sample(E,E)}
       path.commit(film.instant,deposit,face)
-      state={x,y,z,E,path,carried:!!state&&(state.carried||E!==state.E)}
+      state={x,y,z,E,path,carried:!!state&&(state.carried||E!==state.E),load:state?.load}
       states.set(id,state)
     }
+    const snow=stage?.snow
+    state.load=snow?.ride(state.load,state.E)
     if(!state.carried)return
     const E=state.E
     const result=state.path.read(film,solid,360,{A:E,B:E,up:1})
     if(!result)return
     const target=solid.sample(E,E)
+    if(state.load){
+      result.snowDepthM=state.load.snowDepthM
+      target.snowDepthM=snow!.ride(undefined,E)!.snowDepthM
+    }
     if(result.wetness!==film.sample(E,360)||result.ice!==target.ice||result.snowDepthM!==target.snowDepthM)
       return result
     state.carried=false
@@ -95,7 +101,7 @@ export function travel(root:Object3D,x:number,y:number,z:number){
   travellers.set(root,new Vector3(x,y,z))
 }
 export function movingParts(stage:SurfaceStage,env:EnvironmentState,woods?:Woods){
-  let carried=carrier(env,woods)
+  let carried=carrier(env,woods,stage)
   const point=new Vector3(),u=stage.uniforms
   const seen=new Set<string>()
   function update(film:Film,solid:Winter){
@@ -119,5 +125,5 @@ export function movingParts(stage:SurfaceStage,env:EnvironmentState,woods?:Woods
       })
     }
   }
-  return {update,clear(){carried=carrier(env,woods);u.swMoving.value=0}}
+  return {update,clear(){carried=carrier(env,woods,stage);u.swMoving.value=0}}
 }

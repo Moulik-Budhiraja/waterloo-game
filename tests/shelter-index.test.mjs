@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Mesh,PerspectiveCamera,PlaneGeometry,Scene,Uint8BufferAttribute,Uint16BufferAttribute,
+import {BufferGeometry,Mesh,PerspectiveCamera,PlaneGeometry,Scene,Uint8BufferAttribute,Uint16BufferAttribute,
   Uint32BufferAttribute} from 'three'
 import {Air} from '../src/horizon.ts'
 import {Shelter} from '../src/shelter.ts'
@@ -29,6 +29,24 @@ test('rain keeps the height map through lossless pane repacking and follows geom
     assert.equal(draws-before,expected)
   }
   check(2)
+  // Lawn blades have no positions and are never culled. They come, grow
+  // and go without a new height map, and hide no change in a real roof.
+  const blades=new Mesh(new BufferGeometry())
+  blades.frustumCulled=false
+  blades.geometry.setIndex([0,1,2])
+  pane.add(blades)
+  check(0)
+  pane.position.y++
+  check(2)
+  check(0)
+  // A material that refuses the height pass may still draw something there.
+  blades.material.allowOverride=false
+  check(2)
+  check(2)
+  pane.remove(blades)
+  blades.geometry.dispose();blades.material.dispose()
+  check(2)
+  check(0)
   for(const level of [1,0,1,0]){
     pack.apply(level)
     check(0)

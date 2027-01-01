@@ -20,6 +20,8 @@ await page.route('**/*',r=>{
  if(!file){console.log('missing',f);return r.abort()}
  return r.fulfill({path:file})
 })
+// Start on bare ground, whatever fell in this world's forecast.
+await page.addInitScript(()=>{localStorage['waterloo.atmosphere.v1']??='{"sky":"Clear"}'})
 await page.goto('http://localhost/?qa',{timeout:90000})
 await page.waitForFunction(()=>window.walk,null,{timeout:120000})
 const run=(fn,arg)=>page.evaluate(fn,arg)

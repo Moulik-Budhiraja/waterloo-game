@@ -110,8 +110,10 @@ async function build(out,view=false,verifyCopy){
       [b.id,b.base,b.h,...b.holes??[]]))
   }
   const entryPoints={main:'src/main.ts'}
-  const worker='src/things/ambient-light-and-occlusion/worker.ts'
-  if(existsSync(worker))entryPoints['assets/things/ambient-light-and-occlusion/worker']=worker
+  for(const item of ['ambient-light-and-occlusion','tree-framework']){
+    const worker='src/things/'+item+'/worker.ts'
+    if(existsSync(worker))entryPoints['assets/things/'+item+'/worker']=worker
+  }
   const ground='src/things/ground-surfaces/worker.ts'
   if(existsSync(ground)){
     const {contents,name}=await (await import('./ground-worker.mjs')).groundWorker()

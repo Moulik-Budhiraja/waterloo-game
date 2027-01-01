@@ -78,13 +78,17 @@ export function pack(f:Film,rows:Float32Array,head:Float32Array,offset=0,end=int
 export function packWinter(f:Winter,rows:Float32Array,head:Float32Array,frost:number){
   const start=f.start()
   const first=start<0?f.initial:f.rows[start]
-  const n=f.rows.length-start-1,step=Math.max(1,Math.ceil(n/intervals))
+  // Lighter snow on frozen cover changes no static face. Leave it out, so a
+  // winter of storms keeps its deepest one exact within the window.
+  const kept:number[]=[]
+  for(let i=start+1;i<f.rows.length;i++)if(!f.rows[i].idle)kept.push(i)
+  const step=Math.max(1,Math.ceil(kept.length/intervals))
   let cursor=0
-  for(let i=start+1;i<f.rows.length;i+=step){
+  for(let i=0;i<kept.length;i+=step){
     let dt=0
-    const end=Math.min(i+step,f.rows.length)
-    for(let j=i;j<end;j++)dt+=f.duration(j)
-    const r=f.rows[end-1]
+    const end=Math.min(i+step,kept.length)
+    for(let j=i;j<end;j++)dt+=f.duration(kept[j])
+    const r=f.rows[kept[end-1]]
     if(!dt&&!r.measured)continue
     rows.set([r.depth,dt,(r.thaw?-1:1)*(r.freeze?2:1),Number(r.measured)],cursor++*4)
   }
@@ -95,7 +99,7 @@ export function display(ctx:Context,env:EnvironmentState,layer:ReturnType<typeof
   const {film,solid,report}=layer
   const world=worlds.get(ctx.city),woods=forests.get(ctx.city),u=ctx.gfx.surfaceStage.uniforms,glass=glassIndex()
   const cars=fleets.get(ctx.ground)
-  const mobility=cars&&fleet(cars,env,woods)
+  const mobility=cars&&fleet(cars,env,woods,ctx.gfx.surfaceStage)
   const binding={report,air:ctx.gfx.air}
   let mounted=false,enabled=true,patch:Patch|undefined,detail='auto',stride=1
   let anchor='',dirty=true,inputs=true,contactRevision=-1
@@ -105,6 +109,7 @@ export function display(ctx:Context,env:EnvironmentState,layer:ReturnType<typeof
   // carried deposit can outlast them, even as the player moves on.
   function needsShelter(){
     if(!mounted||!enabled)return false
+    if(stage.snow?.carrying)return true
     const top=solid().sample(1,1)
     return !!(film().sample(1,600)||top.ice||top.snowDepthM||dawn(env.current()))
   }
@@ -115,7 +120,7 @@ export function display(ctx:Context,env:EnvironmentState,layer:ReturnType<typeof
     if(lastCommit===f.instant)return
     lastCommit=f.instant
     const top=ice.sample(1,1)
-    if(!f.sample(1,600)&&!top.ice&&!top.snowDepthM){
+    if(!f.sample(1,600)&&!top.ice&&!top.snowDepthM&&!stage.snow?.carrying){
       if(carrying){moving.clear();mobility?.clear();carrying=false}
       return
     }
@@ -180,7 +185,7 @@ export function display(ctx:Context,env:EnvironmentState,layer:ReturnType<typeof
     u.swTravel.value=Number(layer.committed()&&carrying)
     stride=Math.max(pack(f,u.swHistory.value,u.swStart.value,0,patch?intervals-16:intervals),
       packWinter(solid(),u.swCold.value,u.swWinter.value,dawn(env.current())))
-    u.swNeeded.value=Number(!!(u.swStart.value[0]||u.swStart.value[3]||u.swWinter.value.some(v=>v>0)||
+    u.swNeeded.value=Number(!!(stage.snow?.carrying||u.swStart.value[0]||u.swStart.value[3]||u.swWinter.value.some(v=>v>0)||
       u.swChanges.value||u.swPin.value>0||u.swFrozenPins.value.some(v=>v>0)))
     if(patch){
       const {x,z,radius,A,offset,regular}=patch

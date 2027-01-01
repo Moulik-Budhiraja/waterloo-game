@@ -16,7 +16,7 @@ export type Decision='accept'|'decline'|'counter'|'withdraw'|'delay'|'ask'|'canc
 export type Action={id:number,guest:string,decision:Decision}
 type Status='pending'|'booked'|'kept'|'missed'|'withdrawn'|'cancelled'|'replaced'|'completed'|'changed'|'filled'|'expired'|'declined'
 type Seat={guest:string,key:string,at:number,reply:number,status:Status,receipt?:string,asked?:number,cancelBy?:string,
-  absent?:string,met?:number,waiting?:string,interrupted?:boolean,verify?:'kept'|'booked'}
+  absent?:string,met?:number,waiting?:string,interrupted?:boolean,verify?:'kept'|'booked',by?:string}
 type Place={x:number,y:number,z:number}
 export type Visit=Place&{id:number,a:number,home:Place,direct:boolean}
 type Trip={actor:string,route:string,departure:number,arrival:number,departed?:number,present?:boolean,visit?:Visit}
@@ -26,14 +26,19 @@ export type Request={key:string,host:string,guest:string,terms:Terms,instant:num
 type Verdict={key:string,status:'booked'|'changed'|'filled'|'expired',receipt:string}
 export type Owner={
   permit?:(host:string,guest:string,terms:Terms)=>boolean
-  result?:(key:string,terms:Terms)=>'completed'|'missed'|'cancelled'|undefined
+  result?:(key:string,terms:Terms,instant:number)=>'completed'|'missed'|'cancelled'|undefined
   reserve?:(req:Request)=>Verdict|undefined
   recover?:(key:string)=>Verdict|undefined
   quote?:(actor:string,terms:Terms,instant:number)=>Journey|undefined
   position?:(actor:string,terms:Terms,instant:number)=>Position|undefined
   depart?:(id:number,trip:Trip,terms:Terms)=>void
-  changed?:(plan:Plan)=>void
+  changed?:(plan:Plan,instant:number)=>void
+  // A resident's own feelings about an offer nobody raised as a topic.
+  consider?:(guest:string,host:string,terms:Terms)=>AnswerFacts
+  // Bookings this owner keeps outside the thread, such as spoken ones.
+  taken?:(actor:string,s:Span)=>boolean
 }
+export type Span=Pick<Terms,'start'|'end'>
 export type Travel={
   quote?:(actor:string,terms:Terms,instant:number)=>Journey|undefined
   position?:(actor:string,terms:Terms,instant:number)=>Position|undefined
@@ -79,6 +84,8 @@ export function display(s:Terms,c:GameClock){
 const open=(v:Seat)=>v.status==='booked'||v.status==='kept'
 const held=(v:Seat)=>open(v)||v.status==='pending'
 const own='messaging-backend'
+// Dating owns the outcome of a date, but both people still walk there.
+const guided=(s:Terms)=>s.kind==='social'&&[own,'dating-and-romance'].includes(s.owner)
 function atOutdoorVenue(point:Point,{x,y,z}:Visit){
   return arrived(point,{point:{key:'outside',level:0,x,y,z},connected:true})
 }
@@ -105,7 +112,7 @@ export function validPlans(d:State){
         !['pending','booked','kept','missed','withdrawn','cancelled','replaced','completed','changed','filled','expired','declined'].includes(v.status)||
         reply.parent!==p.id||!['accept','decline','counter'].includes(reply.action.decision)||
         (held(v)||v.receipt!==undefined)&&reply.action.decision!=='accept'||
-        [v.waiting,v.absent,v.cancelBy].some(actor=>actor!==undefined&&!parties.includes(actor))||
+        [v.waiting,v.absent,v.cancelBy,v.by].some(actor=>actor!==undefined&&!parties.includes(actor))||
         v.interrupted!==undefined&&typeof v.interrupted!=='boolean'||
         v.verify!==undefined&&(v.status!=='pending'||s.owner===own||!['booked','kept'].includes(v.verify))||
         (open(v)||v.verify!==undefined)&&!text(v.receipt)||v.met!==undefined&&(!natural(v.met)||v.met<s.start||v.met>=s.cutoff||v.met>d.cursor))return false
@@ -146,7 +153,7 @@ export function register(d:State,r:Residents,social:Relationships,clock:GameCloc
   // its old pose attached. Discard only that hint on the private state copy.
   for(const {terms:s,trips} of d.plans)for(const trip of trips){
     const v=trip.visit
-    if(v!==undefined&&(!v||s.owner!==own||s.kind!=='social'||s.point.key!=='outside'||'offsite' in s.point||
+    if(v!==undefined&&(!v||!guided(s)||s.point.key!=='outside'||'offsite' in s.point||
       trip.actor===player||trip.route!=='navigation'||trip.departed===undefined||!natural(v.id)||typeof v.direct!=='boolean'||
       ![v.x,v.y,v.z,v.a,v.home?.x,v.home?.y,v.home?.z].every(Number.isFinite)||
       !atOutdoorVenue(s.point,v)||r.resolve('city',v.id)!==trip.actor))delete trip.visit
@@ -162,11 +169,11 @@ export function register(d:State,r:Residents,social:Relationships,clock:GameCloc
   // need to be rebuilt from the resident's current position after a reload.
   for(const p of active){
     const s=p.terms
-    if(s.owner!==own||s.kind!=='social')continue
+    if(!guided(s))continue
     for(const trip of p.trips){
       if(trip.actor===player||!['navigation','unconfirmed'].includes(trip.route))continue
       if(missing(trip.actor)){delete trip.visit;continue}
-      if(!p.seats.some(v=>open(v)&&!v.interrupted&&(trip.actor===p.host||trip.actor===v.guest)))continue
+      if(!p.seats.some(v=>(open(v)||v.verify)&&!v.interrupted&&(trip.actor===p.host||trip.actor===v.guest)))continue
       if(trip.visit)access.resume?.(trip.actor,s,trip.visit)
       else if(Math.max(d.cursor,clock.now().instant)<s.cutoff)access.prepare?.(trip.actor,s,d.cursor)
     }
@@ -183,7 +190,14 @@ export function register(d:State,r:Residents,social:Relationships,clock:GameCloc
     return s.owner===own||!!owner(s)?.permit?.(host,guest,structuredClone(s))||
       !owner(s)?.permit&&(s.kind==='shift'||s.kind==='chore')
   }
-  function available(actor:string,s:Terms,ignore?:number){
+  function overlaps(actor:string,s:Span,ignore?:number){
+    for(const p of active){
+      if(p.id===ignore||p.terms.end<=s.start||s.end<=p.terms.start)continue
+      if(p.seats.some(v=>held(v)&&(actor===v.guest||actor===p.host&&p.terms.kind!=='shift')))return true
+    }
+    return false
+  }
+  function available(actor:string,s:Span,ignore?:number){
     if(actor!==player){
       const v=r.get(actor)
       if(!v||v.death!==undefined||r.current(actor)?.absent)return false
@@ -197,11 +211,7 @@ export function register(d:State,r:Residents,social:Relationships,clock:GameCloc
         if(o?.active!==false&&o?.start!==undefined&&o.end!==undefined&&o.start<s.end&&o.end>s.start)return false
       }
     }
-    for(const p of active){
-      if(p.id===ignore||p.terms.end<=s.start||s.end<=p.terms.start)continue
-      if(p.seats.some(v=>held(v)&&(actor===v.guest||actor===p.host&&p.terms.kind!=='shift')))return false
-    }
-    return true
+    return !overlaps(actor,s,ignore)&&![...owners.values()].some(o=>o.taken?.(actor,s))
   }
   const position=(a:string,s:Terms,t:number)=>(owner(s)?.position??access.position)?.(a,structuredClone(s),t)
   function quote(a:string,s:Terms){
@@ -285,7 +295,7 @@ export function register(d:State,r:Residents,social:Relationships,clock:GameCloc
     // attendance check when both bookings share a place and a boundary.
     if(status==='completed'&&d.cursor>=s.end&&trip?.visit&&access.transfer&&!('offsite' in a))for(const next of active){
       const t=next.terms,b=t.point
-      if(t.start!==s.end||t.owner!==own||t.kind!=='social'||'offsite' in b||
+      if(t.start!==s.end||!guided(t)||'offsite' in b||
         b.key!==a.key||b.level!==a.level||b.x!==a.x||b.y!==a.y||b.z!==a.z||
         !next.seats.some(v=>open(v)&&!v.interrupted&&(v.guest===actor||next.host===actor)))continue
       const onward=next.trips.find(o=>o.actor===actor)
@@ -303,6 +313,7 @@ export function register(d:State,r:Residents,social:Relationships,clock:GameCloc
   function close(p:Plan,v:Seat,status:Status,actor?:string){
     if(!open(v))return
     v.status=status
+    if(status==='withdrawn'&&actor)v.by=actor
     finishTrip(p,v.guest,status)
     if(!p.seats.some(held))finishTrip(p,p.host,status)
     if(status==='missed'&&actor){v.absent=actor;consequence(p,v,'miss',actor)}
@@ -315,7 +326,7 @@ export function register(d:State,r:Residents,social:Relationships,clock:GameCloc
     const s=p.terms,t=d.cursor
     if(trip.actor===player||s.kind!=='social'||t>=s.cutoff||trip.departed!==undefined)return
     const q=quote(trip.actor,s)
-    if(!q&&s.owner===own&&(trip.route==='navigation'||trip.route==='unconfirmed')&&
+    if(!q&&guided(s)&&(trip.route==='navigation'||trip.route==='unconfirmed')&&
       p.seats.some(v=>open(v)&&(trip.actor===p.host||trip.actor===v.guest)))access.prepare?.(trip.actor,s,t,true)
     const departure=q?Math.max(t,s.start-q.duration,q.freeAt??0):s.start
     if(trip.route===(q?.route??'unconfirmed')&&departure===trip.departure)return
@@ -400,13 +411,13 @@ export function register(d:State,r:Residents,social:Relationships,clock:GameCloc
     if(missing(p.host)||missing(v.guest)){
       // A provider can remove a resident without removing their old bookings.
       // Ordinary crowd unloading leaves the resident model intact.
-      if(s.kind==='social'&&s.owner===own&&t>=s.end)close(p,v,'cancelled')
+      if(guided(s)&&t>=s.end)close(p,v,'cancelled')
       return
     }
     if([p.host,v.guest].some(a=>a!==player&&r.get(a)?.death!==undefined)||
       owner(s)?.permit&&!authorized(s,p.host,v.guest)){close(p,v,'cancelled');return}
     if(s.kind!=='social'){
-      const result=owner(s)?.result?.(v.key,s)
+      const result=owner(s)?.result?.(v.key,s,t)
       if(result)close(p,v,result)
       return
     }
@@ -427,14 +438,19 @@ export function register(d:State,r:Residents,social:Relationships,clock:GameCloc
         v.asked=0;tell(p,v);if(p.host!==player)ask(p,v.guest)
       }
     }
-    if(v.status==='kept'&&s.owner===own){
+    if(v.status==='kept'&&guided(s)){
       if((!host||!guest)&&!v.interrupted){
         v.interrupted=true
         access.release?.(v.guest,s)
         if(!p.seats.some(other=>open(other)&&!other.interrupted))access.release?.(p.host,s)
-        if(t<s.end)tell(p,v,'attendanceChanged')
+        if(t<s.end||s.owner!==own)tell(p,v,'attendanceChanged')
       }
-      if(t>=s.end)close(p,v,v.interrupted?'cancelled':'completed')
+      if(s.owner===own){
+        if(t>=s.end)close(p,v,v.interrupted?'cancelled':'completed')
+      }else{
+        const result=owner(s)?.result?.(v.key,s,t)
+        if(result)close(p,v,result)
+      }
     }
   }
   function tick(){
@@ -448,7 +464,7 @@ export function register(d:State,r:Residents,social:Relationships,clock:GameCloc
       for(const v of p.seats)check(p,v)
       for(const trip of p.trips){
         if(!p.seats.some(v=>open(v)&&!v.interrupted&&(trip.actor===p.host||v.guest===trip.actor)))continue
-        const navigation=trip.actor!==player&&p.terms.owner===own&&p.terms.kind==='social'&&access.guidance
+        const navigation=trip.actor!==player&&guided(p.terms)&&access.guidance
         if(navigation&&trip.route==='navigation'){
           if(trip.visit)continue
           const state=navigation(trip.actor,p.terms,d.cursor)
@@ -514,5 +530,5 @@ export function register(d:State,r:Residents,social:Relationships,clock:GameCloc
     else if(e.kind==='complete')close(p,v,'completed')
     else tick()
   }
-  return {plans,active,owners,authorized,admit,delivered,seat,view,tick,boundaries,horizon,decide,later,canAsk,attend,settle,staleChange}
+  return {plans,active,owners,authorized,available,overlaps,position,admit,delivered,seat,view,tick,boundaries,horizon,decide,later,canAsk,attend,settle,staleChange}
 }

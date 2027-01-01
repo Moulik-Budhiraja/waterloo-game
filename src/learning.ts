@@ -118,11 +118,12 @@ export class Learning{
   private shelf(q:ActionPoint){
     const s=this.term,c=this.city,l=c.life
     if(!s||q.book===undefined)return
-    const loan=s.owner==='player'
+    const loan=s.owner==='player',davis=this.rooms.active?.l.b.id===43250595
     if(loan){
       if(l.reading&&l.reading.id!==5)return
-      if(!this.hasCopy(s))return q.book===5||l.reading?false as const:undefined
-    }else if(q.book!==5||l.reading||this.rooms.active?.l.b.id!==43250595)return
+      // Only Davis takes the copy back. MC lends the same title, so its shelves stay quiet too.
+      if(!davis||!this.hasCopy(s))return q.book===5||l.reading?false as const:undefined
+    }else if(q.book!==5||l.reading||!davis)return
 
     const text=loan?fixed('interaction.course.return'):
       s.owner===isabel?s.request?fixed('interaction.course.check'):fixed('interaction.course.place'):

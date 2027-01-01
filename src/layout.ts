@@ -118,7 +118,8 @@ export class Plan {
   constructor(data:Campus,terrain:Ground) {
     this.terrain=terrain
     this.data=data
-    terrain.grade(groundGrades(terrain,data.props))
+    const grades=groundGrades(terrain,data.props)
+    terrain.grade(Object.values(grades).flat(),grades)
     for(const street of data.streets){
       if(street.name==='Barrel Yards Bouldevard')street.name='Barrel Yards Boulevard'
     }
@@ -343,7 +344,9 @@ export class Plan {
       return Math.abs(u)<d.w*.5+.6+pad && Math.abs(v)<4.2+pad
     })
   }
-  floor(x:number,z:number){
+  // Entrance aprons ease a walker up to a sill and are not drawn. Without
+  // them this is the ground a door swings over.
+  floor(x:number,z:number,aprons=true){
     const island=separatorFloor(this.terrain,x,z)
     if(island!==undefined)return island
     if(x>878&&z>301){
@@ -406,7 +409,7 @@ export class Plan {
       if(y!==undefined)return y
     }
     let y=this.terrain.finished(x,z)
-    const entries=this.entries.at(x,z)
+    const entries=aprons?this.entries.at(x,z):undefined
     if(entries)for(let i=0;i<entries.length;i++){
       const e=entries[i]
       const [u,v]=local(0,0,-e.yaw,x-e.x,z-e.z)

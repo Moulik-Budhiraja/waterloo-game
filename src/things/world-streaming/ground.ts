@@ -7,6 +7,7 @@ import {Ground} from '../../height.ts'
 import {header,key,select,WorldStreaming,type AreaKey,type Ticket,type Position,type Page} from './index.ts'
 import {consumeJSON} from './input.ts'
 import type {Plan} from '../../layout.ts'
+import {CityTerrain} from '../city-terrain-elevation/index.ts'
 import {Texture} from 'three'
 import type {Terrain} from '../../terrain.ts'
 
@@ -174,6 +175,7 @@ export const sessions=new WeakMap<Plan,Session>()
 export class Session{
   world:WorldStreaming
   ground:LocalGround
+  readonly base:CityTerrain
   private images=new AbortController()
   private warm=new Map<AreaKey,Texture>()
   private async image(world:WorldStreaming,page:Page,signal:AbortSignal){
@@ -310,6 +312,7 @@ export class Session{
     this.local=local
     this.version=version
     this.ground=new LocalGround(queries)
+    this.base=new CityTerrain(this.ground,version)
     this.world=this.create()
     this.ground.view=k=>this.world.view(k,this.images.signal)
   }

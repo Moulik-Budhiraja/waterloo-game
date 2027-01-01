@@ -13,7 +13,7 @@ import {packTile,type Setup,type TileRequest} from './transfer.ts'
 export function tileBuilder({queries,streets,curbs,props}:Setup){
  const base=new LocalGround(queries)
  const {ring}=new Surfaces({streets,areas:[],streetPlan:{curbs}} as unknown as Campus,base)
- base.grade(groundGrades(base,props))
+ base.grade(Object.values(groundGrades(base,props)).flat())
  const cover=new Uint8Array(0)
  return ({key,plan,splits,height}:TileRequest)=>{
   const surfaces=new Surfaces(),page=new Atlas(key,plan,splits),[i,j]=key.split('_').map(Number)
