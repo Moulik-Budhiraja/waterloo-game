@@ -19,7 +19,7 @@ function browse(t,matches=[],cards={}){
   const off=()=>()=>{}
   const services={
     'resident-model':{get:id=>people.find(p=>p.id===id),participant:()=>true,current:()=>undefined,minute:()=>0,subscribe:off},
-    relationships:{subscribe:off},'messaging-backend':{attach:off,reviewReady:()=>false,
+    relationships:{subscribe:off,snapshot:()=>[]},'messaging-backend':{attach:off,reviewReady:()=>false,
       serial:()=>rosters.length,revision:()=>rosters.length,
       roster({batch}){rosters.push(batch);return {status:'committed'}}},
     'phone-network-and-numbers':{available:()=>true,status:()=>({charge:1})},

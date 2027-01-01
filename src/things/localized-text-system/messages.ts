@@ -9,6 +9,7 @@ import {materialMessages} from '../crafting-materials/messages.ts'
 import {sportsMessages} from '../sports-rules/messages.ts'
 import {traitMessages} from '../personality-traits/messages.ts'
 import {moodMessages} from '../moods-and-emotions/messages.ts'
+import {datingMessages} from '../dating-and-romance/messages.ts'
 import type {Profile} from './formats.ts'
 
 export type Channel='interface'|'speech'|'sound'|'display'|'help'
@@ -101,6 +102,7 @@ export const messages=[
   ...materialMessages,
   ...traitMessages,
   ...moodMessages,
+  ...datingMessages,
   ...sportsMessages,
   message('crafting-system.printer.quote','Printer material, inserts, cost and supports',
     {name:'literal',grams:'count',price:'cents',polymer:['pla','petg','reclaimed'],inserts:['with','without'],support:['one','none']},

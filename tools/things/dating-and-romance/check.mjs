@@ -1,5 +1,6 @@
 // Offline view build adapted from spec-phone-calls and spec-messaging-backend. Lester pose from relationships/check.
 import {trial,cases} from './trials.mjs'
+import {couples} from './couples.mjs'
 import {realpathSync} from 'node:fs'
 import {build} from 'esbuild'
 import {catalogPlugin} from '../feature-modules/catalog.mjs'
@@ -29,7 +30,8 @@ try{
   }
   browser=await chromium.launch({channel:'chrome',args:['--mute-audio','--enable-gpu','--ignore-gpu-blocklist','--use-angle=metal']})
   console.log('Chrome',browser.version())
-  assert.equal(process.argv[2],'1')
+  assert(['1','2'].includes(process.argv[2]))
+  const model=(await build({entryPoints:['tools/things/dating-and-romance/couples.mjs'],bundle:true,format:'iife',globalName:'coupleTrials',write:false})).outputFiles[0].text
   const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1})
   const errors=[]
   let starting=true,bootShaders=0
@@ -56,7 +58,8 @@ try{
     await page.route('**/conditions',r=>r.fulfill({json:{clock:epoch,report:null}}))
     await page.addInitScript(t=>{
       if(location.protocol!=='http:')return
-      localStorage.clear();sessionStorage.clear()
+      // A kept window is the same player coming back to the same browser.
+      if(window.name!=='kept'){localStorage.clear();sessionStorage.clear()}
       let s=12345
       Math.random=()=>((s=(Math.imul(1664525,s)+1013904223)>>>0)/4294967296)
       window.__take=true;Date.now=()=>t
@@ -67,7 +70,7 @@ try{
       const raf=requestAnimationFrame.bind(window)
       window.requestAnimationFrame=f=>raf(t=>{if(window.walk)walk.freeze();f(t)})
     },epoch)
-    for(const mode of (process.argv.length>4?process.argv.slice(4):['click','cancel','door','miss','held','touch','books','phone','models'])){
+    for(const mode of (process.argv.length>4?process.argv.slice(4):['click','cancel','door','miss','held','touch','books','phone','models',...process.argv[2]==='2'?['couples','date','together']:[]])){
     bootShaders=0
     console.log('loading',mode)
     await page.goto(url)
@@ -121,7 +124,100 @@ try{
     const key=async k=>{await page.keyboard.press(k);await page.evaluate(()=>{walk.update(0,true);walk.ui.seek(500)})}
     const click=async name=>panel.getByText(name,{exact:true}).first().click({timeout:3000})
     const scores=()=>page.evaluate(()=>['player','p0003'].map((a,i)=>walk.relationshipProbe.pair(a,i?'player':'p0003').tuple))
-    if(mode==='models'){
+    const text=()=>panel.innerText()
+    let time=0
+    const later=async ms=>at(time+=ms)
+    const say=async(name,answer,shot)=>{
+      await click(name);await later(566);assert.doesNotMatch(await text(),answer)
+      await later(1);assert.match(await text(),answer)
+      if(shot)await snap(shot)
+    }
+    const record=async()=>{
+      await key('p');await panel.getByText(/^Messages/).first().click();await click('Dating');await click('Dates and partner')
+      return text()
+    }
+    const nora=()=>page.evaluate(()=>walk.datingQA.service.evenings('player').map(e=>[e.status,e.start,e.end,e.key]))
+    if(mode==='couples'){
+      await page.evaluate(model)
+      for(const [n,variants] of Object.entries(couples)){
+        await pair('trial-'+n+'-before')
+        for(const variant of variants)console.log(n,await page.evaluate(([n,v])=>coupleTrials.couple(Number(n),v),[n,variant]))
+        await pair('trial-'+n+'-after')
+      }
+    }else if(mode==='date'){
+      await pair('date-before')
+      await page.evaluate(()=>walk.datingQA.service.issue('p0003','profile','p0003',{open:true,willing:true,activity:'walks',publish:true,enrolled:false,prompt:false}))
+      await key('e');assert.doesNotMatch(await text(),/Talk about us/)
+      await say('Ask about going out',/Yes, I’d like that/)
+      await key('Escape');await key('e');await snap('date-hello')
+      await click('Talk about us');await snap('date-us')
+      await click('Make a plan together')
+      assert.match(await text(),/A walk at 5:45/i);await snap('date-plan-start')
+      await later(300);await click('15 minutes later')
+      assert.match(await text(),/A walk at 6:00/i);assert.match(await text(),/5:45.* to 6:15/i)
+      await later(32);assert.match(await text(),/5:45.* to 6:15/i)
+      await later(1);assert.match(await text(),/6:00.* to 6:30/i);assert.match(await text(),/Updating the plan/)
+      await later(166);assert.match(await text(),/Updating the plan/)
+      await later(1);assert.match(await text(),/Ask Nora now/);await snap('date-plan')
+      await say('Ask',/See you then/,'date-yes')
+      await key('Escape')
+      const [booked]=await nora()
+      assert.deepEqual(booked.slice(0,3),['booked',epoch+57*60000,epoch+87*60000])
+      console.log(await record());await snap('date-record')
+      await key('Escape')
+      // The same browser, closed and opened again.
+      await page.evaluate(()=>{window.name='kept';return walk.phoneQA.flush()})
+      await page.reload();starting=true
+      await page.waitForFunction(()=>window.walk&&walk.things.ready&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0',null,{timeout:120000})
+      await page.evaluate(async()=>{
+        await walk.materialQA.mode({legacy:true});await walk.materialQA.settled()
+        window.name='';walk.residents.pin();walk.datingQA.seed()
+        await walk.go(461.62,-688.55,-.32,.17);await walk.streaming?.drain()
+        walk.chase.distance=2.7;walk.chase.place(-.32,.17);walk.update(0,true)
+      })
+      starting=false
+      assert.deepEqual(await nora(),[booked]);await pair('date-reloaded')
+      await page.evaluate(t=>walk.datingQA.advanceTo(t),booked[1]-1);assert.equal((await nora())[0][0],'booked')
+      await page.evaluate(t=>walk.datingQA.advanceTo(t),booked[1]);assert.equal((await nora())[0][0],'kept');await snap('date-started')
+      await key('e');await click('Talk about us');await snap('date-closing')
+      await click("I'd like to do this again");assert.match(await text(),/Thanks for telling me/)
+      await key('Escape')
+      await page.evaluate(t=>walk.datingQA.advanceTo(t),booked[2]);assert.equal((await nora())[0][0],'completed');await snap('date-over')
+      const score=await scores();console.log(score)
+      assert.deepEqual(score.map(v=>v[3]),[3,3])
+      console.log(await record());await snap('date-record-after')
+      await pair('date-after')
+    }else if(mode==='together'){
+      await pair('together-before')
+      // Two earlier dates that went well. Everything after this is played.
+      await page.evaluate(()=>{
+        walk.datingQA.service.issue('p0003','profile','p0003',{open:true,willing:true,activity:'walks',publish:true,enrolled:false,prompt:false})
+        for(const n of [1,2]){
+          const r=walk.residents.get('p0003').revision,minute=Math.floor(walk.datingQA.now()/60000),receipt='earlier/'+n
+          const {status}=walk.relationshipProbe.commit(receipt,1,{p0003:r},[{kind:'date',actor:'player',subject:'p0003',minute,receipt,fact:receipt,
+            eligible:true,related:false,ages:[21,28],consent:[true,true],interested:[true,true]}])
+          if(status!=='committed')throw Error(status)
+        }
+      })
+      await key('e');await say('Ask about going out',/Yes, I’d like that/)
+      await key('Escape');await key('e');await click('Talk about us')
+      await say('Ask to be exclusive',/Then it's us/,'together-yes')
+      await click('Word every 2 days, time together every 7');assert.match(await text(),/remember that/)
+      await key('Escape')
+      const page1=await record();console.log(page1);await snap('together-record')
+      assert.match(page1,/Nora hopes to hear from you by 5:03.*September 19, 2026/i)
+      await key('Escape')
+      time=2*86400000;await at(time);await later(2000)
+      await key('e');assert.match(await text(),/What's on your mind/);await snap('together-hello')
+      await say("What's on your mind?",/I'd like us to talk more/,'together-need')
+      await click('I hear you');await snap('together-topics')
+      await click('End the relationship');assert.match(await text(),/End your relationship with Nora/);await snap('together-end')
+      await click('Never mind');assert.equal(await page.evaluate(()=>walk.datingQA.service.partner('player')),'p0003')
+      await click('End the relationship');await click('Yes, end it');assert.match(await text(),/Take care of yourself/);await snap('together-ended')
+      assert.equal(await page.evaluate(()=>walk.datingQA.service.partner('player')??null),null)
+      await key('Escape');await key('e');assert.doesNotMatch(await text(),/Ask about going out.*Talk about us/s)
+      await pair('together-after')
+    }else if(mode==='models'){
       for(const variant of cases){
         await pair(variant+'-before')
         console.log(await page.evaluate(trial,variant))

@@ -1,5 +1,5 @@
 import {consumers,type Attachment,type ConsumerName,type Consumer} from './consumers.ts'
-import {register,terms,fromTopic,display,type Offer,type Terms,type Travel,type Action,type Decision,type Owner,type Attendance} from './plans.ts'
+import {arrived,register,terms,fromTopic,display,type Offer,type Terms,type Travel,type Action,type Decision,type Owner,type Attendance} from './plans.ts'
 import type {GameClock} from '../game-clock/index.ts'
 import type {Residents} from '../resident-model/index.ts'
 import type {Relationships} from '../relationships/index.ts'
@@ -77,7 +77,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     for(const a of who)if(visible(l,a))emit(type,l,a)
     const provider=agenda.owners.get(p.terms.owner)
     // A subscriber failure must not roll back a confirmed reservation.
-    try{provider?.changed?.(structuredClone(p))}catch{/* The owner can recover by key. */}
+    try{provider?.changed?.(structuredClone(p),d.cursor)}catch{/* The owner can recover by key. */}
   },(p,guest)=>{
     const l=d.lines[p.id-1],s=p.terms
     const fact:Topic={kind:'attendance',plan:p.id,guest,speaker:p.host,source:id,key:JSON.stringify([p.id,guest]),
@@ -189,9 +189,14 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     for(const x of legs(l))x.closed='failed'
     emit('failed',l,l.from)
   }
+  // Owners attach after their conversations are restored. Until then nobody
+  // can answer, deliver or retire a social invitation on their behalf. Shifts
+  // and chores stand without an owner's permission.
+  const unattached=(o?:Offer&{kind?:Terms['kind']})=>!!o?.owner&&o.owner!==id&&(o.kind??'social')==='social'&&
+    !sources.has(o.owner)&&d.cursor<(o.deadline??o.start)
   function awaitingOwner(l:Line){
     const g=channels.get(l.to)
-    return g?.kind==='match'&&!g.closed&&!sources.has(g.owner)
+    return g?.kind==='match'&&!g.closed&&!sources.has(g.owner)||unattached(l.offer??(l.action&&agenda.plans.get(l.action.id)?.terms))
   }
   function transmit(l:Line){
     if(awaitingOwner(l))return
@@ -337,7 +342,9 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
       if(!home||f.responsible&&f.responsible!==player&&!r.members(home).includes(f.responsible))return
     }
     if(group&&!(f.kind==='dishes'&&f.responsible)){
-      const ids=candidates.filter(b=>scoped(group,a,b)&&socialGate(b))
+      // A reciprocal match is itself the request for an invitation.
+      const matched=kind==='match'&&channels.get(group)!.owner===f.source
+      const ids=candidates.filter(b=>scoped(group,a,b)&&(matched||socialGate(b)))
       if(ids.length)return {to:group,ids}
       if(f.kind!=='shift'&&f.kind!=='social')return
     }
@@ -381,7 +388,8 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
   function decision(l:Line,from:string){
     const p=agenda.plans.get(l.id),f=topicOf(l)
     if(!p)return
-    const a=f?sources.get(f.source)?.answer?.(f,from,d.cursor)??access.answer?.(f,from,d.cursor)??{}:{}
+    const a=f?sources.get(f.source)?.answer?.(f,from,d.cursor)??access.answer?.(f,from,d.cursor)??{}:
+      agenda.owners.get(p.terms.owner)?.consider?.(from,p.host,structuredClone(p.terms))??{}
     if(l.language&&!languages(from).includes(l.language)&&!a.understands)return
     return agenda.decide(p,from,a,!!l.legs)
   }
@@ -448,7 +456,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     if(occupied(turn.actor,d.cursor))return false
     if(turn.opening!==undefined)return !!offered(turn.opening)
     const l=d.lines[turn.message-1],x=recipient(l,turn.actor)!
-    return !x.finished&&authorised(l,x)
+    return !x.finished&&authorised(l,x)&&!awaitingOwner(l)
   }
   function schedule(){
     const active=new Set<string>()
@@ -478,7 +486,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
         if(!o.sent){o.retired=true;changed=true}
         continue
       }
-      if(o.due>d.cursor||active.has(actor)||!free(actor,d.cursor,f))continue
+      if(o.due>d.cursor||active.has(actor)||!free(actor,d.cursor,f)||f.kind==='social'&&unattached(f.offer))continue
       if(!offered(i)){
         if(f.kind==='social'){o.retired=true;awake.delete(i);changed=true}
         continue
@@ -1145,6 +1153,15 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     waypoint(a:string,message:number){
       const l=d.lines[message-1]
       return !!(auth(a)&&l?.attachment&&visible(l,a)&&apps.waypoint(a,l.attachment))
+    },
+    // For an owner with its own bookings: the journeys, both diaries, the
+    // plans it must recover, and how far one of its topics has travelled.
+    travel:access as Travel,free:agenda.available,taken:agenda.overlaps,reaches:allowed,
+    standing:(actor:string,s:Terms)=>arrived(s.point,agenda.position(actor,s,d.cursor)),
+    reserved:(name:string)=>structuredClone([...agenda.plans.values()].filter(p=>p.terms.owner===name)),
+    delivery(source:string,key:string){
+      const i=facts.get(factKey({source,key})),o=i===undefined?undefined:d.topics[i],l=o?.sent?d.lines[o.sent-1]:undefined
+      return o&&{retired:!!o.retired,sent:l?.sent,delivered:l&&legs(l)[0].delivered}
     },
     plan,attendance,roster,join:(c:Command)=>enrol(c,true),leave:(c:Command)=>enrol(c,false),topic,publish,attach,
     command,editDraft,draft:(c:Command)=>command('draft',c),send:(c:Command)=>command('send',c),read:(c:Command)=>command('read',c),

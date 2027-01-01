@@ -5,12 +5,13 @@ import type {GameClock} from '../game-clock/index.ts'
 import type {PhoneNetwork} from '../phone-network-and-numbers/thing.ts'
 import {channelKey,natural,text,type Roster} from '../messaging-backend/channels.ts'
 import {validate} from '../feature-modules/storage.ts'
+import {terms,type Offer,type Point,type Terms} from '../messaging-backend/plans.ts'
+import {blankBook,couples,pairKey as pair,validBook,type Book,type Housing,type Move} from './couples.ts'
 import type {Town} from '../../household.ts'
 
 export const id='dating-and-romance',player='player'
 export const activities=['walks','coffee','conversation']
 const key=(...parts:string[])=>JSON.stringify(parts)
-const pair=(a:string,b:string)=>key(...[a,b].sort())
 const encoder=new TextEncoder()
 export function hash(s:string){
   let n=0
@@ -32,13 +33,15 @@ export type Preferences={open:boolean,enrolled:boolean,activity:string,publish:b
 type Profile=Preferences&{revision:number}
 type Decision={a:string,b:string,own:number,other:number,like:boolean,instant:number}
 type Match={a:string,b:string,key:string,introduced?:boolean}
-type Action='profile'|'like'|'pass'|'unmatch'|'block'|'reopen'|'question'|'introduction'
+const actions=['profile','like','pass','unmatch','block','reopen','question','introduction','end','reply','leave','pace','moveOut'] as const
+type Action=typeof actions[number]
+type Detail={key?:string,yes?:boolean}
 type Command={actor:string,target:string,op:Action,owner:string,event:string,serial:number,instant:number,
-  expected:number,other:number,profile?:Preferences}
+  expected:number,other:number,profile?:Preferences}&Detail
 type Receipt={command:Command,revision:number}
 type State={revision:number,variedActivities?:true,profiles:Record<string,Profile>,decisions:Record<string,Decision>,matches:Record<string,Match>,
   days:Record<string,string>,cursor:Record<string,string>,blocked:string[],retired:string[],declined:string[],
-  gains:Record<string,string>,attempts:string[],receipts:Receipt[]}
+  gains:Record<string,string>,attempts:string[],receipts:Receipt[],couples?:Book}
 const blank=():State=>({revision:0,variedActivities:true,profiles:{},decisions:{},matches:{},days:{},cursor:{},blocked:[],retired:[],declined:[],gains:{},attempts:[],receipts:[]})
 function valid(p:Preferences){
   return p&&[p.open,p.enrolled,p.publish,p.prompt].every(v=>typeof v==='boolean')&&text(p.activity)&&
@@ -53,10 +56,11 @@ export function accepts(raw:unknown):raw is State{
     const s=raw as State
     if(Object.hasOwn(s,'variedActivities')&&s.variedActivities!==true)return false
     if(![s.days,s.cursor,s.gains,s.profiles,s.matches,s.decisions].every(v=>v&&typeof v==='object'&&!Array.isArray(v)))return false
+    if(s.couples!==undefined&&!validBook(s.couples))return false
     if(!natural(s.revision)||s.receipts.length!==s.revision)return false
     const seq=new Map<string,number>(),events=new Set<string>()
     for(const [i,{command:c,revision}] of s.receipts.entries()){
-      if(!['profile','like','pass','unmatch','block','reopen','question','introduction'].includes(c.op)||
+      if(!actions.includes(c.op)||c.key!==undefined&&!text(c.key)||c.yes!==undefined&&typeof c.yes!=='boolean'||
         c.owner!==id+'/'+c.actor||c.op==='profile'&&(!c.profile||!valid(c.profile))||revision!==i+1||!text(c.event)||events.has(c.event)||!text(c.owner)||c.serial!==(seq.get(c.owner)??0)+1||
         !natural(c.instant)||!text(c.actor)||!text(c.target)||!natural(c.expected)||!natural(c.other))return false
       seq.set(c.owner,c.serial);events.add(c.event)
@@ -74,13 +78,24 @@ export function accepts(raw:unknown):raw is State{
 }
 export type Opportunity={kind:'class'|'work'|'party',occurrence:string,attendees:string[],speakers:string[],
   isPresent:(a:string)=>boolean,confirmed:(a:string)=>boolean,clear:(a:string,b:string)=>boolean}
-type Turn={offered?:boolean,a:string,b:string,start:number,guard:()=>boolean,delivered:boolean,reply:(stage:string)=>void,
+// What one person raises with another. Nothing means plain interest.
+export type Matter={kind:'invite',terms:Terms}|{kind:'agreement'}|{kind:'move',offer?:Omit<Move,'key'|'status'>}|
+  {kind:'talk',about:'contact'|'together'|'both'|'parting'}|{kind:'cancel',key:string}
+type Topic=Pick<Matter,'kind'>&{key?:string}
+type Reply=(stage:string,terms?:Terms)=>void
+export type Adapter={current:()=>Opportunity[],subscribe:(run:()=>void)=>()=>void,
+  // Confirmed facts only: a private moment face to face, a home's rules,
+  // whether a place is still open, and how somebody found the evening.
+  exchange?:(a:string,b:string,instant:number)=>boolean,housing?:Housing,open?:(s:Terms)=>boolean,
+  verdict?:(key:string,actor:string)=>boolean|undefined}
+type Turn={offered?:boolean,a:string,b:string,start:number,guard:()=>boolean,delivered:boolean,reply:Reply,matter?:Matter,
   replyTime?:{last:number,fixedMs:number}}
 export function dating(r:Residents,social:Relationships,msg:Messaging,phone:PhoneNetwork,clock:GameClock,
   town:Town,saved?:State,checkpoint=()=>{},locked=()=>false,
-  available:(actor:string)=>boolean=()=>true,onQuestion?:(actor:string)=>void){
+  available:(actor:string)=>boolean=()=>true,onQuestion?:(actor:string,matter?:Matter)=>void,
+  onSplit?:(a:string,b:string,instant:number)=>void){
   if(saved&&!accepts(saved))throw Error('Invalid dating history')
-  const s=structuredClone(saved??blank()),now=()=>clock.now().instant,day=()=>clock.now().date
+  const s=structuredClone(saved??blank()),book=s.couples??=blankBook(),now=()=>clock.now().instant,day=()=>clock.now().date
   const parents=new Map<string,Set<string>>(),partners=new Map<string,string>(),ids=new Set<string>()
   const listeners=new Map<string,Set<(event:object)=>void>>(),turns=new Set<Turn>()
   const events=new Map(s.receipts.map(v=>[v.command.event,v])),seq=new Map(s.receipts.map(v=>[v.command.owner,v.command.serial]))
@@ -107,6 +122,9 @@ export function dating(r:Residents,social:Relationships,msg:Messaging,phone:Phon
     }
     return p
   }
+  const join=(a:string,b:string)=>{partners.set(a,b);partners.set(b,a)}
+  // An ending counts at once, even while its scores wait for somebody away.
+  const parting=(a:string,b:string)=>book.effects.some(e=>e.kind==='breakup'&&pair(e.actor,e.subject)===pair(a,b))
   function index(){
     listed=[...ids,player].filter(a=>profile(a).enrolled&&!partners.has(a)&&adult(a)).sort()
   }
@@ -119,9 +137,7 @@ export function dating(r:Residents,social:Relationships,msg:Messaging,phone:Phon
         if(!parents.has(b))parents.set(b,new Set())
         parents.get(b)!.add(a)
       }
-      if(kind==='partners'&&social.read(a,b)?.partner&&social.read(b,a)?.partner){
-        partners.set(a,b);partners.set(b,a)
-      }
+      if(kind==='partners'&&social.read(a,b)?.partner&&social.read(b,a)?.partner&&!parting(a,b))join(a,b)
     }
     index()
   }
@@ -138,14 +154,15 @@ export function dating(r:Residents,social:Relationships,msg:Messaging,phone:Phon
     }
     return visit(a,0)?depths:undefined
   }
-  function agrees(a:string,b:string){
+  // Partners may still court each other. Nobody else may court them.
+  function agrees(a:string,b:string,couple:boolean){
     const p=profile(a),n=age(b)
     return n!=null&&n>=(p.min??18)&&n<=(p.max??Infinity)&&(!p.accept||p.accept.includes(b))&&
       !p.exclude?.includes(b)&&!p.conflict?.includes(b)&&!p.incapable&&!p.danger&&!s.blocked.includes(key(a,b))&&
-      !partners.has(a)&&adult(a)&&!r.get(a)?.conditions.some(c=>/combat|incapacitated|danger|custody/i.test(c.key)&&c.start<=r.minute()&&(c.end===null||c.end>r.minute()))&&(a===player||!!r.get(a)&&r.get(a)?.death===undefined&&!r.current(a)?.absent)
+      (!partners.has(a)||couple&&partners.get(a)===b)&&adult(a)&&!r.get(a)?.conditions.some(c=>/combat|incapacitated|danger|custody/i.test(c.key)&&c.start<=r.minute()&&(c.end===null||c.end>r.minute()))&&(a===player||!!r.get(a)&&r.get(a)?.death===undefined&&!r.current(a)?.absent)
   }
-  function eligible(a:string,b:string){
-    if(stopped||locked()||a===b||!agrees(a,b)||!agrees(b,a)||!phone.available(a,b))return false
+  function eligible(a:string,b:string,couple=false){
+    if(stopped||locked()||a===b||!agrees(a,b,couple)||!agrees(b,a,couple)||!phone.available(a,b))return false
     const languages=(x:string)=>(r.get(x)?.languages??['en']).map(v=>v==='English'?'en':v)
     if(!languages(a).some(v=>languages(b).includes(v)))return false
     const left=family(a),right=family(b)
@@ -196,10 +213,10 @@ export function dating(r:Residents,social:Relationships,msg:Messaging,phone:Phon
       try{fn(Object.freeze({type,actor,target:actor===a?b:a,instant:now(),sequence:s.revision}))}catch{/* independent observers */}
     }
   }
-  function issue(actor:string,op:Action,target:string,profileChange?:Preferences){
+  function issue(actor:string,op:Action,target:string,profileChange?:Preferences,detail:Detail={}){
     const owner=id+'/'+actor,serial=(seq.get(owner)??0)+1
     return act({actor,op,target,owner,serial,event:key(owner,String(serial)),instant:now(),expected:profile(actor).revision,
-      other:profile(target).revision,...(profileChange?{profile:profileChange}:{})})
+      other:profile(target).revision,...(profileChange?{profile:profileChange}:{}),...detail})
   }
   function act(c:Command){
     if(stopped)return 'disposed'
@@ -211,7 +228,7 @@ export function dating(r:Residents,social:Relationships,msg:Messaging,phone:Phon
       !natural(serial)||serial!==(seq.get(owner)??0)+1||!natural(s.revision+1))return 'invalid'
     const p=profile(a),q=profile(b),k=pair(a,b),m=s.matches[k]
     if(c.expected!==p.revision||c.other!==q.revision||c.instant!==now())return 'stale'
-    if((a===b)!==(op==='profile'))return 'invalid'
+    if((a===b)!==(op==='profile'||op==='moveOut'))return 'invalid'
     busy=true
     try{
       let change=''
@@ -243,6 +260,7 @@ export function dating(r:Residents,social:Relationships,msg:Messaging,phone:Phon
         case 'block':case 'unmatch':
           if(!m&&op==='unmatch')return 'denied'
           if(m&&!close(m))return 'unavailable'
+          couple.cancelPending(a,b)
           if(op==='block'){
             s.blocked.push(key(a,b));delete s.decisions[key(a,b)];delete s.decisions[key(b,a)]
           }
@@ -258,6 +276,25 @@ export function dating(r:Residents,social:Relationships,msg:Messaging,phone:Phon
           if(result.status!=='committed')return result.status
           break
         }
+        // Ending it needs no phone, no meeting and nobody's permission.
+        case 'end':
+          if(!couple.end(a,b,c.instant))return 'denied'
+          break
+        case 'reply':case 'leave':{
+          const e=c.key===undefined?undefined:book.dates[c.key]
+          if(!e||e.status!=='kept'||![e.host,e.guest].includes(a)||![e.host,e.guest].includes(b))return 'denied'
+          if(op==='leave'){if(!couple.leave(e))return 'unavailable';break}
+          if(c.yes===undefined)return 'invalid'
+          e.replies[a]=c.yes;break
+        }
+        case 'pace':{
+          const p=book.pacts[k]
+          if(!p||c.yes===undefined)return 'denied'
+          p.slow[a]=c.yes;break
+        }
+        case 'moveOut':
+          if(a!==player||!book.lodging)return 'denied'
+          delete book.lodging;change='homeChanged';break
         default:return 'invalid'
       }
       const receipt={command:structuredClone(c),revision:++s.revision}
@@ -278,6 +315,8 @@ export function dating(r:Residents,social:Relationships,msg:Messaging,phone:Phon
   }
   function willing(a:string,b:string){
     const p=profile(a),v=social.read(a,b)
+    // After a split they have to be friends again before they would try again.
+    if(a!==player&&book.exes.includes(pair(a,b))&&!(v&&v.liking>=3&&v.trust>=1))return false
     return p.open&&p.willing!==false&&(p.willing===true||available(a))&&v&&v.stage!=='rival'&&v.trust>=0&&
       (p.activity===profile(b).activity||v.liking>=2)
   }
@@ -288,28 +327,77 @@ export function dating(r:Residents,social:Relationships,msg:Messaging,phone:Phon
       ...(kind==='opening'?{encounter:receipt}:{}),eligible:true,related:false,ages:[age(a)!,age(b)!],
       consent:[true,true],interested:[true,true]}]).status==='committed'
   }
-  function canAsk(a:string,b:string){
-    return eligible(a,b)&&!s.declined.includes(key(b,a))&&![...turns].some(t=>[t.a,t.b].some(v=>v===a||v===b))
+  // A partner's feelings no longer depend on being open to strangers.
+  function keen(a:string,b:string){
+    if(a===player)return true
+    if(partners.get(a)!==b)return !!willing(a,b)
+    const v=social.read(a,b)
+    return available(a)&&profile(a).willing!==false&&!!v&&v.stage!=='rival'&&v.trust>=0
   }
-  function ask(a:string,b:string,guard:()=>boolean,reply:(stage:string)=>void,opened=false){
-    if(!guard()||!canAsk(a,b)||!natural(now()+567)||!opened&&!score('opening',a,b))return false
+  function possible(a:string,b:string,m?:Topic){
+    switch(m?.kind){
+      case 'invite':return eligible(a,b,true)
+      case 'move':return partners.get(a)===b&&eligible(a,b,true)&&!couple.cohabiting(a,b)
+      case 'talk':return !!couple.request(a,b)||book.news[pair(a,b)]?.by===a
+      case 'cancel':return m.key!==undefined&&book.dates[m.key]?.status==='booked'
+      default:return eligible(a,b)
+    }
+  }
+  function canAsk(a:string,b:string,m?:Topic){
+    return possible(a,b,m)&&(m&&m.kind!=='invite'||!s.declined.includes(key(b,a)))&&
+      ![...turns].some(t=>[t.a,t.b].some(v=>v===a||v===b))
+  }
+  function ask(a:string,b:string,guard:()=>boolean,reply:Reply,opened=false,matter?:Matter){
+    if(!guard()||!canAsk(a,b,matter)||!natural(now()+567)||!opened&&!score('opening',a,b))return false
     const start=now()
-    turns.add({a,b,start,guard,reply,delivered:false,replyTime:a===player?{last:start,fixedMs:0}:undefined});return true
+    // Asking them yourself takes back your own earlier no.
+    if(a===player&&s.declined.includes(key(a,b)))s.declined.splice(s.declined.indexOf(key(a,b)),1)
+    turns.add({a,b,start,guard,reply,delivered:false,replyTime:a===player||matter&&b===player?{last:start,fixedMs:0}:undefined,...(matter?{matter}:{})})
+    return true
+  }
+  // A resident's own answer at the end of the turn.
+  function decides({a,b,matter:m}:Turn){
+    switch(m?.kind){
+      case undefined:return !!willing(b,a)
+      case 'agreement':return couple.suits(a,b)&&keen(b,a)
+      case 'move':return !!m.offer&&keen(b,a)
+      case 'invite':return !!couple.consider(b,a).willing
+      default:return true
+    }
+  }
+  function conclude({a,b,matter:m,reply}:Turn,yes:boolean){
+    const no=(topic:string)=>{book.refused[key(b,a,topic)]=day();return false}
+    let done=yes
+    switch(m!.kind){
+      case 'invite':{
+        const answer=yes?couple.reply(a,b,m!.terms):'decline'
+        couple.asked(a,b,m!.terms,true)
+        if(typeof answer==='object'){saveChange();return reply('counter',answer)}
+        done=answer==='accept'&&couple.book(a,b,m!.terms);break
+      }
+      case 'agreement':done=yes?couple.commit(a,b):no('agreement');break
+      case 'move':done=yes&&m!.offer?couple.move(m!.offer):no('move');break
+      case 'cancel':done=yes&&couple.leave(book.dates[m!.key]);break
+      case 'talk':if(book.news[pair(a,b)]?.by===a)delete book.news[pair(a,b)]
+    }
+    saveChange();reply(done?'yes':'no')
   }
   function finish(t:Turn,yes:boolean){
     const {a,b}=t,k=pair(a,b)
     turns.delete(t)
-    if(!t.guard()||!eligible(a,b))return t.reply('cancel')
+    if(!t.guard()||t.matter?.kind!=='talk'&&!possible(a,b,t.matter))return t.reply('cancel')
+    if(t.matter)return conclude(t,yes)
     if(!yes)s.declined.push(key(b,a))
     else if(s.gains[k]!==day()){
       if(!score('flirt',a,b))return t.reply('cancel')
       s.gains[k]=day()
     }
+    if(yes)couple.lead(b===player?a:b,b===player?b:a,now())
     saveChange();t.reply(yes?'yes':'no')
   }
   function updateTurns(dt=0){
     for(const t of turns){
-      if(!t.guard()||!eligible(t.a,t.b)){turns.delete(t);t.reply('cancel');continue}
+      if(!t.guard()||!(t.delivered&&t.matter?.kind==='talk')&&!possible(t.a,t.b,t.matter)){turns.delete(t);t.reply('cancel');continue}
       const instant=now(),timer=t.replyTime
       // Clock callbacks also inspect turns. Only a gameplay frame can fill in
       // time for a player question while the clock is pinned.
@@ -318,11 +406,18 @@ export function dating(r:Residents,social:Relationships,msg:Messaging,phone:Phon
         timer.last=instant
       }
       const elapsed=instant-t.start+(timer?.fixedMs??0)
-      if(!t.delivered&&elapsed>=234){t.delivered=true;t.reply('heard')}
+      if(!t.delivered&&elapsed>=234){
+        t.delivered=true
+        if(t.matter?.kind==='talk'){
+          for(const q of book.pacts[pair(t.a,t.b)]?.requests??[])if(q.by===t.a)couple.hear(book.pacts[pair(t.a,t.b)],q,instant)
+          saveChange()
+        }
+        t.reply('heard')
+      }
       if(elapsed>=567&&!t.offered){
         t.offered=true
-        if(t.b===player)onQuestion?.(t.a)
-        else finish(t,!!willing(t.b,t.a))
+        if(t.b===player)onQuestion?.(t.a,t.matter)
+        else finish(t,decides(t))
       }
     }
   }
@@ -339,14 +434,13 @@ export function dating(r:Residents,social:Relationships,msg:Messaging,phone:Phon
       if(b&&ask(a,b,()=>ready(b),()=>{})){s.attempts.push(k);checkpoint()}
     }
   }
-  sync()
-  const adapters=new Map<string,()=>void>()
-  function attach(owner:string,adapter:{current:()=>Opportunity[],subscribe:(run:()=>void)=>()=>void}){
+  const adapters=new Map<string,()=>void>(),extras=new Map<string,Adapter>()
+  function attach(owner:string,adapter:Adapter){
     if(stopped||adapters.has(owner)||!text(owner))throw Error('Unavailable opportunity source')
     const check=()=>{if(adapters.has(owner))for(const o of adapter.current())opportunity(o)}
     const off=adapter.subscribe(check)
-    const release=()=>{if(adapters.get(owner)===release){adapters.delete(owner);off()}}
-    adapters.set(owner,release);check()
+    const release=()=>{if(adapters.get(owner)===release){adapters.delete(owner);extras.delete(owner);off()}}
+    adapters.set(owner,release);extras.set(owner,adapter);check()
     return release
   }
   // A timetable alone never supplies proof that two people could talk.
@@ -416,8 +510,39 @@ export function dating(r:Residents,social:Relationships,msg:Messaging,phone:Phon
     })
     return labels
   }
-  const detach=msg.attach(id,{current:()=>false,subscribe:()=>()=>{},matchLabels,
-    match:(name,a,b)=>s.matches[pair(a,b)]?.key===name&&eligible(a,b)&&profile(a).enrolled&&profile(b).enrolled,
+  // Two residents have a private moment during their date or at a shared home.
+  // The player only hears something when they stop to listen.
+  function exchange(a:string,b:string,instant:number){
+    if([...extras.values()].some(v=>v.exchange?.(a,b,instant)))return true
+    return ![a,b].includes(player)&&(couple.upcoming(a,b)?.status==='kept'||couple.cohabiting(a,b)&&msg.reviewReady(a)&&msg.reviewReady(b))
+  }
+  const couple=couples(book,{r,social,msg,clock,eligible,keen,locked,exchange,save:saveChange,emit,age,
+    partner:a=>partners.get(a),join(a,b){join(a,b);index()},
+    split(a,b,ended){
+      partners.delete(a);partners.delete(b);index()
+      if(!ended)return
+      if(!book.exes.includes(pair(a,b)))book.exes.push(pair(a,b))
+      // Nobody asks the player again until the player brings it up.
+      if([a,b].includes(player))decline(player,a===player?b:a)
+      onSplit?.(a,b,book.news[pair(a,b)]?.instant??now())
+    },
+    declined:(a,b)=>s.declined.includes(key(a,b)),decline,liked:a=>profile(a).activity,slow:a=>a!==player&&hash('space/'+a)%2===1,
+    channel(a,b){const m=s.matches[pair(a,b)];return m&&eligible(a,b,true)?channel(m):undefined},
+    open:t=>[...extras.values()].every(v=>v.open?.(t)!==false),
+    verdict(name,a){for(const v of extras.values()){const answer=v.verdict?.(name,a);if(answer!==undefined)return answer}},
+    housing:()=>[...extras.values()].find(v=>v.housing)?.housing??{}})
+  function decline(a:string,b:string){if(!s.declined.includes(key(a,b)))s.declined.push(key(a,b))}
+  // Partnerships made in play are not in the town's records.
+  for(const p of Object.values(book.pacts))if(!parting(p.a,p.b))join(p.a,p.b)
+  for(const e of social.snapshot())if('partner' in e&&e.partner&&!parting(e.from,e.to)){
+    join(e.from,e.to)
+    if(e.label!=='partners'){couple.adopt(e.from,e.to)}
+  }
+  sync();index()
+  couple.restore()
+  const detach=msg.attach(id,{...couple.source,current:couple.current,subscribe:()=>()=>{},matchLabels,
+    answer:(f,a)=>f.kind==='social'?couple.consider(a,f.speaker):{willing:keen(a,f.speaker)},
+    match:(name,a,b)=>s.matches[pair(a,b)]?.key===name&&eligible(a,b,true)&&profile(a).enrolled&&profile(b).enrolled,
     introduction:(name,a)=>Object.values(s.matches).some(m=>m.key===name&&!m.introduced&&
       [m.a,m.b].includes(a)&&profile(m.a).prompt&&profile(m.b).prompt),
     preference:a=>profile(a).publish?profile(a).activity:undefined,
@@ -426,6 +551,8 @@ export function dating(r:Residents,social:Relationships,msg:Messaging,phone:Phon
       if(m&&[m.a,m.b].includes(a))issue(a,'unmatch',a===m.a?m.b:m.a)
     }})
   const off=social.subscribe(undefined,e=>{
+    for(const {from:a,to:b} of e.changes)if(a<b&&e.changes.some(v=>v.from===b&&v.to===a)&&
+      couple.touch(a,b,e.reasons,e.minute*60000))saveChange()
     for(const {from:a,to:b} of e.changes){
       if(social.read(a,b)?.partner&&partners.get(a)!==b){partners.set(a,b);index()}
       else if(!social.read(a,b)?.partner&&partners.get(a)===b){partners.delete(a);index()}
@@ -449,13 +576,55 @@ export function dating(r:Residents,social:Relationships,msg:Messaging,phone:Phon
     return Object.freeze({...structuredClone(profile(a)),reopen:options(a),matches:Object.freeze(Object.values(s.matches)
       .filter(m=>[m.a,m.b].includes(a)).map(m=>Object.freeze({target:a===m.a?m.b:m.a,channel:channel(m)})))})
   }
+  // The one thing this resident would raise in a quiet moment, if anything.
+  function wants(by:string,to:string):Matter|undefined{
+    if(by===player||stopped||locked())return
+    const refused=(topic:string)=>!!book.refused[key(to,by,topic)]
+    if(possible(by,to,{kind:'talk'})){
+      const q=couple.request(by,to)
+      return {kind:'talk',about:!q?'parting':q.contact===undefined?'together':q.together===undefined?'contact':'both'}
+    }
+    if(!keen(by,to)||s.declined.includes(key(to,by))||s.declined.includes(key(by,to)))return
+    if(couple.suits(by,to)&&!refused('agreement'))return {kind:'agreement'}
+    const offer=refused('move')?undefined:couple.home(by,to)
+    if(offer)return {kind:'move',offer}
+    const terms=couple.inviting(by,to)?couple.propose(by,to,now()):undefined
+    if(terms)return {kind:'invite',terms}
+  }
+  // A draft shows at once, previews at 33 ms and settles at 200 ms. Sending
+  // never waits for either.
+  function planner(a:string,b:string){
+    let draft=couple.offer(a,b,now(),true),shown=draft,at=-Infinity
+    const reference=couple.reference()
+    function view(){
+      const elapsed=now()-at
+      return {choice:draft,preview:elapsed>=33?draft:shown,settled:elapsed>=200}
+    }
+    const offer=()=>draft&&{...draft,owner:id,reference}
+    const settled=()=>{const o=offer();return o&&terms(o,1,now())}
+    return {view,terms:settled,
+      select(change:Partial<Offer>){
+        shown=view().preview
+        draft={...draft??{activity:'',place:'',point:{key:'',offsite:true as const},start:0},...change};at=now()
+        const t=settled()
+        if(t&&b!==player)msg.travel.prepare?.(b,t,now())
+      },
+      send(){const o=offer();return o?couple.send(a,b,o):'unavailable'}}
+  }
+  // Only what this person knows: their own agreement, due times and plans.
+  function together(a:string){
+    const b=partners.get(a),p=b===undefined?undefined:book.pacts[pair(a,b)]
+    if(b===undefined)return
+    return Object.freeze({partner:b,...(p?{since:p.since,slow:p.slow[a],partnerSlow:p.slow[b],contact:couple.due(p,b,'contact'),
+      together:couple.due(p,b,'together'),asked:p.requests.some(q=>q.by===b&&q.delivered!==undefined)}:{}),home:couple.cohabiting(a,b)})
+  }
   function update(dt=0){
     if(stopped||locked())return
     sync();updateTurns(dt);meetings()
     if(minute===r.minute())return
     minute=r.minute()
     for(const m of Object.values(s.matches))if([m.a,m.b].every(a=>a===player||ids.has(a)&&!r.current(a)?.absent)&&
-      (partners.has(m.a)||partners.has(m.b)||!phone.available(m.a,m.b)||[m.a,m.b].some(a=>r.get(a)?.death!==undefined)))
+      ((partners.get(m.a)??m.b)!==m.b||(partners.get(m.b)??m.a)!==m.a||!phone.available(m.a,m.b)||[m.a,m.b].some(a=>r.get(a)?.death!==undefined)))
       issue(m.a,'unmatch',m.b)
     batch=true
     try{
@@ -465,22 +634,48 @@ export function dating(r:Residents,social:Relationships,msg:Messaging,phone:Phon
         const speaker=[m.a,m.b].find(x=>x!==player&&msg.reviewReady(x))
         if(speaker&&msg.introduce(speaker,channel(m))){m.introduced=true;dirty=true}
       }
+      couple.plans(now())
+      for(const k of new Set([...Object.keys(book.pacts),...Object.keys(s.gains)])){
+        const [a,b]=JSON.parse(k) as [string,string]
+        if([a,b].includes(player)||!exchange(a,b,now()))continue
+        for(const [x,y] of [[a,b],[b,a]]){
+          const matter=wants(x,y)
+          if(matter&&matter.kind!=='talk'&&ask(x,y,()=>exchange(x,y,now()),()=>{},true,matter))break
+        }
+      }
     }finally{batch=false;if(dirty){dirty=false;checkpoint()}}
   }
   const releaseClock=clock.participate(id,{
-    due:()=>turns.size>0,
-    snapshot:()=>({cursor:now(),due:[...turns].flatMap(t=>[t.start+234,t.start+567])}),
+    due:(_,through)=>turns.size>0||couple.boundaries(now()).some(([at])=>at<=through),
+    snapshot:()=>({cursor:now(),due:[...[...turns].flatMap(t=>[[t.start+234],[t.start+567]] as [number,number?][]),...couple.boundaries(now())]}),
     nextBoundary(after,through,draft){
-      const instant=Math.min(...draft.due.filter(at=>at>after))
+      const instant=Math.min(...draft.due.map(([at])=>at).filter(at=>at>after))
       return instant<=through?{id:'speech',instant}:null
     },
     advance(_,through,draft){draft.cursor=through},
-    reduce(event,draft){draft.due=draft.due.filter(at=>at>event.instant)},
+    // An expectation met or answered at one boundary can fall due again a
+    // full interval later, still inside the same wait.
+    reduce(event,draft){draft.due=draft.due.flatMap(([at,step])=>at>event.instant?[[at,step]]:step&&at===event.instant?[[at+step,step]]:[])},
     validate:draft=>natural(draft.cursor),commit(){},restore(){}
   })
-  const unclock=clock.subscribe(id,e=>{if('reached' in e&&turns.size)updateTurns()})
-  return {attach,takeover,app:()=>app,act,issue,review,ask,canAsk,eligible,opportunity,update,updateTurns,profiles,status,matchNames,
-    answer(yes:boolean){for(const t of turns)if(t.b===player&&now()>=t.start+567)finish(t,yes)},
+  const unclock=clock.subscribe(id,e=>{
+    if('reached' in e&&turns.size)updateTurns()
+    if(!locked())couple.at('instant' in e?e.instant:e.reached)
+  })
+  const raise=(a:string,b:string,matter:Matter|undefined,guard:()=>boolean,reply:Reply)=>!!matter&&ask(a,b,guard,reply,true,matter)
+  // Two people who have something between them to talk about.
+  const involved=(a:string,b:string)=>!!(s.gains[pair(a,b)]||s.matches[pair(a,b)]||partners.get(a)===b||couple.upcoming(a,b))
+  return {attach,takeover,app:()=>app,act,issue,review,ask,canAsk,wants,raise,planner,together,involved,
+    invite:couple.send,asking:couple.asking,home:couple.home,lodging:couple.lodging,occupants:couple.occupants,
+    refusedToday:(by:string,to:string,topic:string)=>book.refused[key(by,to,topic)]===day(),
+    date(a:string,b:string){const e=couple.upcoming(a,b);return e&&structuredClone(e)},
+    plan(a:string,name:string){const e=book.dates[name];return e&&[e.host,e.guest].includes(a)?structuredClone(e):undefined},
+    evenings:(a:string)=>Object.values(book.dates).filter(e=>[e.host,e.guest].includes(a)).map(e=>structuredClone(e)),
+    parted:(a:string)=>Object.values(book.news).filter(v=>v.to===a).map(v=>({...v})),
+    // Where two people first agreed to go out is a place they both know.
+    met(a:string,b:string,place:string,point:Point){book.places[pair(a,b)]={place,point:structuredClone(point)};saveChange()},
+    eligible:(a:string,b:string)=>eligible(a,b),opportunity,update,updateTurns,profiles,status,matchNames,
+    answer(yes:boolean){for(const t of turns)if(t.b===player&&t.offered)finish(t,yes)},
     cancel(){for(const t of turns)if(t.a===player||t.b===player)turns.delete(t)},
     view:(a:string,b:string)=>Object.freeze({id:b,name:r.known(a,b)?.name,availability:visible(a,b)?'single':'unknown'}),
     receipt(a:string,event:string){const v=events.get(event);return v?.command.actor===a?structuredClone(v):undefined},
