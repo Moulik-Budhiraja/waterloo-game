@@ -11,7 +11,8 @@ export type Command={receipt:string,expected:number,instant:number,actor:string,
 export type Permission={credential:Credential,paid?:boolean,entitlements?:readonly string[]}
 export type Plan={actor:string,session:string,site:string,ground:string,leave:number,arrive:number}
 type Visit={actor:string,site:string,at:number}
-type Presence={actor:string,session:string,site:string,role:Role,at:number}
+// Out is when the session they came for was cancelled or moved away.
+type Presence={actor:string,session:string,site:string,role:Role,at:number,ground?:string,out?:number}
 type Hold={actor:string,session:string,site:string,role:Role,team?:string,at:number,sought?:boolean,arrive?:number,shared?:boolean}
 type Receipt={args:string,status:'accepted'|'refused',reason?:string,at:number}
 type Exception={actor:string,term:string,site:string,at:number}
@@ -34,7 +35,8 @@ export function accepts(value:unknown){
  const people=(rows:{actor:string,at:number}[])=>Array.isArray(rows)&&rows.every(r=>text(r.actor)&&when(r.at))
  const single=(rows:{actor:string}[])=>new Set(rows.map(r=>r.actor)).size===rows.length
  return people(s.visits)&&s.visits.every(v=>sites.includes(v.site))&&single(s.visits)&&
-  people(s.present)&&s.present.every(v=>text(v.session)&&sites.includes(v.site)&&['player','fan'].includes(v.role))&&single(s.present)&&
+  people(s.present)&&s.present.every(v=>text(v.session)&&sites.includes(v.site)&&['player','fan'].includes(v.role)&&
+   (v.ground===undefined||text(v.ground))&&(v.out===undefined||when(v.out)))&&single(s.present)&&
   people(s.holds)&&s.holds.every(h=>text(h.session)&&sites.includes(h.site)&&['player','fan'].includes(h.role))&&
   people(s.exceptions)&&s.exceptions.every(e=>text(e.term))&&new Set(s.exceptions.map(e=>e.actor+'/'+e.term)).size===s.exceptions.length&&
   Object.values(s.receipts).every(r=>text(r.args)&&['accepted','refused'].includes(r.status)&&when(r.at))&&
@@ -56,7 +58,7 @@ type Inputs={
  event?:(id:string)=>{open:number}|null|undefined,
  // False means the person is somewhere else. Undefined means nobody has looked yet.
  located?:(actor:string,site:string)=>boolean|undefined,
- now:()=>number,find:(id:string,instant:number)=>Session|null,open:(site:string,instant:number)=>boolean,
+ now:()=>number,find:(id:string,instant:number)=>Session|null,ends:(p:{session:string,ground?:string},from:number)=>number|undefined,open:(site:string,instant:number)=>boolean,
  minuteOfDay:(instant:number)=>number,term:(instant:number)=>string,revision:()=>number,
  changed:(instant:number,receipt:string)=>void,saved?:Attendance
 }
@@ -85,23 +87,36 @@ export function createAdmissions(input:Inputs){
   for(const [id,t] of tallies)if(same(r,id))for(const k of ['present','fans','held','seats'] as const)sum[k]+=t[k]
   return sum
  }
- const inside=()=>[...new Set(state.present.filter(p=>!unverified.has(p.actor)).map(p=>p.session))]
+ // How many players are inside, by the session they joined.
+ function inside(){
+  const rows=new Map<string,number>()
+  for(const p of state.present)if(p.role==='player'&&!unverified.has(p.actor))rows.set(p.session,(rows.get(p.session)??0)+1)
+  return rows
+ }
+ // Undefined once what they came for has been cancelled or moved away. They then have half an hour from when that happened.
+ const ending=(p:Presence)=>input.ends(p,p.at)??(p.out===undefined?undefined:input.ends(p,p.out))
+ const due=(p:Presence,instant:number)=>(ending(p)??p.out??instant)+30*minute
  const remaining=(s:Session|null)=>{
   if(!s)return null
   const t=tally(s)
   return Math.max(0,s.capacity-t.present-t.held)
  }
- // Everyone watching on a ground shares its places, whichever game they came for, and a ticket for the game still on keeps its place.
- // Before the doors open, an earlier crowd has time to leave.
- function packed(s:Session,instant:number,held=0){
-  const {fans,seats}=tally(s),due=seats-held
-  if(fans+due>=Math.min(s.fans.peak,s.fans.places))return true
-  let here=0
-  if(instant>=s.doors)for(const [id,t] of tallies!)if(t.fans||t.seats){
-   const other=input.find(id,instant)
-   if(other?.ground===s.ground)here+=t.fans+(other.start<s.start?t.seats:0)
-  }
-  return here+due>=s.fans.places
+ // Someone not yet found after a reload may still be there, so their place is not given away.
+ function crowded(s:Session,actor:string,held=false){
+  const t=tally(s),lost=state.present.filter(p=>p.role==='player'&&p.actor!==actor&&unverified.has(p.actor)&&same(s,p.session)).length
+  return t.present+lost+t.held-Number(held)>=s.capacity
+ }
+ // Everyone watching on a ground shares its places, whichever game they came for. A person takes one place however many tickets they hold.
+ function packed(s:Session,actor:string,instant:number){
+  const fans=state.present.filter(p=>p.role==='fan'&&p.actor!==actor),tickets=state.holds.filter(h=>h.role==='fan'&&h.actor!==actor)
+  const taken=new Set([...fans.filter(p=>same(s,p.session)&&ending(p)!==undefined),...tickets.filter(h=>same(s,h.session))].map(p=>p.actor))
+  if(taken.size>=Math.min(s.fans.peak,s.fans.places))return true
+  // Before the doors open, an earlier crowd has time to leave. After that, a ticket for a game still on keeps its place too.
+  if(instant<s.doors)return false
+  const games=new Map<string,Session|null>(),game=(id:string)=>{if(!games.has(id))games.set(id,input.find(id,instant));return games.get(id)}
+  for(const p of fans)if((p.ground??game(p.session)?.ground)===s.ground)taken.add(p.actor)
+  for(const h of tickets){const other=game(h.session);if(other?.ground===s.ground&&other.start<s.start)taken.add(h.actor)}
+  return taken.size>=s.fans.places
  }
  const visit=(actor:string,site:string)=>!unverified.has(actor)&&state.visits.some(v=>v.actor===actor&&v.site===site)
  const where=(actor:string)=>unverified.has(actor)?undefined:state.present.find(p=>p.actor===actor)
@@ -234,9 +249,11 @@ export function createAdmissions(input:Inputs){
    else if(!h.sought&&instant>=s.start-30*minute)seek(h,s,instant)
   }
   for(const p of [...state.present]){
-   const s=input.find(p.session,instant),last=s?s.end+30*minute:p.at+day
+   if(input.ends(p,p.at)===undefined)p.out??=instant
+   else delete p.out
+   const last=due(p,instant)
    // A storm clears an outdoor ground at once. Otherwise people get the usual half hour to leave.
-   if(instant>=last||s?.status==='suspended')depart(p,Math.min(instant,last))
+   if(instant>=last||input.find(p.session,instant)?.status==='suspended')depart(p,Math.min(instant,last))
   }
   const term=input.term(instant)
   state.exceptions=state.exceptions.filter(e=>e.term===term||e.at>instant)
@@ -263,7 +280,7 @@ export function createAdmissions(input:Inputs){
    if(state.holds.some(h=>h.actor===c.actor&&same(s,h.session))||where(c.actor)&&same(s,where(c.actor)!.session))return fail('duplicate')
    if(role==='fan'){
     if(rostered(s,c.actor))return fail('roster')
-    if(packed(s,c.instant))return fail('full')
+    if(packed(s,c.actor,c.instant))return fail('full')
    }else{
     const clash=state.holds.find(h=>h.actor===c.actor&&h.role==='player'&&(other=>!!other&&other.start<s.end&&other.end>s.start)(input.find(h.session,c.instant)))
     if(clash)return fail('elsewhere')
@@ -273,7 +290,7 @@ export function createAdmissions(input:Inputs){
      const rival=state.holds.some(h=>h.actor===c.actor&&h.team&&h.team!==c.team&&h.session.startsWith(s.division+'/'))
      if(rival)return fail('team')
     }
-    if(!remaining(s))return fail('full')
+    if(crowded(s,c.actor))return fail('full')
    }
    const resident=!guest(c.actor)&&c.actor!=='player'
    if(resident&&!available(c.actor,s))return fail('unavailable')
@@ -331,7 +348,7 @@ export function createAdmissions(input:Inputs){
     if(!s.peak||c.instant<s.doors||c.instant>=s.end)return fail(c.instant<s.doors?'early':'ended')
     if(rostered(s,c.actor))return fail('roster')
     if(!c.ticket&&!held)return fail('ticket')
-    if(packed(s,c.instant,Number(!!held)))return fail('full')
+    if(packed(s,c.actor,c.instant))return fail('full')
    }else{
     if(c.instant<s.start)return fail('early')
     if(c.instant>=s.end)return fail('ended')
@@ -342,12 +359,11 @@ export function createAdmissions(input:Inputs){
      const {entitlements}=access(c.actor,s.site,c.instant)
      if(!s.restriction.split(' ').every(x=>entitlements.includes(x)))return fail('restricted')
     }
-    const t=tally(s)
-    if(t.present+t.held-Number(!!held)>=s.capacity)return fail('full')
+    if(crowded(s,c.actor,!!held))return fail('full')
    }
    state.holds=state.holds.filter(h=>h!==held)
    unverified.delete(c.actor)
-   state.present=[...state.present.filter(p=>p.actor!==c.actor),{actor:c.actor,session:s.id,site:s.site,role,at:c.instant}]
+   state.present=[...state.present.filter(p=>p.actor!==c.actor),{actor:c.actor,session:s.id,site:s.site,ground:s.ground,role,at:c.instant}]
    tallies=undefined
    write(c.actor,s.id,'fact',{at:Math.floor(c.instant/minute),state:'present',site:s.site})
   },
@@ -407,7 +423,7 @@ export function createAdmissions(input:Inputs){
   }
   if(state.pending.length)deliver()
  }
- return {access,run,batch,settle,reconcile,tally,inside,available,remaining,state,
+ return {access,run,batch,settle,reconcile,tally,inside,due,available,remaining,state,
   released:()=>freeze(released.slice()),
   visits:(site?:string)=>freeze(state.visits.filter(v=>!unverified.has(v.actor)&&(!site||v.site===site)).map(v=>({...v}))),
   pending:()=>({writes:state.pending.length,unverified:unverified.size,fault}),
