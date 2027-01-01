@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {join,resolve} from 'node:path'
-import {ledger,parse} from './city.mjs'
+import {ledger,parse,posted} from './city.mjs'
 import {assets,inputs,publish,survey} from './import.mjs'
 import {load} from '../../world/wishlist.mjs'
 import {readFamily} from '../placement-data/cli.mjs'
@@ -75,4 +75,27 @@ test('posted service days wrap through Sunday, keep split shifts and overnight s
  assert.deepEqual(w[1],w[6])
  assert.deepEqual(w[2],[])
  assert.equal(parse('unknown'),undefined)
+})
+test('posted holiday hours and yearly closures are kept beside the week',()=>{
+ const weekdays=[[],...Array.from({length:5},()=>[[540,1020]]),[]]
+ assert.deepEqual(posted('Mo-Fr 09:00-17:00; PH off; Dec 24 off; Jan 02 off'),{week:weekdays,holiday:[],yearly:['12-24','01-02']})
+ assert.deepEqual(posted('Mo-Fr 09:00-17:00; Sa,Su,PH off'),{week:weekdays,holiday:[]})
+ assert.deepEqual(posted('Mo-Fr 09:00-17:00; PH 10:00-02:00').holiday,[[600,1560]])
+ assert.deepEqual(posted('Mo-Fr 09:00-17:00'),{week:weekdays})
+ // Holiday hours that match the whole week add nothing.
+ assert.deepEqual(Object.keys(posted('Mo-Su,PH 06:30-20:30')),['week'])
+ assert.deepEqual(Object.keys(posted('24/7')),['week'])
+ // A rule that is not understood still leaves the whole text unparsed.
+ assert.equal(posted('24/7; Dec 24 16:00-10:00 off; easter -2 days off'),undefined)
+})
+test('every place whose posted hours name a holiday or yearly closure keeps it',()=>{
+ for(const p of records){
+  const text=p.hours.notice??'',inferred=text.startsWith('Inferred')
+  const off=!inferred&&/PH off/.test(text),dates=inferred?[]:[...text.matchAll(/; (Dec|Jan) (\d\d) off/g)].map(m=>(m[1]==='Dec'?'12-':'01-')+m[2])
+  if(off)assert.deepEqual(p.hours.holiday,[],p.id)
+  assert.deepEqual(p.hours.yearly??[],dates,p.id)
+  if(!/PH/.test(text)||inferred)assert.equal(p.hours.holiday,undefined,p.id)
+ }
+ assert.equal(records.filter(p=>p.hours.holiday).length,25)
+ assert.equal(records.filter(p=>p.hours.yearly).length,6)
 })

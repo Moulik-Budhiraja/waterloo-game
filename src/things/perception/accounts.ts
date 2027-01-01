@@ -9,6 +9,25 @@ function projection(id:string,data:Evidence,source=id):Observation{
   place:data.visible?.place||'unknown',outcome:JSON.stringify(data),objects:[],
   channel:data.visible?'sight':'hearing'}
 }
+type Saved=ReturnType<Residents['save']>
+const routine=/^(press|dry|release|([a-z]+-)?(click|slam|rattle)|[a-z]+-(button|joint|latch|slap|lock|unlock))$/
+/** Older saves hold a memory for everyone near each everyday door sound. Nothing reads them, so drop them.
+ * All who noticed a sound share its sequence, so one clear account settles the faint ones.
+ * A sound nobody placed, which might have been a stolen car or a blow, stays. So does a door someone saw
+ * move when nobody heard a latch: it might have been broken in. */
+export function forgetDoors(saved:Saved):Saved{
+ const named=new Set<number>(),seen=new Set<number>(),latch=new Set<number>()
+ for(const d of Object.values(saved.rows))for(const m of d.memories){
+  if(m.kind!=='observation'||m.event!==producer||m.source!==m.id||m.channel==='retelling')continue
+  const {visible,heard}=JSON.parse(m.outcome) as Evidence
+  if(heard?.subtype&&routine.test(heard.subtype))named.add(m.sequence)
+  if(visible?.points.length&&visible.points.every(p=>p.role==='leaf'))seen.add(m.sequence)
+  if(heard?.kind==='latch')latch.add(m.sequence)
+ }
+ const door=(n:number)=>named.has(n)||seen.has(n)&&latch.has(n)
+ return {...saved,rows:Object.fromEntries(Object.entries(saved.rows).map(([id,d])=>
+  [id,{...d,memories:d.memories.filter(m=>!door(m.sequence))}]))}
+}
 export class Accounts{
  private residents:Residents
  constructor(residents:Residents){this.residents=residents}
@@ -23,6 +42,8 @@ export class Accounts{
   return result.status==='stale'?attempt():result
  }
  record(e:Event,rows:{id:string,n:Evidence}[]){
+  // What the player starts is remembered for good, so each latch would stay in the save.
+  if(e.routine)return
   const changes=rows.map(({id,n})=>projection(id,n))
   return this.write(changes,e.actor)
  }
