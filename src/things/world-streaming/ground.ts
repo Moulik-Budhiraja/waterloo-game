@@ -381,6 +381,8 @@ export class Session{
     this.accept(tag)
   }
   gate?:(k:AreaKey,signal:AbortSignal,image?:Texture)=>Promise<void>
+  // The next area failed to load. The player has not reached its edge yet.
+  onAhead?:(e:unknown)=>void
   // Before ticking any actor, retain the full collision neighbourhood of
   // the swept body. A delayed strip may still load while the centre is safe.
   supported(p:Position,reach:number){

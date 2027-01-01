@@ -158,6 +158,7 @@ import {bootstrap,sessions,startTarget} from './things/world-streaming/ground.ts
 import {Physics,Walker} from './physics.ts'
 import {Chase} from './camera.ts'
 import {Sound} from './sound.ts'
+import {watchRelease} from './release.ts'
 import {mixQA} from '../tools/things/audio-mix-and-priorities/qa.ts'
 import {audioQA} from './things/audio-system/qa.ts'
 import {settingsQA} from './things/settings-menu/qa.ts'
@@ -930,6 +931,15 @@ async function start(){
   }):undefined
   controls.capture=test?.api
   const dutyDelta=(dt:number)=>Math.min(.4,dt*5)
+  const release=watchRelease(session.world.version,()=>ground.surfaces?.manifest?.pages,()=>{
+    // Leaving the page saves as well. This covers a tab that is closed by force.
+    host.flush();pets.save()
+    if(account.custody||account.health)city.state.save()
+    el('reload').onclick=()=>location.reload()
+    el('updated').hidden=false
+    document.body.classList.add('outdated')
+  })
+  session.onError=release(session.onError);terrain.onError=release(terrain.onError);session.onAhead=release()
   let audioFixture=false
   function update(dt:number,snap=false) {
     const part=pickups.get(city)?.slice(dt)??dt
@@ -1592,6 +1602,7 @@ async function start(){
       paused=false;sound.pause(false);hud.resume()
     }catch(e){
       if(initial)throw e
+      session.onAhead?.(e)
       if(current()){
         bridge(city)?.cancel()
         city.notify(words('main.notice.travel-unavailable-try-again'))

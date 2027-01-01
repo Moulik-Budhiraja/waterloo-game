@@ -44,7 +44,8 @@ export function bindMap({hud,signal,onCleanup}:Context,node:(id:string)=>HTMLEle
       point=[.5,.5]
       overlay.append(credit)
       for(const n of [...overlay.parentElement!.children,...document.body.children]){
-        if(n instanceof HTMLElement&&!n.contains(overlay)&&!n.inert){n.inert=true;inert.add(n)}
+        // A captured mouse is only free here, and the reload button needs it.
+        if(n instanceof HTMLElement&&!n.contains(overlay)&&!n.inert&&n.id!=='updated'){n.inert=true;inert.add(n)}
       }
       chart.inert=editing()
       ;(editing()?back:resume).focus({preventScroll:true})

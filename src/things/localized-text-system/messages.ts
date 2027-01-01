@@ -1894,6 +1894,8 @@ export const messages=[
   message('shell.boot.retry','Reload after failure',{},'Try again','Réessayer'),
   message('shell.boot.connection','Loading failed',{},'Unable to load campus. Check the connection and try again.','Impossible de charger le campus. Vérifiez la connexion et réessayez.'),
   message('shell.boot.graphics','Graphics unavailable',{},'Enable WebGL 2 and reload to explore Waterloo.','Activez WebGL 2 et rechargez la page pour explorer Waterloo.'),
+  message('shell.release.updated','A release replaced map files during play',{},'The game was updated. Reload to see the rest of the map.','Le jeu a été mis à jour. Rechargez la page pour voir le reste de la carte.'),
+  message('shell.release.reload','Reload after a release',{},'Reload','Recharger'),
   message('shell.boot.brand','Waterloo wordmark',{},'WATERLOO','WATERLOO'),
   message('shell.play.landmark','Game landmark',{},'University of Waterloo free roam','Exploration libre de l’Université de Waterloo'),
   message('shell.play.scene','Canvas controls',{},'Walk with W A S D. Look with the mouse or arrow keys. Scroll or press [ and ] to zoom. Press X to switch shoulders. Click to lock, Escape to release. Click again to recapture. Press M for the map.','Marchez avec W A S D. Regardez avec la souris ou les flèches. Utilisez la molette ou les touches [ et ] pour zoomer. X change d’épaule. Cliquez pour verrouiller le pointeur, Échap pour le libérer. Cliquez de nouveau pour le reprendre. M ouvre la carte.'),

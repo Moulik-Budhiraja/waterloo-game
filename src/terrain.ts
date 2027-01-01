@@ -235,8 +235,11 @@ export class Terrain {
     }
     return list.sort((a,b)=>a[2]-b[2])
   }
+  // When a tile that failed may be asked for again.
+  private rest=new Map<string,number>()
   clear(){
     this.pending.clear()
+    this.rest.clear()
     this.urgent.clear()
     for(const t of this.tiles.values())this.drop(t)
   }
@@ -247,10 +250,12 @@ export class Terrain {
   update(x:number,z:number){
     this.gen++
     for(const [i,j] of this.near(x,z)){
-      const t=this.tiles.get(i+'_'+j)
+      const key=i+'_'+j,t=this.tiles.get(key)
       if(t)t.used=this.gen
-      else if(!this.pending.has(i+'_'+j))void this.load(i,j,true).catch(e=>{
-        if(e.name!=='AbortError')(this.onError??console.error)(e)
+      else if(!this.pending.has(key)&&performance.now()>=(this.rest.get(key)??0))void this.load(i,j,true).catch(e=>{
+        if(e.name==='AbortError')return
+        this.rest.set(key,performance.now()+4000+2000*Math.random())
+        ;(this.onError??console.error)(e)
       })
     }
     for(const t of this.tiles.values())if(t.used!==this.gen)this.drop(t)
