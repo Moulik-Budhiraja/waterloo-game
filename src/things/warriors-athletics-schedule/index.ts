@@ -11,7 +11,7 @@ import {retrieved,source as portal} from './listing.ts'
 import {draw} from './league.ts'
 import {rulesets} from '../sports-rules/rulesets.ts'
 import {seed,type Residents} from '../resident-model/index.ts'
-import {accepts as attendance,createAdmissions,type Attendance,type Command,type Session} from './admission.ts'
+import {accepts as attendance,createAdmissions,same,type Attendance,type Command,type Session} from './admission.ts'
 import {createConsumers,type Adapter,type Sheet} from './consumers.ts'
 
 export const version='2026-12-19'
@@ -151,7 +151,8 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
   const taken=used.get(g)??limit.map(()=>0)
   const peak=env.peaks?.[r.fixtureId??r.id]??r.peak??0
   const elapsed=Math.floor((t-doors)/minute),left=30-Math.floor((t-finish)/minute)
-  const fans=crowd(peak,Math.min(elapsed,left),limit.map((n,i)=>Math.max(0,Math.min(n,binding?.seats?.[i]??n)-taken[i])))
+  const seats=limit.map((n,i)=>Math.min(n,binding?.seats?.[i]??n))
+  const fans=crowd(peak,Math.min(elapsed,left),seats.map((n,i)=>Math.max(0,n-taken[i])))
   if(t>=doors&&t<finish+30*minute){
    let need=fans.target
    used.set(g,taken.map((n,i)=>{const add=Math.min(need,fans.areas[i]);need-=add;return n+add}))
@@ -172,13 +173,16 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
    binding:binding?'attached':'unbound',capacity,target,withdrawn:!!r.reason,
    confirmed:tally.held+tally.seats,present:active?tally.present:0,departing:active?0:tally.present,
    remaining:open?Math.max(0,capacity-tally.present-tally.held):0,
-   fans:{...fans,present:t<finish?tally.fans:0,departing:t<finish?0:tally.fans}})
+   fans:{...fans,places:seats.reduce((a,b)=>a+b),present:t<finish?tally.fans:0,departing:t<finish?0:tally.fans}})
  }
  function queryAt(t:number,env:Environment={}){
   integer(t)
   const used=new Map<string,number[]>()
-  const sessions=nearby(t,env).filter(r=>t>=Math.min(r.setup??r.start-15*minute,r.start-30*minute)&&t<Math.max(r.release??r.end,r.end+(r.peak?30*minute:0)))
-   .sort(order).map(r=>describe(r,t,env,used))
+  const near=nearby(t,env),rows=near.filter(r=>t>=Math.min(r.setup??r.start-15*minute,r.start-30*minute)&&t<Math.max(r.release??r.end,r.end+(r.peak?30*minute:0)))
+  // A finished session stays listed while people are leaving it, unless a later part of it already counts them.
+  const leaving=admissions.inside().filter(id=>!rows.some(r=>same(r,id)))
+  if(leaving.length)rows.push(...near.filter(r=>t>=r.end&&t<r.end+30*minute&&leaving.some(id=>same(r,id))))
+  const sessions=rows.sort(order).map(r=>describe(r,t,env,used))
   return freeze({edition:version,revision:state.revision,instant:t,sessions})
  }
  type Snapshot=ReturnType<typeof queryAt>
@@ -325,11 +329,22 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
  }
  // Holds, departures and announcements follow each committed change, never a preview.
  // They settle before anyone is told, so a subscriber never reads places that are about to go.
- function follow(t:number,arriving=false){
+ function follow(t:number,arriving=false,from=t){
+  passed(from,t)
   admissions.settle(t)
-  const today=plan(clock.at(t).date)
-  consumers.announce([...nearby(t,weather),...today.rejected].filter(r=>r.kind==='varsity').map(r=>describe(r,t,weather)),t,arriving)
+  consumers.announce(games(t,weather),t,arriving)
   cached=undefined
+ }
+ const games=(t:number,env:Environment)=>[...nearby(t,env),...plan(clock.at(t).date).rejected].filter(r=>r.kind==='varsity').map(r=>describe(r,t,env))
+ // Games passed on the way get receipts at their own times, as far back as receipts are kept. Nobody was there, so none are voiced.
+ // The weather is only known for the day the skip began.
+ function passed(from:number,t:number){
+  if(t-from<=minute)return
+  const today=clock.at(t).dayKey
+  for(let k=clock.at(Math.max(from,t-4320*minute)).dayKey;k<=today;k++){
+   const noticed=Math.max(from,local(iso(k),0))
+   consumers.announce(games(noticed,noticed===from?weather:{}),Math.min(local(iso(k),1440),t-minute-1),true,noticed)
+  }
  }
  function update(){
   const next=input.weather?.()??{}
@@ -364,7 +379,7 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
   validate:s=>Number.isSafeInteger(s.cursor),commit:s=>{state.cursor=s.cursor},restore:s=>{state.cursor=s.cursor}
  }))
  cleanup.push(clock.subscribe(owner,e=>{
-  if('reached' in e&&e.crossed.some(c=>c.owner===owner)){follow(e.reached);publish('clock',e.reached,'clock/'+e.revision)}
+  if('reached' in e&&e.crossed.some(c=>c.owner===owner)){follow(e.reached,false,e.old);publish('clock',e.reached,'clock/'+e.revision)}
  }))
  // Upstream changes can arrive hundreds at a time, so only work out the day again when someone holds a place or is listening.
  function refresh(){

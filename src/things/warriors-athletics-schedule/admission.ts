@@ -45,7 +45,7 @@ export function accepts(value:unknown){
 // A split or trimmed booking keeps the people who joined it under its earlier name.
 export const same=(r:Pick<Slot,'id'|'aliases'>,id:string)=>r.id===id||!!r.aliases?.includes(id)||id.startsWith(r.id+'/')
 export type Session=Omit<Slot,'reason'>&{site:string,open:boolean,withdrawn:boolean,status:string,reason:string|null,eligibleOnly:boolean,capacity:number,doors:number,kickoff:number,
- fans:{peak:number,excess:number}}
+ fans:{peak:number,places:number}}
 type Inputs={
  people?:Residents,
  // Until watcard supplies records, the player's Life card works at the PAC pads.
@@ -85,10 +85,23 @@ export function createAdmissions(input:Inputs){
   for(const [id,t] of tallies)if(same(r,id))for(const k of ['present','fans','held','seats'] as const)sum[k]+=t[k]
   return sum
  }
+ const inside=()=>[...new Set(state.present.filter(p=>!unverified.has(p.actor)).map(p=>p.session))]
  const remaining=(s:Session|null)=>{
   if(!s)return null
   const t=tally(s)
   return Math.max(0,s.capacity-t.present-t.held)
+ }
+ // Everyone watching on a ground shares its places, whichever game they came for, and a ticket for the game still on keeps its place.
+ // Before the doors open, an earlier crowd has time to leave.
+ function packed(s:Session,instant:number,held=0){
+  const {fans,seats}=tally(s),due=seats-held
+  if(fans+due>=Math.min(s.fans.peak,s.fans.places))return true
+  let here=0
+  if(instant>=s.doors)for(const [id,t] of tallies!)if(t.fans||t.seats){
+   const other=input.find(id,instant)
+   if(other?.ground===s.ground)here+=t.fans+(other.start<s.start?t.seats:0)
+  }
+  return here+due>=s.fans.places
  }
  const visit=(actor:string,site:string)=>!unverified.has(actor)&&state.visits.some(v=>v.actor===actor&&v.site===site)
  const where=(actor:string)=>unverified.has(actor)?undefined:state.present.find(p=>p.actor===actor)
@@ -250,8 +263,7 @@ export function createAdmissions(input:Inputs){
    if(state.holds.some(h=>h.actor===c.actor&&same(s,h.session))||where(c.actor)&&same(s,where(c.actor)!.session))return fail('duplicate')
    if(role==='fan'){
     if(rostered(s,c.actor))return fail('roster')
-    const t=tally(s)
-    if(t.fans+t.seats>=s.fans.peak-s.fans.excess)return fail('full')
+    if(packed(s,c.instant))return fail('full')
    }else{
     const clash=state.holds.find(h=>h.actor===c.actor&&h.role==='player'&&(other=>!!other&&other.start<s.end&&other.end>s.start)(input.find(h.session,c.instant)))
     if(clash)return fail('elsewhere')
@@ -315,12 +327,11 @@ export function createAdmissions(input:Inputs){
    const held=state.holds.find(h=>h.actor===c.actor&&h.role===role&&same(s,h.session)),now=where(c.actor)
    if(now&&same(s,now.session))return now.role===role?undefined:fail('roster')
    if(now)return fail('elsewhere')
-   const t=tally(s)
    if(role==='fan'){
     if(!s.peak||c.instant<s.doors||c.instant>=s.end)return fail(c.instant<s.doors?'early':'ended')
     if(rostered(s,c.actor))return fail('roster')
     if(!c.ticket&&!held)return fail('ticket')
-    if(t.fans+t.seats-Number(!!held)>=s.fans.peak-s.fans.excess)return fail('full')
+    if(packed(s,c.instant,Number(!!held)))return fail('full')
    }else{
     if(c.instant<s.start)return fail('early')
     if(c.instant>=s.end)return fail('ended')
@@ -331,6 +342,7 @@ export function createAdmissions(input:Inputs){
      const {entitlements}=access(c.actor,s.site,c.instant)
      if(!s.restriction.split(' ').every(x=>entitlements.includes(x)))return fail('restricted')
     }
+    const t=tally(s)
     if(t.present+t.held-Number(!!held)>=s.capacity)return fail('full')
    }
    state.holds=state.holds.filter(h=>h!==held)
@@ -395,7 +407,7 @@ export function createAdmissions(input:Inputs){
   }
   if(state.pending.length)deliver()
  }
- return {access,run,batch,settle,reconcile,tally,available,remaining,state,
+ return {access,run,batch,settle,reconcile,tally,inside,available,remaining,state,
   released:()=>freeze(released.slice()),
   visits:(site?:string)=>freeze(state.visits.filter(v=>!unverified.has(v.actor)&&(!site||v.site===site)).map(v=>({...v}))),
   pending:()=>({writes:state.pending.length,unverified:unverified.size,fault}),

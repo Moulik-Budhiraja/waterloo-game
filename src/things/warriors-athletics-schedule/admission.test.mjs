@@ -518,3 +518,89 @@ test('the reader says when the next opening is an estimate',()=>{
  assert.match(said('2027-01-20'),/entry\.opens/)
  assert.match(said('2027-06-15'),/entry\.estimated/)
 })
+test('games back to back share the seats people are really in',()=>{
+ const play=(from,watching=0)=>{
+  const w=world(local(tuesday,from)),{s,ask,clock}=w
+  const game=(id,a,b,ground='pac-main',peak=100)=>assert.equal(s.amend({receipt:id,provider:'pac',expected:s.snapshot().revision,instant:clock.now().instant,id,
+   booking:{...slot(id,tuesday,ground,'basketball','varsity',local(tuesday,a),local(tuesday,b),24,'pac'),peak}}).status,'accepted')
+  game('first',780,900);game('second',900,1020);game('elsewhere',780,1020,'icefield');game('small',780,1020,'pac-small',1)
+  for(const id of ['pac-main','pac-small'])s.reportReady({receipt:'seats/'+id,provider:'pac',expected:s.snapshot().revision,instant:clock.now().instant,id,ready:{ready:true,seats:[2]}})
+  const enter=(n,id)=>{const r=s.enterSession(ask('guest/'+n,id,undefined,{role:'fan',ticket:true}));return r.reason??r.status}
+  for(let i=0;i<watching;i++)assert.equal(enter('early'+i,'first'),'accepted')
+  return {...w,enter,hold:(n,id)=>{const r=s.reserve(ask('guest/'+n,id,undefined,{role:'fan'}));return r.reason??r.status},
+   go:m=>clock.skip({owner:'qa',id:'to'+m,reason:'wait',untilMs:local(tuesday,m)}),
+   here:()=>s.snapshot().sessions.filter(r=>r.ground==='pac-main').reduce((n,r)=>n+r.fans.present+r.fans.departing,0)}
+ }
+ const full=play(860,2)
+ // Ten minutes before the doors, this crowd still has time to go.
+ assert.equal(full.hold('planner','second'),'accepted');full.s.leave(full.ask('guest/planner','second'))
+ full.go(915)
+ assert.deepEqual([full.enter('third','second'),full.hold('third','second'),full.here()],['full','full',2])
+ full.s.leave(full.ask('guest/early0','first'))
+ assert.deepEqual([full.enter('third','second'),full.enter('fourth','second'),full.here()],['accepted','full',2])
+ full.go(930);assert.deepEqual([full.enter('fourth','second'),full.enter('fifth','second'),full.here()],['accepted','full',2]);full.s.stop()
+ // Nobody came to the first game, so both seats are free. People at other grounds take none of them.
+ const empty=play(880)
+ assert.deepEqual([empty.enter('x','elsewhere'),empty.enter('y','small'),empty.enter('z','small')],['accepted','accepted','full'])
+ empty.go(915);assert.deepEqual(['a','b','c'].map(n=>empty.enter(n,'second')),['accepted','accepted','full']);empty.s.stop()
+ // A ticket for the game still on keeps its seat from early arrivals for the next.
+ const held=play(880,1)
+ assert.deepEqual([held.hold('ticket','first'),held.enter('keen','second'),held.enter('ticket','first')],['accepted','full','accepted']);held.s.stop()
+})
+test('a finished session stays listed until the people in it have left',()=>{
+ const {s,ask,inside,clock,people}=world(),venue=[],seen=[],minuteOf=c=>clock.at(c.instant).minuteOfDay,row=f=>f.sessions.find(r=>r.id===court)
+ inside(ids[0],one);assert.equal(s.enterSession(ask(ids[0],court)).status,'accepted')
+ s.bind('physical-activities-complex',{change:c=>venue.push([minuteOf(c),row(c.next)?.departing])})
+ s.subscribe({},c=>seen.push([minuteOf(c),row(c.next)?.departing]))
+ const go=m=>clock.skip({owner:'qa',id:'to'+m,reason:'wait',untilMs:local(tuesday,m)})
+ for(const m of [600,870])assert.equal(row(s.snapshot(local(tuesday,m))),undefined)
+ go(840);go(850)
+ assert.deepEqual([row(s.snapshot()).departing,row(s.snapshot()).present,row(s.snapshot()).open,row(s.snapshot()).status],[1,0,false,'released'])
+ assert.deepEqual(s.session(court),row(s.snapshot()))
+ // After a reload nobody counts until they are found.
+ const again=createSchedule(createClock(clock.now().instant),{people,saved:s.save()});assert.equal(row(again.snapshot()),undefined);again.stop()
+ go(869);assert.equal(row(s.snapshot()).departing,1)
+ go(870);assert.equal(row(s.snapshot()),undefined)
+ for(const heard of [venue,seen])assert.deepEqual([heard.find(([m])=>m===840),heard.find(([m])=>m===870)],[[840,1],[870,undefined]])
+ assert.ok(!world(local(tuesday,850)).s.snapshot().sessions.some(r=>r.id===court))
+ s.stop()
+})
+test('people are not counted twice when a later part of their session already counts them',()=>{
+ const {s,ask,inside,clock}=world()
+ inside(ids[0],one);s.enterSession(ask(ids[0],court))
+ s.amend({receipt:'class',provider:'pac',expected:0,instant:one,id:'class',booking:slot('class',tuesday,'pac-main','class','academic',local(tuesday,790),local(tuesday,815),0,'pac')})
+ for(const m of [790,812,820]){
+  clock.skip({owner:'qa',id:'to'+m,reason:'wait',untilMs:local(tuesday,m)})
+  assert.equal(s.snapshot().sessions.filter(r=>r.ground==='pac-main').reduce((n,r)=>n+r.present+r.departing,0),1,String(m))
+ }
+ s.stop()
+})
+test('a skip over several days records the games it passed and calls none of them',()=>{
+ const noon=local('2026-10-03',720),travel=(to,skip,change)=>{
+  const clock=createClock(noon),s=createSchedule(clock,{weather:()=>({storm:true})}),heard=[],published=[]
+  s.bind('public-address-announcements',{announce:c=>heard.push(c.id)});change?.(s);heard.length=0
+  s.subscribe({},c=>published.push(c.instant))
+  if(skip)clock.skip({owner:'qa',id:'away',reason:'wait',untilMs:to});else while(clock.now().instant<to)clock.step(900)
+  const cues=s.cues().filter(c=>to-c.instant<3*1440*minute);s.stop();return {cues,heard,published}
+ }
+ const line=cues=>cues.map(c=>[c.id,c.local].join(' ')).sort(),monday=local('2026-10-05',1020),{cues,heard,published}=travel(monday,true)
+ assert.deepEqual(cues.filter(c=>c.id.startsWith('warriors-9409/')).map(c=>[c.kind,c.local,c.voiced,c.reason]),
+  [['doors','2026-10-03 12:30',false,'storm'],['kickoff','2026-10-03 13:00',false,'storm'],['finish','2026-10-03 16:00',false,'storm']])
+ assert.deepEqual([heard,published],[[],[monday]])
+ assert.deepEqual(line(cues),line(travel(monday,false).cues))
+ // The storm was on Saturday. Nobody knows Sunday's weather.
+ assert.ok(cues.some(c=>c.local.startsWith('2026-10-04'))&&cues.filter(c=>c.local.startsWith('2026-10-04')).every(c=>c.reason===null))
+ // Late finishes, a cancellation and a delay also get the times stepping gives them.
+ const change=s=>[['warriors-9553',{finish:local('2026-10-30',1470)}],['warriors-9501',{cancel:'flood'}],['warriors-9482',{finish:local('2026-10-31',1010)}],['warriors-9537',{finish:local('2026-10-31',1440)}]].forEach(([id,more],i)=>
+  assert.equal(s.amend({receipt:id,provider:'qa',expected:i,instant:noon,id,...more}).status,'accepted'))
+ const called=['cancelled 2026-10-30 00:00','delay 2026-10-30 00:00'],late='finish 2026-10-31 00:30'
+ for(const [to,expected] of [[local('2026-10-30',600),called],[local('2026-10-31',600),[...called,late]],[local('2026-11-01',600),[...called,late,'finish 2026-11-01 00:00']]]){
+  const away=travel(to,true,change),there=travel(to,false,change)
+  assert.deepEqual(line(away.cues),line(there.cues));assert.deepEqual(away.heard,[])
+  for(const k of expected)assert.ok(away.cues.some(c=>c.kind+' '+c.local===k),k)
+ }
+ // Receipts are kept for three days, so a month away leaves only the last three.
+ const clock=createClock(noon),s=createSchedule(clock),back=local('2026-11-02',1200)
+ clock.skip({owner:'qa',id:'month',reason:'wait',untilMs:back})
+ assert.ok(s.cues().length&&s.cues().every(c=>back-c.instant<3*1440*minute&&!c.voiced));s.stop()
+})
