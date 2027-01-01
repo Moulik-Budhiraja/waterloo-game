@@ -76,6 +76,9 @@
 }
 /* Enlarged text on a phone: the name has a line of its own, so it breaks only between words. */
 @container settings-panel (max-width:16em){
+  #settings-page .settings-choice button{padding-inline:8px;gap:6px}
+  .settings-row[data-type=range]:not(:has(.settings-mute))>.settings-label{padding-right:0}
+  .settings-row[data-type=range]:not(:has(.settings-mute))>output{grid-area:2/1/3/-1}
   .settings-row:has(.settings-mute)>.settings-label{grid-area:1/1/2/-1}
   .settings-row:has(.settings-mute)>output{grid-area:2/1/3/4}
   .settings-row>.settings-mute{grid-area:2/4/3/6}
@@ -131,6 +134,18 @@
 #settings-world{height:182px;display:grid;place-items:center;border-radius:8px;background:#1c2928}
 #settings-world canvas{display:block;box-sizing:content-box;border:1px solid #ffffff4d}
 @media(max-height:385px) and (orientation:landscape){#settings-world{height:120px}}
+/* The Graphics rows are long. Keep the picture in sight where there is room for it. */
+@media(min-height:640px){
+  #settings-world{position:sticky;top:0;z-index:1;box-shadow:0 0 0 8px #172222;clip-path:inset(0 0 -8px)}
+  .settings-panel:has(>#settings-world:not([hidden])){scroll-padding-top:190px}
+}
+/* What Display hides or fades in play. :where leaves every owner's own rule the stronger. */
+#hud{opacity:var(--hud,1)}
+:where(body:not(.paused)) #place{opacity:var(--hud,1)}
+.hide-place:not(.paused) #place,.hide-map #map,.hide-readouts #hud :is(.body-strip,.money-strip),.hide-crosshair #crosshair{visibility:hidden}
+#settings-rate{position:absolute;top:4px;left:50%;transform:translateX(-50%);padding:2px 8px;border-radius:6px;background:var(--glass);
+  font:600 calc(13px * var(--ui-text,1))/1.4 Inter,sans-serif;font-variant-numeric:tabular-nums}
+#settings-rate:empty{display:none}
 
 .settings-keys{margin:0;display:flex;flex-direction:column;gap:4px}
 .settings-keys>div{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:12px;align-items:center;min-height:39px;

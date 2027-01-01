@@ -55,7 +55,9 @@ test('every input of the real stages is in its key, and reused output is identic
     assert.deepEqual(missed,[],name+' reads files its key does not cover')
     before=after
   }
-  assert.ok(made.streaming.length>1000&&made.navigation.length>50)
+  // The world packer also writes the walking routes, which the navigation stage repeats.
+  assert.ok(made.streaming.length>1000)
+  assert.ok(made.streaming.includes('assets/things/navigation/search.js'))
 
   for(const reused of [false,true]){
     const cache=await openCache(),out=join(dir,'cached-'+reused)
@@ -208,6 +210,12 @@ test('failed stages, damaged entries and an unusable folder never change a resul
   }
   f.write('file','')
   for(let i=0;i<2;i++)assert.deepEqual((await f.build('shared,asset,data',{BUILD_CACHE_DIR:f.path('file/cache')})).ran,both)
+  // A cache folder that is really a file exists but cannot hold the audit's rows.
+  f.write('tools/build-stages.mjs',readFileSync(f.path('tools/build-stages.mjs'),'utf8').replace('text:never',
+    `text:{when:['tools'],entries:['tools/shared.mjs'],memo:true,async run({memo=(_file,_source,find)=>find()}){memo('a.ts','source',()=>['row'])}}`))
+  const unkept=await f.build('shared,asset,data',{BUILD_CACHE_DIR:f.path('file')})
+  assert.deepEqual(unkept.ran,both)
+  assert.match(unkept.errors,/could not keep the text rows/)
   assert.deepEqual((await f.build('shared,asset,data',{BUILD_CACHE_MB:'0'})).ran,both)
   const bad=await f.start({BUILD_CACHE_MB:'lots'})
   assert.equal(bad.code,1)

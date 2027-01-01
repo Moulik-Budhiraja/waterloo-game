@@ -1,3 +1,4 @@
+import {graphicsDetail} from './graphics-quality.ts'
 import {larchPaving} from './larch-entrance.ts'
 import {oldPostApron} from './old-post-apron.ts'
 import {alApron} from './arts-plan.ts'
@@ -25,6 +26,15 @@ import {driveGround} from './tatham-drive.ts'
 import {bindLawn,displacement} from './things/wind-field/lawn.ts'
 
 const beds=new WeakMap<Physics,Ring[]>()
+// A bound turf plants its own blades. Until it releases its run, no clump
+// grows there. Everything else about the meadow and lawnAt stays the same.
+type Claim=(x:number,z:number)=>boolean
+const claims=new WeakMap<Graphics,Claim>()
+export function claimLawn(gfx:Graphics,owns:Claim){
+  if(claims.has(gfx))throw Error('Lawn already claimed')
+  claims.set(gfx,owns)
+  return ()=>{if(claims.get(gfx)===owns)claims.delete(gfx)}
+}
 export function lawnAt(phys:Physics,x:number,z:number){
   if(larchPaving(x,z,.28)||oldPostApron(x,z,.28)||amosApron(x,z)||roslinSurface(x,z)||pommelSurface(x,z)||dietzSurface(x,z)||princessSurface(x,z))return false
   const ground=phys.plan.terrain,drive=driveGround(x,z),court=drive||courtGround(x,z)
@@ -80,10 +90,17 @@ export async function meadow(phys:Physics,gfx:Graphics,mobile:boolean){
   const size=Math.ceil((radius+5)/step),mesh=new T.InstancedMesh(geometry,mat,(size*2+1)**2)
   mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.count=0
   const ground=phys.plan.terrain
-  const fill=grassPatch(mesh,size,step,(x,z)=>lawnAt(phys,x,z)?ground.finished(x,z):undefined)
+  const fill=grassPatch(mesh,size,step,(x,z)=>grows(x,z)&&lawnAt(phys,x,z)?ground.finished(x,z):undefined)
+  // A sparse lawn keeps every second clump of the full one, in the same place.
+  let share=graphicsDetail().grass
+  const grows=(x:number,z:number)=>!claim?.(x,z)&&(share==='full'||share==='sparse'&&!((Math.floor(x/step)+Math.floor(z/step))&1))
+  let claim:Claim|undefined
   let revision:number|undefined,original:boolean|undefined
   function update(x:number,z:number,force=false,stream=false){
-    const surface=ground.surfaces
+    const surface=ground.surfaces,{grass}=graphicsDetail()
+    if(grass!==share){share=grass;force=true}
+    const owner=claims.get(gfx)
+    if(owner!==claim){claim=owner;force=true}
     fill(x,z,force||surface?.revision!==revision||surface?.original!==original,stream)
     revision=surface?.revision;original=surface?.original
   }

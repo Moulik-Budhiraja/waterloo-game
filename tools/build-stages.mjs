@@ -32,8 +32,9 @@ export const stages={
   },
   streaming:{
     when:['tools/things/world-streaming/pack.mjs'],
-    entries:['tools/things/world-streaming/pack.mjs','tools/things/building-classification/pages.mjs'],
-    data:['src/things/building-classification/thing.ts'],
+    // The world packer also packs the walking routes, so it needs their inputs.
+    entries:['tools/things/world-streaming/pack.mjs','tools/things/building-classification/pages.mjs','src/things/navigation/worker.ts'],
+    data:['src/things/building-classification/thing.ts','tools/things/navigation/roads.json'],
     async run({out}){
       const {version}=(await import('./things/world-streaming/pack.mjs')).pack(out)
       // Population and ground changes also change the world version. Bind the

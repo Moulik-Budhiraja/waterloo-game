@@ -5,7 +5,8 @@ The walk covers a 1.3 km radius around Dana Porter Library and continues farther
 ## Ground and buildings
 
 - © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The campus data includes streets, footways, building outlines, entrances, indoor rooms, water, amenities and trees derived from OpenStreetMap under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). The derived database is in the game's campus data.
-- [Natural Resources Canada, High Resolution Digital Elevation Model](https://open.canada.ca/data/en/dataset/957782bf-847c-4644-a757-e383c0057995) supplies terrain heights. Contains information licensed under the [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada).
+- [Natural Resources Canada, High Resolution Digital Elevation Model](https://open.canada.ca/data/en/dataset/957782bf-847c-4644-a757-e383c0057995) supplies terrain heights. Contains information licensed under the [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada). The heights match its 2014 Waterloo survey.
+- The [Ontario Digital Terrain Model (Lidar-Derived)](https://www.arcgis.com/home/item.html?id=776819a7a0de42f3b75e40527cc36a0a), flown over campus in spring 2018, is kept beside those heights as dated evidence. It does not move the ground yet. Contains information licensed under the [Open Government Licence – Ontario](https://www.ontario.ca/page/open-government-licence-ontario).
 - City of Waterloo [current aerial images](https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Current/MapServer) and [building footprints](https://gis.waterloo.ca/maps/rest/services/Public/Public_Base/MapServer/3) help locate shop rows, parking, roof breaks and paths. Facades and interiors are game geometry. Photos serve as visual references.
 - The [University of Waterloo receptacle sheet](https://uwaterloo.ca/plant-operations/sites/default/files/uploads/documents/waste-receptacle-models-aug-2026.pdf), August 2026, gives the size of the three-stream outdoor waste station. Dated photos in the [bike rack inventory](https://services5.arcgis.com/z87D0RdgTttiUQbV/arcgis/rest/services/Bike_RackDatav2/FeatureServer/0) show it in place. The station north of Physics is identified from its footprint in the aerials. The lid hinge, bags and interior are inferred.
 
@@ -77,6 +78,10 @@ The game uses short edited, equalized loops and individual footfalls from these 
 - [lastraindrop, university cafeteria](https://freesound.org/people/lastraindrop/sounds/717748/)
 - [kentspublicdomain, creek](https://freesound.org/people/kentspublicdomain/sounds/325182/)
 - [Fantozzi and qubodup, grass, sand and stone footsteps](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone)
+
+The drill press at the PSE project shop uses short edited passages from one CC BY 4.0 recording of a geared head press.
+
+- [Work With Sounds / Werstas, IMA IG 30-8 drill press](https://commons.wikimedia.org/wiki/File:WWS_IMAGearedHeadDrillPress.ogg), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
 ## North campus sports facilities
 

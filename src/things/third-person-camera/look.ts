@@ -36,6 +36,8 @@ export class Look {
   pitch=new Axis()
   time=0
   reduced=false
+  // The player's own choice of an unsmoothed view.
+  direct=false
   private carry=0
   private horizontal=0
   private vertical=0
@@ -44,8 +46,9 @@ export class Look {
   reset(a:number,b:number){this.yaw.reset(a);this.pitch.reset(b);this.carry=0}
   change(a:number,b:number){
     if(!Number.isFinite(a+b))return
-    this.yaw.step(this.yaw.command+a,this.time,this.reduced)
-    this.pitch.step(Math.max(-.38,Math.min(1.22,this.pitch.command+b)),this.time,this.reduced)
+    const plain=this.reduced||this.direct
+    this.yaw.step(this.yaw.command+a,this.time,plain)
+    this.pitch.step(Math.max(-.38,Math.min(1.22,this.pitch.command+b)),this.time,plain)
   }
   advance(dt:number,x:number,y:number){
     if(!(dt>0&&Number.isFinite(dt)))return

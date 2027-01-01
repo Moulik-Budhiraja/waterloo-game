@@ -136,7 +136,19 @@ type Stream={
 // The player rows, including the corresponding glass, stay untouched.
 type ShadowDraw=(light:T.DirectionalLight,render:()=>void)=>void
 const additional=new WeakMap<T.Scene,{renderer:T.WebGLRenderer,draw:ShadowDraw}>()
+// A feature that picks its own rows hears about this pass before it draws.
+type Follow=(light:T.DirectionalLight)=>void
+const followers=new WeakMap<T.Scene,Set<Follow>>()
+export function onShadow(world:T.Scene,fn:Follow){
+  const set=followers.get(world)??new Set()
+  followers.set(world,set);set.add(fn)
+  return ()=>{set.delete(fn)}
+}
+// A pass that draws the player's list again goes around the mesh's own hooks.
+// It asks here for the rows to draw, then puts the full set back.
+export const ownRows=new WeakMap<T.Object3D,(camera:T.Camera)=>()=>void>()
 export function shadowInstances(renderer:T.WebGLRenderer,world:T.Scene,light:T.DirectionalLight,render:()=>void){
+  for(const fn of followers.get(world)??[])fn(light)
   const pass=additional.get(world)
   if(pass?.renderer===renderer)return pass.draw(light,render)
   render()

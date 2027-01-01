@@ -30,7 +30,7 @@ export default {
     const phone=ctx.city.panel,bindings=providers(),game=node('game')
     const mounted=[...body.querySelectorAll<HTMLElement>('[data-ui-body]')]
     parts.push(phone,...mounted)
-    let modal:Entry|undefined,panel:HTMLElement|undefined,opener:HTMLElement|null=null
+    let modal:Entry|undefined,panel:HTMLElement|undefined,opener:HTMLElement|null=null,pointed:HTMLElement|null=null
     const thumbs=[node('stick'),node('jump')],under=[node('place'),node('map')]
     const qa=['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
     const logs:unknown[]=[],events=queue(),inert=new Set<HTMLElement>()
@@ -48,10 +48,12 @@ export default {
       for(const [k,v] of [...reserved].sort())occupied[k]={...v}
       for(const [k,v] of entries)if(v.node&&v.node.style.visibility!=='hidden')occupied[k]=rect(v.node)
       const edge=rect(node('pause')),left=rect(node('place')).x
+      // The player may switch the small map off. Its corner still anchors the readouts.
+      const map=node('map'),off=body.classList.contains('hide-map')&&!map.classList.contains('ui-covered')&&getComputedStyle(map.parentElement!).visibility==='visible'
       const owner=lift!.visible?'lift':body.classList.contains('paused')?'map':ctx.city.open?'phone':modal?.owner??active?.owner??'play'
       return {owner,page:lift!.visible?'stops':owner==='map'?(node('weather').hidden?'map':'weather'):modal?.def.id??(ctx.city.open?phone.dataset.page??phone.getAttribute('aria-label')!:active?.def.id??owner),revision,
         focus:focus()?.dataset.control??focus()?.dataset.stop??focus()?.dataset.place??focus()?.id??'',device,capture:panel||lift!.visible||owner==='map'?'blocking':'controls',
-        safe:fixed?.safe?{...fixed.safe}:{x:left,y:edge.y,width:Math.max(0,edge.x+edge.width-left),height:innerHeight-edge.y*2},occupied}
+        safe:fixed?.safe?{...fixed.safe}:{x:left,y:edge.y,width:Math.max(0,edge.x+edge.width-left),height:innerHeight-edge.y*2},occupied,radar:occupied.map??(off&&rect(map).width?rect(map):undefined)}
     }
     function emit(type:string){
       const n={type,serial:++serial,snapshot:read()}
@@ -83,7 +85,7 @@ export default {
       }
       const displays=[...entries].filter(([,v])=>v.node&&!v.def.container&&v.def.capture!=='blocking').sort(([a],[b])=>a<b?-1:1)
       if(displays.length){
-        const {safe,occupied}=read()
+        const {safe,occupied,radar}=read()
         for(const [k] of displays)delete occupied[k]
         const primary=document.getElementById('primary')
         if(primary?.offsetWidth&&displays.some(([,v])=>v.def.slot==='caption'))occupied.primary=rect(primary)
@@ -91,15 +93,15 @@ export default {
         const taken=[...Object.values(occupied),centre]
         const sizes=displays.map(([,entry])=>rect(entry.node!))
         const placements=displays.map(([,entry],i)=>{
-          if(!occupied.map||lift!.visible||panel||body.matches('.paused,.flying'))return
+          if(!radar||lift!.visible||panel||body.matches('.paused,.flying'))return
           const action=occupied.act??occupied.primary??{x:0,y:innerHeight-44,width:0,height:0}
-          let dest=position(entry.def.slot,sizes[i],safe,taken,occupied.map,action)
+          let dest=position(entry.def.slot,sizes[i],safe,taken,radar,action)
           if(!dest&&entry.def.slot==='caption'){
             // At large subtitle sizes the clear strip can span the camera centre.
             // Keep every measured control clear even when the usual gap won't fit.
             const controls=taken.filter(r=>r!==centre)
             for(const gap of [8,4,2,1,0]){
-              dest=position('caption',sizes[i],safe,controls,occupied.map,action,gap)
+              dest=position('caption',sizes[i],safe,controls,radar,action,gap)
               if(dest)break
             }
           }
@@ -230,7 +232,8 @@ export default {
       invalidate()
       if(next){
         if(opening){
-          opener=focus()
+          // A mouse click leaves focus on its button, where it would take Space from jumping.
+          opener=focus()===pointed?null:focus()
           clear()
           for(const n of [...game.children,...body.children]){
             if(n instanceof HTMLElement&&!n.contains(next)&&!n.inert){n.inert=true;inert.add(n)}
@@ -493,8 +496,9 @@ export default {
         !campus.active()&&e.code!=='Escape'&&e.code!=='Tab'&&e.target instanceof HTMLElement&&e.target.closest('input,textarea,[contenteditable=true]')){
         e.stopImmediatePropagation();return
       }
+      if(e.code==='Tab'||nativeActivation(menuKey(e)))pointed=null
       if(device!=='keyboard'){device='keyboard';emit('device')}
-      if(e.code==='Space'&&!e.repeat&&e.target instanceof HTMLButtonElement&&(e.target===prompt||dialog.contains(e.target)||panel?.contains(e.target)||campus.owns(e.target))){
+      if(e.code==='Space'&&!e.repeat&&e.target instanceof HTMLButtonElement&&(e.target===prompt||dialog.contains(e.target)||panel?.contains(e.target)||campus.owns(e.target)||owned(e.target))){
         space=e.target
         space.classList.add('ui-held')
       }
@@ -567,6 +571,7 @@ export default {
     window.addEventListener('pointerdown',e=>{
       log(e)
       if(device!==e.pointerType){device=e.pointerType;emit('device')}
+      pointed=target(e)
       dismissed.delete(e.pointerId)
       if(e.pointerType==='mouse')dismissingMouse=undefined
       presses.delete(e.pointerId)

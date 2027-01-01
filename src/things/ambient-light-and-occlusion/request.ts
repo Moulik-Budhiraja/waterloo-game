@@ -1,3 +1,4 @@
+import {versioned} from '../../asset-versions.ts'
 import {names,revision} from './source.ts'
 import type {Point} from './index.ts'
 import {maxParts} from './overlap.ts'
@@ -16,7 +17,7 @@ type Names=ReturnType<typeof names>
 type History={worker?:undefined,job:-1,source:Names,seed:Seed,field:WeakRef<Uint16Array>}
 type Lease={worker:Worker,job:number,source?:Names,history?:History}|History
 
-const launch=()=>new Worker('/assets/things/ambient-light-and-occlusion/worker.js',{type:'module'})
+const launch=()=>new Worker(versioned('/assets/things/ambient-light-and-occlusion/worker.js'),{type:'module'})
 const failed=(e:ErrorEvent)=>Error(e.message||'Surface worker failed')
 const invalid=()=>Error('Invalid surface page')
 

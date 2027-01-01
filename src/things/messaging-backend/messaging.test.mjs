@@ -8,6 +8,8 @@ import {links} from '../game-clock/live.ts'
 import {start as homeStart,clock as homeClock,action as homeAction} from '../../household.ts'
 import {CityState} from '../../city-state.ts'
 import {roster,shiftPage} from '../../shifts.ts'
+import {begin,decided} from '../email-and-notices/journal.ts'
+import {shifts} from '../email-and-notices/senders.ts'
 import {messaging,accepts,pair} from './index.ts'
 import {fixture} from '../phone-network-and-numbers/fixture.ts'
 import {network} from '../phone-network-and-numbers/network.ts'
@@ -466,6 +468,32 @@ test('a structured acceptance reserves the actual till with no wages or second s
   assert.equal(x.s.plan(A,1).seats[0].status,'booked')
   assert.equal(x.s.respond(answer).status,'duplicate')
   assert.equal(c.data.cash,45);next.stop()
+},{grants:false}))
+
+for(const from of ['offer','vacancy'])test(`a shift accepted by text from ${from} leaves no letter saying it lapsed`,()=>trial(x=>{
+  let bytes=null
+  const c=new CityState({getItem:()=>bytes,setItem:(_,value)=>{bytes=value}})
+  const l=x.clock.now(),lead=x.r.role('staff','lead','Shift lead','shop',9000000001)
+  x.r.alias(9000000001,lead);x.phone.sync()
+  begin(c.data)
+  c.data.employment={...roster(l.dayKey,1023),phase:'finished',modules:3,available:true}
+  const press=label=>{
+    const {day,minute}=c.data.employment,{choices}=shiftPage(c,{day,minute,here:false,busy:false,people:town.people})
+    ;[...choices].find(([name])=>label.test(name))[1]()
+  }
+  press(/tomorrow/i)
+  const s=c.data.employment
+  if(from==='offer'){press(/Offer to cover/);decided(c.data,'vacancy')}
+  assert.equal(s.phase,from)
+  const binding=liveSources({state:c,workers:town.people},homeStart({...l,minute:1023},town),x.r,x.phone,x.clock).bind(x.s)
+  x.exchange('trade',lead,A);binding.update();x.advance(3604)
+  x.issue('read',{message:1},'committed',A,lead)
+  x.issue('respond',{decision:'accept',parent:1},'committed',A,lead)
+  assert.equal(s.phase,'booked')
+  const late=shifts({data:()=>c.data,now:()=>x.clock.boundary(new Date(s.day*86400000).toISOString().slice(0,10),900)})
+  assert.deepEqual(late.replay().map(f=>late.status(f).state),from==='offer'?['accepted']:[])
+  assert.deepEqual(JSON.parse(bytes).notices,c.data.notices)
+  binding.stop()
 },{grants:false}))
 
 test('typed consent and impossible terms cannot produce a booking',()=>trial(x=>{

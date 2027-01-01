@@ -14,7 +14,7 @@ export type Receipt={event:string,producer:string,serial:number,key:string,revis
 export type Turn={actor:string,message:number,due:number,opening?:number,start?:number,stage?:'reserved'|'typing'|'ready'}
 export type State={cursor:number,revision:number,lines:Line[],drafts:{actor:string,to:string,body:string,parent?:number}[],receipts:Receipt[],
   turns:Turn[],plans:Plan[],effects:Effect[],groups:Channel[],topics:Opening[],voices:Cursors}
-export const question=(l:Line)=>!!l.offer||l.action?.decision==='cancel'||['preference','location','collection','attendance','chore','shift','invite','handoff','offer'].includes(l.intent)
+export const question=(l:Line)=>!!l.offer||l.action?.decision==='cancel'||['preference','location','collection','attendance','chore','shift','invite','handoff','offer','attention'].includes(l.intent)
 export const legs=(l:Line)=>l.legs??[l]
 const byEndpoint=new WeakMap<Line,Map<string,Leg>>()
 export function recipient(l:Line,a:string){

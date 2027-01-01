@@ -8,7 +8,7 @@ import {setTimeout as delay} from 'node:timers/promises'
 
 const script=JSON.parse(readFileSync('package.json')).scripts.test
 const reporter='--test-reporter=./tools/world/test-reporter.mjs'
-assert.equal(script.replace(reporter+' ',''),'node --test --test-concurrency=3 tests/*.test.mjs')
+assert(script.replace(reporter+' ','').startsWith('node --test --test-concurrency=3 tests/*.test.mjs '))
 const selection=()=>readdirSync('tests').filter(name=>name.endsWith('.test.mjs'))
 const before=selection()
 const scratch=mkdtempSync(join(resolve(process.argv[2]),'trace-'))
@@ -21,7 +21,9 @@ function alive(pid){
 async function run(kind,signal,control=false){
  const cwd=join(scratch,(signal??kind)+(control?'-baseline':''))
  mkdirSync(join(cwd,'tests'),{recursive:true})
- symlinkSync(resolve('tools'),join(cwd,'tools'))
+ // Link only the reporter, or the script would find the game's tests in tools.
+ mkdirSync(join(cwd,'tools','world'),{recursive:true})
+ symlinkSync(resolve('tools/world/test-reporter.mjs'),join(cwd,'tools','world','test-reporter.mjs'))
  const body={
   clean:'await new Promise(resolve=>setTimeout(resolve,400))',
   assertion:'assert.fail("fixture assertion")',
@@ -37,7 +39,7 @@ async function run(kind,signal,control=false){
   ${body}
  })`)
  writeFileSync(join(cwd,'tests','excluded.mjs'),'throw Error("wrong discovery")')
- const args=script.split(' ').slice(1).filter(arg=>!control||arg!==reporter)
+ const args=script.replaceAll('"','').split(' ').slice(1).filter(arg=>!control||arg!==reporter)
  const child=spawn(process.execPath,args,{cwd,env,timeout:15000})
  const closed=once(child,'close')
  let out='',err=''
