@@ -93,9 +93,11 @@ export class CityState {
   private damaged?:{raw:string,copied:boolean}
   replaceDamaged(cashKept:boolean){
     if(!this.damaged)return
-    const {raw,copied}=this.damaged,city=copied?'restored':cashKept?'restarted':'lost'
-    // Saved with the city until the player has been told.
-    const text=JSON.stringify({...this.data,repaired:{city}})
+    const {raw,copied}=this.damaged
+    // Saved with the city until the player has been told. The copy can hold an
+    // earlier notice about the wallet that they never saw.
+    const repaired:Save['repaired']={...this.data.repaired,city:copied?'restored':cashKept?'restarted':'lost'}
+    const text=JSON.stringify({...this.data,repaired})
     try{
       if(this.store!.getItem(key)!==raw||!keepAside(this.store!,key,raw))return
       this.store!.setItem(key,text)
@@ -103,14 +105,19 @@ export class CityState {
     this.damaged=undefined
     this.lastCity={text}
     this.invalidWallet=false
-    this.data.repaired={city}
+    this.data.repaired=repaired
   }
   // A reopened wallet numbers its payments from the start. Forget the old
   // count on disk too, or every later save would look older than the city.
+  // False when another tab got there first, so this page's city is out of date.
   walletReopened(){
+    try{
+      if(!this.lastCity||(this.store?.getItem(key)??null)!==this.lastCity.text)return false
+    }catch{return false}
     delete this.data.paymentSequence
-    if(this.lastCity)this.lastCity.sequence=0
+    this.lastCity.sequence=0
     this.save()
+    return true
   }
   residents?:{
     flush:()=>void

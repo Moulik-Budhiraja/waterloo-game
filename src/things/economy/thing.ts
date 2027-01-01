@@ -28,10 +28,13 @@ export function connect(ctx:Context,policy:Policy){
   // A wallet this build cannot read, such as a newer one, may still answer for
   // the cash, so a damaged city file waits for it.
   const found=store.snapshot(id,'status').status
-  if(policy.city&&(ctx.saved||found==='empty'||found==='corrupt'))city.replaceDamaged(!!ctx.saved)
+  // Both repairs take the player's goods from the inventory. They wait for a
+  // later load if a newer game saved it, or it could not be read just now.
+  const ready=!!policy.city&&!['newer','unavailable'].includes(store.snapshot('inventory-and-ownership','status').status)
+  if(ready&&(ctx.saved||found==='empty'||found==='corrupt'))city.replaceDamaged(!!ctx.saved)
   // An unreadable wallet can be opened again from the balance and fines that
   // the city last saved. Its own bytes are kept aside first.
-  const reopened=!!policy.city&&found==='corrupt'&&opening(city).valid&&store.setAside(id)
+  const reopened=ready&&found==='corrupt'&&opening(city).valid&&store.setAside(id)
   // Goods that the inventory holds against a wallet receipt.
   const held=()=>((store.snapshot('inventory-and-ownership').record?.data as InventoryData)?.entries??[])
     .flatMap(e=>'request' in e&&e.request.receipt===id?[e.request]:[])
@@ -43,7 +46,7 @@ export function connect(ctx:Context,policy:Policy){
   const live=()=>ctx.signal.throwIfAborted()
   let ledger=new Ledger(ctx.saved as Data|undefined)
   const legacy=policy.city&&durability==='empty'?opening(city):undefined
-  const protectedRead=!ctx.saved&&durability!=='empty'||legacy?.valid===false
+  let protectedRead=!ctx.saved&&durability!=='empty'||legacy?.valid===false
   if(!protectedRead&&durability==='empty'){
     const openings=new Map<string,number>([[capital,0],[cash,legacy?.money??4500],[bank,0],...policy.seed])
     let serial=0
@@ -51,10 +54,15 @@ export function connect(ctx:Context,policy:Policy){
       actor:'world',reason:reopened?'reopening':'opening',place:'offsite',instant,id,cents}},()=>true)
   }
   if(legacy?.valid&&legacy.owed)batch(ledger,policy.instant).issue('import',legacy.owed)
+  const first=ledger.lookup('opening',1)
+  const since=typeof first!=='string'&&first.request.input.reason==='reopening'?first.request.input.instant/60000:-Infinity
   // The player hears about the wallet too, unless everything was lost with it.
-  if(reopened&&city.data.repaired?.city!=='lost')city.data.repaired={...city.data.repaired,wallet:true}
-  // The tab can close before the city saves against a reopened wallet.
-  if(policy.city&&!protectedRead&&(reopened||(city.data.paymentSequence??0)>ledger.sequence))city.walletReopened()
+  // A city that starts over can have lost that notice before it was seen.
+  const told=policy.city?city.data.repaired?.city:undefined
+  if(reopened&&told!=='lost'||since>-Infinity&&told==='restarted')city.data.repaired={...city.data.repaired,wallet:true}
+  // The tab can close before the city saves against a reopened wallet. If
+  // another tab repaired it first, this page leaves both files to that one.
+  if(policy.city&&!protectedRead&&(reopened||(city.data.paymentSequence??0)>ledger.sequence)&&!city.walletReopened())protectedRead=true
   const listeners=new Map<string,Set<Listener>>()
   function emit(receipt?:Receipt){
     const targets=new Set(receipt?.entries.map(e=>owner(e.id))??listeners.keys())
@@ -121,8 +129,6 @@ export function connect(ctx:Context,policy:Policy){
   const deliveries=()=>[...ledger.bySequence.values()].flatMap(r=>deliveryOf(r)??[])
   let awaiting=durability==='pending'||durability==='unavailable'
   let reserving=false
-  const first=ledger.lookup('opening',1)
-  const since=typeof first!=='string'&&first.request.input.reason==='reopening'?first.request.input.instant/60000:-Infinity
   function reconcile(){
     const terms=deliveries()
     const prior=terms.length&&since===-Infinity?[]:held()
@@ -405,6 +411,7 @@ export function connect(ctx:Context,policy:Policy){
     }
   }
   return {service,update(){
+    if(protectedRead)return
     // Until this is stored the next load would find the damaged wallet again.
     if(reopened&&durability==='empty')ctx.checkpoint()
     if(!periods.active()&&ledger.book.plans.size)periods.advance(now())

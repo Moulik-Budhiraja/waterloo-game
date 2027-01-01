@@ -55,6 +55,8 @@ export function allocate(d:Debt,main:string,cents:number){
 
 type Close={h:Holder,at:number,cents:number,row:Accrual}
 const producer=(a:Accrual)=>'banking-and-cards/close/'+a.person+'/'+a.kind
+/** False for closes posted to a wallet that was lost. Its replacement counts from the start. */
+export const posted=(economy:Economy,a:Accrual)=>!a.serial||economy.receipt(producer(a),a.serial)!=='missing'
 /** The last close this receipt recorded, if it is one. */
 export function closed(economy:Economy,a:Accrual):Accrual|undefined{
   const r=economy.receipt(producer(a),a.serial+1)
