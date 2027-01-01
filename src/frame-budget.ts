@@ -21,6 +21,25 @@ export function renderSettings(level:number,width:number,height:number,dpr:numbe
   return {output,scale:ratio/output,samples:level===0?(mobile?2:4):0,shadow:mobile?1536:shadow}
 }
 
+// The player's own limit on frames a second. 0 draws every one the screen asks for.
+export class Pace {
+  private due=0
+  private rate=0
+  get limit(){return this.rate}
+  set limit(rate:number){this.rate=rate;this.due=0}
+  // Turns are counted from the last one due, so an uneven screen still
+  // averages the chosen rate. A little early counts, or a steady one would miss.
+  ready(now:number){
+    if(!this.rate)return true
+    if(now<this.due-4)return false
+    const step=1000/this.rate
+    this.due=Math.max(this.due,now-step)+step
+    return true
+  }
+  // A chosen rate below 60 is not a slow machine.
+  cost(delta:number){return this.rate&&this.rate<60?delta*this.rate/60:delta}
+}
+
 // At vsync the frame interval alone can't tell us how much GPU time is
 // available. Sample occasionally while below full quality, without waiting.
 export function drawTimer(context:WebGLRenderingContext|WebGL2RenderingContext){
@@ -70,8 +89,10 @@ export class FrameBudget {
   private shadowAt=-Infinity
   // The player's graphics quality is the best level that recovery can reach.
   floor:number
-  // Frames that share one sun shadow map at a reduced quality.
+  // Frames that share one sun shadow map at a reduced quality. The player can
+  // also ask for a fresh one every time.
   every=1
+  fresh=false
   constructor(width=0,height=0,dpr=1,mobile=false,floor=0){
     // On large displays, reallocating a full multisampled scene just as
     // the loading screen fades can stall the first visible frames. Start
@@ -91,7 +112,7 @@ export class FrameBudget {
   // for one 60 Hz frame, but never after a stall, a resize or a new arrival.
   // The contact pass continues to use the current frame's depth every time.
   refreshShadow(now:number,hasMap:boolean){
-    if(this.level>=2&&hasMap&&now>this.shadowAt&&now-this.shadowAt<25)return false
+    if(this.level>=2&&!this.fresh&&hasMap&&now>this.shadowAt&&now-this.shadowAt<25)return false
     // The lamps update on the other frame. A stall never holds an old shadow.
     if(hasMap&&this.frame%this.every!==this.every-1&&now>this.shadowAt&&now-this.shadowAt<100)return false
     this.shadowAt=now

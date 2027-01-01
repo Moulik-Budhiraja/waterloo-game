@@ -1,5 +1,5 @@
 import {consumers,type Attachment,type ConsumerName,type Consumer} from './consumers.ts'
-import {register,terms,fromTopic,display,type Offer,type Terms,type Travel,type Action,type Decision,type Owner,type Attendance} from './plans.ts'
+import {arrived,register,terms,fromTopic,display,type Offer,type Terms,type Travel,type Action,type Decision,type Owner,type Attendance} from './plans.ts'
 import type {GameClock} from '../game-clock/index.ts'
 import type {Residents} from '../resident-model/index.ts'
 import type {Relationships} from '../relationships/index.ts'
@@ -26,6 +26,8 @@ type Source=Owner&{
   introduction?:(key:string,actor:string)=>boolean
   preference?:(actor:string)=>string|undefined
   unmatch?:(key:string,actor:string)=>void
+  // Whether a text this owner answers for may reach one of these two from the other.
+  adults?:(a:string,b:string)=>boolean
   current:(fact:Topic,t:number)=>boolean,answer?:Access['answer'],
   subscribe:(publish:(fact:Topic)=>void)=>()=>void}
 type Result={status:string,receipt?:State['receipts'][number]}
@@ -77,7 +79,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     for(const a of who)if(visible(l,a))emit(type,l,a)
     const provider=agenda.owners.get(p.terms.owner)
     // A subscriber failure must not roll back a confirmed reservation.
-    try{provider?.changed?.(structuredClone(p))}catch{/* The owner can recover by key. */}
+    try{provider?.changed?.(structuredClone(p),d.cursor)}catch{/* The owner can recover by key. */}
   },(p,guest)=>{
     const l=d.lines[p.id-1],s=p.terms
     const fact:Topic={kind:'attendance',plan:p.id,guest,speaker:p.host,source:id,key:JSON.stringify([p.id,guest]),
@@ -189,9 +191,25 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     for(const x of legs(l))x.closed='failed'
     emit('failed',l,l.from)
   }
+  // The plan a text is about: one it offers, acts on or answers.
+  const about=(l:Line)=>l.offer??(l.action?agenda.plans.get(l.action.id)?.terms:l.parent?d.lines[l.parent-1].offer:undefined)
+  // Owners attach after their conversations are restored. Until then nobody
+  // can answer, deliver or retire a social invitation on their behalf, and
+  // whatever was said about one waits for them. Shifts and chores stand without
+  // an owner's permission.
+  const unattached=(o?:Offer&{kind?:Terms['kind']},until=o?.deadline??o?.start??0)=>!!o?.owner&&o.owner!==id&&(o.kind??'social')==='social'&&
+    !sources.has(o.owner)&&d.cursor<until
+  // A partner's own words, and a question about somebody's date, are only
+  // theirs to send while the owner says the two are still together.
+  function voucher(f?:Topic){
+    const owner=f?.kind==='attention'||f?.kind==='parting'?f.source:
+      f?.kind==='attendance'&&f.plan?agenda.plans.get(f.plan)?.terms.owner:undefined
+    return owner===id?undefined:owner
+  }
+  const unvouched=(f?:Topic)=>{const owner=voucher(f);return owner!==undefined&&!sources.has(owner)}
   function awaitingOwner(l:Line){
     const g=channels.get(l.to)
-    return g?.kind==='match'&&!g.closed&&!sources.has(g.owner)
+    return unvouched(topicOf(l))||g?.kind==='match'&&!g.closed&&!sources.has(g.owner)||unattached(about(l),l.offer?undefined:Infinity)
   }
   function transmit(l:Line){
     if(awaitingOwner(l))return
@@ -208,6 +226,8 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
       if(!person(author))return
       if(!route||route.closed||!authorised(l,route))return fail(l)
     }
+    // An answer may outlive the question it settles, but not either person's age.
+    const adults=sources.get(voucher(f)??about(l)?.owner??'')?.adults
     const ready:Leg[]=[]
     let waiting=false
     for(const x of legs(l)){
@@ -215,7 +235,8 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
       if(!person(x.to)){waiting=true;continue}
       const offer=l.offer??(l.action?agenda.plans.get(l.action.id)?.terms:undefined)
       const host=l.offer?l.from:l.action?agenda.plans.get(l.action.id)?.host:undefined
-      if(!authorised(l,x)||l.attachment&&(!apps.permits(l.from,l.attachment)||!apps.permits(x.to,l.attachment))||offer&&host&&!agenda.authorized(offer,host,l.offer?x.to:l.action!.guest)||allowedNow&&!allowedNow.has(x.to)){
+      if(!authorised(l,x)||l.attachment&&(!apps.permits(l.from,l.attachment)||!apps.permits(x.to,l.attachment))||offer&&host&&!agenda.authorized(offer,host,l.offer?x.to:l.action!.guest)||allowedNow&&!allowedNow.has(x.to)||
+        x.delivered===undefined&&(adults?.(l.from,x.to)===false||!l.parent&&voucher(f)&&!current(l.topic!))){
         if(x.delivered===undefined){x.closed='failed';emit('failed',l,l.from)}
         continue
       }
@@ -337,7 +358,9 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
       if(!home||f.responsible&&f.responsible!==player&&!r.members(home).includes(f.responsible))return
     }
     if(group&&!(f.kind==='dishes'&&f.responsible)){
-      const ids=candidates.filter(b=>scoped(group,a,b)&&socialGate(b))
+      // A reciprocal match is itself the request for an invitation.
+      const matched=kind==='match'&&channels.get(group)!.owner===f.source
+      const ids=candidates.filter(b=>scoped(group,a,b)&&(matched||socialGate(b)))
       if(ids.length)return {to:group,ids}
       if(f.kind!=='shift'&&f.kind!=='social')return
     }
@@ -350,7 +373,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
   }
   function offered(i:number){
     const o=d.topics[i],f=o.fact
-    if(!current(i)||o.due>d.cursor||o.sent)return
+    if(!current(i)||o.due>d.cursor||o.sent||unvouched(f))return
     const dest=destination(f),phrase=opening(f,d.cursor,clock)
     if(!dest||!phrase)return
     if((f.kind==='social'||f.kind==='dishes')&&f.offer){
@@ -381,7 +404,8 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
   function decision(l:Line,from:string){
     const p=agenda.plans.get(l.id),f=topicOf(l)
     if(!p)return
-    const a=f?sources.get(f.source)?.answer?.(f,from,d.cursor)??access.answer?.(f,from,d.cursor)??{}:{}
+    const a=f?sources.get(f.source)?.answer?.(f,from,d.cursor)??access.answer?.(f,from,d.cursor)??{}:
+      agenda.owners.get(p.terms.owner)?.consider?.(from,p.host,structuredClone(p.terms))??{}
     if(l.language&&!languages(from).includes(l.language)&&!a.understands)return
     return agenda.decide(p,from,a,!!l.legs)
   }
@@ -448,8 +472,11 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     if(occupied(turn.actor,d.cursor))return false
     if(turn.opening!==undefined)return !!offered(turn.opening)
     const l=d.lines[turn.message-1],x=recipient(l,turn.actor)!
-    return !x.finished&&authorised(l,x)
+    return !x.finished&&authorised(l,x)&&!awaitingOwner(l)
   }
+  // A written message waiting for signal holds up the next one. A message
+  // whose owner is missing may never go, so it holds up nothing.
+  const unsent=(actor:string)=>[...pending].some(l=>l.from===actor&&l.words&&l.sent===undefined&&!awaitingOwner(l))
   function schedule(){
     const active=new Set<string>()
     d.turns=d.turns.filter(turn=>{
@@ -466,24 +493,25 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
       }
       const f=topicOf(l)
       if(active.has(actor)||readAt(l,x)>d.cursor||!free(actor,d.cursor,f))continue
-      if(question(l)&&[...pending].some(v=>v.from===actor&&v.words&&!v.sent))continue
+      if(question(l)&&unsent(actor))continue
       const wait=x.read!==undefined?duration(l,x):l.offer||!l.parent&&invitation(f)?918:1034
       choices.push({actor,rank:2,expires:f?.until??Infinity,created:l.created,key:String(l.id),
         turn:{actor,message:l.id,due:d.cursor+wait}})
     }
     for(const i of awake){
       const o=d.topics[i],f=o.fact,actor=f.speaker
+      if(unvouched(f))continue
       if(!current(i)||o.sent){
         awake.delete(i)
         if(!o.sent){o.retired=true;changed=true}
         continue
       }
-      if(o.due>d.cursor||active.has(actor)||!free(actor,d.cursor,f))continue
+      if(o.due>d.cursor||active.has(actor)||!free(actor,d.cursor,f)||f.kind==='social'&&unattached(f.offer))continue
       if(!offered(i)){
         if(f.kind==='social'){o.retired=true;awake.delete(i);changed=true}
         continue
       }
-      if([...pending].some(l=>l.from===actor&&l.sent===undefined&&l.words))continue
+      if(unsent(actor))continue
       choices.push({actor,rank:priority(f),expires:f.until,created:f.observed,key:factKey(f),
         turn:{actor,message:0,opening:i,start:d.cursor,stage:'reserved',due:d.cursor+250}})
     }
@@ -556,7 +584,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     for(const l of outbox)score(l)
     for(const i of expiring){
       const o=d.topics[i]
-      if(!o.sent||o.retired||current(i))continue
+      if(!o.sent||o.retired||unvouched(o.fact)||current(i))continue
       o.retired=true
       expiring.delete(i)
       const l=d.lines[o.sent-1]
@@ -1145,6 +1173,15 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     waypoint(a:string,message:number){
       const l=d.lines[message-1]
       return !!(auth(a)&&l?.attachment&&visible(l,a)&&apps.waypoint(a,l.attachment))
+    },
+    // For an owner with its own bookings: the journeys, both diaries, the
+    // plans it must recover, and how far one of its topics has travelled.
+    travel:access as Travel,free:agenda.available,taken:agenda.overlaps,reaches:allowed,
+    standing:(actor:string,s:Terms)=>arrived(s.point,agenda.position(actor,s,d.cursor)),
+    reserved:(name:string)=>structuredClone([...agenda.plans.values()].filter(p=>p.terms.owner===name)),
+    delivery(source:string,key:string){
+      const i=facts.get(factKey({source,key})),o=i===undefined?undefined:d.topics[i],l=o?.sent?d.lines[o.sent-1]:undefined
+      return o&&{retired:!!o.retired,sent:l?.sent,delivered:l&&legs(l)[0].delivered}
     },
     plan,attendance,roster,join:(c:Command)=>enrol(c,true),leave:(c:Command)=>enrol(c,false),topic,publish,attach,
     command,editDraft,draft:(c:Command)=>command('draft',c),send:(c:Command)=>command('send',c),read:(c:Command)=>command('read',c),

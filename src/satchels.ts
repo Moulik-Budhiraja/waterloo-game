@@ -19,13 +19,17 @@ export class Satchels {
   onDraw?:(time:number)=>void
   residentPose?:(id:number,person:Person,time:number,prepare:()=>Vector3)=>ReturnType<NonNullable<Satchels['carriedPose']>>
   carriedPose?:(id:number|undefined,time:number)=>{pos:Vector3,yaw:number,rotation:Quaternion}|undefined
-  constructor(){
+  // Zero once the model failed to load, then the play time to ask for it again.
+  private again?:number
+  constructor(){this.load()}
+  private load(){
+    this.again=undefined
     new GLTFLoader().load('/assets/satchel.glb',asset=>{
       const model=asset.scene.getObjectByName('Satchel') as Mesh
       model.material=new MeshStandardMaterial({vertexColors:true,roughness:.73})
       model.castShadow=true;model.receiveShadow=true
       this.model=model
-    })
+    },undefined,error=>{console.warn('Could not load the satchel',error);this.again=0})
   }
   next(){
     const i=this.count++
@@ -79,7 +83,14 @@ export class Satchels {
   }
   draw(p:Walker,avatar:Person,crowd:Crowd,scene:Scene,driving:boolean,blocked:boolean,
     visible:(q:{x:number,y:number,z:number})=>boolean){
-    if(!this.model)return
+    if(!this.model){
+      // There is nothing to reach for yet. Let go of the player, and leave the
+      // bag and what is in it where they are.
+      this.move=undefined
+      if(this.again===0)this.again=p.elapsed+5+5*Math.random()
+      else if(this.again!==undefined&&p.elapsed>=this.again)this.load()
+      return
+    }
     this.count=0
     const e=crowd.encounters,t=p.elapsed,m=this.move
     this.onDraw?.(t)

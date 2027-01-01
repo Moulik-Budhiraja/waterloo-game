@@ -7,7 +7,8 @@ import {action as promptText,caption} from './things/localized-text-system/contr
 import {allowed} from './things/player-activity-state/live.ts'
 import {box,load,previewStock,type Stock,shortage,shortageCaption,shortageReasons,cargo,kitchenLines,nextStop,stockOffer,counterOffer,transfer,steward,pickupSpot,customer} from './supply.ts'
 import {collisionAid} from './recovery.ts'
-import {shiftWaitRefused,mealDue,serviceNotice,shiftPage,syncShift,trainingWindow,type Workplace} from './shifts.ts'
+import {shiftWaitRefused,mealDue,payShift,serviceNotice,shiftPage,syncShift,tillCustomer,trainingWindow,wageEvent,type Workplace} from './shifts.ts'
+import {decided} from './things/email-and-notices/journal.ts'
 import {Devices} from './device-services.ts'
 import {handset,paintApps,refreshClock,type HandsetRenderer} from './handset.ts'
 import {touches} from './contact.ts'
@@ -38,7 +39,9 @@ const names=['Sedan','SUV','Hatchback','Sports car']
 
 import {exchangeContact} from './city-state.ts'
 export class Connections {
-  classifieds?:{open:()=>void,key:(e:KeyboardEvent)=>boolean,leave:()=>void}
+  classifieds?:{open:()=>void,key:(e:KeyboardEvent)=>boolean,leave:()=>void,
+    topic?:(id:number,choices:Choice[],valid:()=>boolean)=>void,tick?:(avatar:Person)=>void,presenting?:()=>boolean}
+  mail?:{options:(choices:Choice[])=>void}
   voice?:{turn:(actor:Person,line:Reference,valid:()=>boolean)=>void,advance:()=>void,close:()=>void}
   mobile?:ReturnType<typeof import('./things/phone-network-and-numbers/live.ts').mobile>
   remote(onRefusal?:(reason:Line)=>void){return this.mobile?.remote(onRefusal)??true}
@@ -109,7 +112,7 @@ export class Connections {
   combination=0
   meals=new Map<number,{type:Product,start:number,interval:number,hands:Gestures,receipt?:{point:Vector3,yaw:number}}>()
   get presentingOrder(){
-    if(this.exchange&&this.exchange.kind!=='message')return true
+    if(this.exchange&&this.exchange.kind!=='message'||this.classifieds?.presenting?.())return true
     if(this.meals.size)for(const meal of this.meals.values()){
       if(meal.receipt&&this.p.elapsed-meal.start<.34)return true
     }
@@ -129,6 +132,7 @@ export class Connections {
   counter:()=>Product|undefined
   constructor(life:Life,p:Walker,crowd:Crowd,cam:Chase,motors:Motors,scene:Scene,clear:()=>void,enabled:()=>boolean,counter:()=>Product|undefined){
     this.life=life
+    this.state.today=()=>this.workDay()
     this.p=p
     this.crowd=crowd
     this.cam=cam
@@ -140,10 +144,7 @@ export class Connections {
     this.drive=new Driving(motors.map,crowd.phys)
     life.deliveryTarget=()=>this.state.data.work?.kind==='lunch'?this.state.data.work.customer.id:undefined
     life.talk=r=>this.talk(r)
-    crowd.pickup=()=>{
-      const s=this.state.data.employment
-      if(s?.phase==='working'&&!s.served&&!mealDue(s))return s.meal?9000000021:9000000018
-    }
+    crowd.pickup=()=>tillCustomer(this.state)
     crowd.cashier=()=>{
       const s=this.state.data.employment,m=this.clock()
       if(serviceNotice(s,m)||s?.phase==='working')return
@@ -356,6 +357,7 @@ export class Connections {
       this.notify(this.state.data.item?label('connections.notice.your-bag-is-full-open-your-phone'):
         !steal&&this.state.data.cash<prices[type]?this.lunchBudget(true)??label('connections.notice.short-on-cash-check-phone-jobs'):
         steal&&!collect&&!this.state.data.custody&&this.state.property?.storage()===false?label('connections.notice.retrieve-backpack-for-take'):
+        !collect&&!this.state.data.custody&&this.state.property?.roomForOrder(type)===false?label('connections.notice.backpack-full-for-order'):
         label('shifts.response.finish-other-duties-and-free-your-hands-first'))
       return false
     }
@@ -516,8 +518,8 @@ export class Connections {
       choice(label(d.work?'phone.home.current':'phone.home.jobs'),()=>this.jobs(),{app:0}),
       choice(label('wallet-and-id-cards.account.title'),()=>this.wallet(),{app:1}),
       choice(label('phone.home.listings'),()=>this.listings(),{app:2}),
-      choice(label('phone.home.map'),()=>this.map(false),{app:3}),
-      choice(label('phone.home.weather'),()=>this.map(true),{app:4}),
+      choice(label('phone.home.map'),()=>{this.close();this.map(false)},{app:3}),
+      choice(label('phone.home.weather'),()=>{this.close();this.map(true)},{app:4}),
       choice(label('phone.home.activity'),()=>this.show(label('phone.home.activity'),historyLines(d),
         [choice(label('phone.home.back'),()=>this.phone())],'activity'),{app:5})
     ]
@@ -576,8 +578,10 @@ export class Connections {
     if(this.devices.client==='Phone'){
       this.mobile?.options(choices)
       this.projectOptions?.(choices)
+      this.mail?.options(choices)
       return this.mobile?this.mobile.open(choices,summary):this.home(summary,choices)
     }
+    this.mail?.options(choices)
     this.show(ref(this.devices.client==='Laptop'?'city.dialog.laptop':'city.dialog.computer',{amount:cents(d.cash)}),summary,choices)
   }
   wallet(){
@@ -651,9 +655,10 @@ export class Connections {
   private workplace():Workplace{
     const d=this.state.data
     const id=this.crowd.pickup()
-    const customer=id&&this.crowd.selected.find(r=>r.id===id&&r.actor?.person.group.visible&&this.near(r,2.8)&&
-      !this.crowd.encounters.active.has(r.id)&&(d.people[r.id]?.trust??0)>=0)
-    return {customer:customer?id:undefined,day:this.workDay(),minute:this.clock(),people:this.workers,here:this.atTill(),
+    const present=id&&this.crowd.selected.some(r=>r.id===id&&r.actor?.person.group.visible&&this.near(r,2.8)&&
+      !this.crowd.encounters.active.has(r.id))?id:undefined
+    const refusing=present&&(d.people[present]?.trust??0)<0?present:undefined
+    return {customer:refusing?undefined:present,refusing,day:this.workDay(),minute:this.clock(),people:this.workers,here:this.atTill(),
       inCar:!!(this.drive?.car||this.passage?.passengerCar),
       busy:!this.allows('work','work',1)||!!(d.custody||d.work||d.item||this.crowd.encounters.carrying!==undefined)}
   }
@@ -687,7 +692,8 @@ export class Connections {
       const d=this.state.data,s=d.employment!,before=s.day*1440+s.minute
       // A minute's drift can turn the displayed ten-minute wait into a missed shift.
       if(field.key==='shifts.button.wait-10-minutes'&&before!==stamp){this.refreshShift();return}
-      const undo={employment:structuredClone(s),cash:d.cash,history:d.history.slice(),historyText:d.historyText?.slice()}
+      // Once the wallet is connected it owns the cash, and the city can only read it.
+      const undo={employment:structuredClone(s),...this.state.money?{}:{cash:d.cash},history:d.history.slice(),historyText:d.historyText?.slice()}
       s.reply='';delete s.replyFields
       const original=this.panel.firstElementChild,originalPage=this.panel.dataset.page
       run()
@@ -695,13 +701,18 @@ export class Connections {
       if(changedTime){
         if(this.waitUntil){
           if(!this.waitUntil(s.day*1440+s.minute,'shift')){
+            const {employment,history,historyText}=d,wage=wageEvent(undo.employment)
             Object.assign(d,undo)
-            if(this.drive?.car)shiftWaitRefused(undo.employment,'driver')
+            // A refused wait takes back the wage with the work. If the wallet can't, keep both.
+            if(s.receipts.length>undo.employment.receipts.length&&!s.receipts.at(-1)!.due&&this.state.money&&!this.state.money.reverse(wage))
+              Object.assign(d,{employment,history,historyText})
+            else if(this.drive?.car)shiftWaitRefused(undo.employment,'driver')
             else if(this.crowd.phys?.riding||this.life?.commute?.aboard)shiftWaitRefused(undo.employment,'transit')
           }
         }else this.setMinute(s.minute)
       }
       this.crowd.next=0
+      decided(d,undo.employment.phase)
       this.state.save()
       // A wait can shut down the handset or replace even a same-named page.
       if(changedTime&&(!this.open||this.panel.dataset.page!==originalPage||this.panel.firstElementChild!==original))return
@@ -739,7 +750,7 @@ export class Connections {
     const contacts=this.stops.filter(r=>(d.people[r.id]?.trust??0)>=0)
     const choices:Choice[]=[]
     const a=contacts[d.jobs%contacts.length],b=contacts[(d.jobs+1)%contacts.length]
-    const available=(c:Contact)=>!d.people[c.id]?.lunchReceived&&(this.state.food?.canReceive(c.id)??true)
+    const available=(c:Contact)=>!this.state.lunch(c.id)&&(this.state.food?.canReceive(c.id)??true)
     const hungry=contacts.filter(available)
     const customer=hungry[d.jobs%hungry.length]
     const show=(reason?:Line)=>this.show(ref('connections.heading.courier-count-completed',{count:d.jobs}),[
@@ -912,6 +923,7 @@ export class Connections {
     this.state.save()
     if(!line)this.numbers?.topic(id,choices,()=>this.speaking(r))
     if(!line)this.dating?.topic(id,choices,()=>this.speaking(r))
+    if(!line)this.classifieds?.topic?.(id,choices,()=>this.speaking(r))
     if(!line)this.makerTopic?.(r,choices,()=>this.speaking(r),opening)
     if(readout)line=readout
     this.show(ref('connections.heading.resident',{name:literal(firstName(id)),
@@ -949,7 +961,7 @@ export class Connections {
       }
       this.close()
     }
-    const lunch=d.people[r.id]?.lunchReceived
+    const lunch=this.state.lunch(r.id)
     if(lunch&&trait.interest<.4){
       line=ref('connections.speech.lunch-received',{item:verbatim(foods[lunch])})
     }else if(stationary&&!d.work&&!d.reports&&this.state.remember(r.id).trust>=0&&r.action!=='dining'){
@@ -1232,21 +1244,28 @@ export class Connections {
         pay&&!existing&&(d.reports||d.cash<12)
       const property=this.state.property
       const missingPack=!denied&&property&&!property.storage()&&(!existing||!property.canDrive(id))
-      if(denied||missingPack){
-        this.close();this.notify(missingPack?label('connections.notice.retrieve-backpack-for-keys'):
-          d.reports?label('connections.notice.settle-reports-in-your-wallet'):label('connections.notice.car-access-costs-12'));return
+      const full=()=>!existing&&!!property?.storage()&&!property.roomForCar(id,pay)
+      const refuse=()=>this.notify(pay&&!existing&&d.reports?label('connections.notice.settle-reports-in-your-wallet'):
+        pay&&!existing&&d.cash<12?label('connections.notice.car-access-costs-12'):
+        full()?label('connections.notice.backpack-full-for-keys'):label('connections.notice.move-closer-and-try-again'))
+      if(denied||missingPack||full()){
+        this.close()
+        if(missingPack)this.notify(label('connections.notice.retrieve-backpack-for-keys'))
+        else refuse()
+        return
       }
       const evidence=theft?this.perception?.entry(c):undefined
       this.close()
       const authorize=()=>this.state.access(id,pay,theft?evidence?.()??this.witnesses():[])
       if(this.passage?.bound(c)){
-        if(selected)this.passage.start(selected,authorize,seated)
+        if(selected)this.passage.start(selected,()=>{
+          const allowed=authorize()
+          if(!allowed)refuse()
+          return allowed
+        },seated)
         return
       }
-      if(!this.boardCar(c,authorize)){
-        this.notify(d.reports?label('connections.notice.settle-reports-in-your-wallet'):label('connections.notice.car-access-costs-12'))
-        return
-      }
+      if(!this.boardCar(c,authorize)){refuse();return}
       seated()
       this.notify(!pay?d.history[0]:label('connections.notice.steer-with-wasd-or-the-stick-jump-to-brake'))
     }
@@ -1293,6 +1312,7 @@ export class Connections {
     if(batch&&(this.stockStamp?.()??this.workDay()*1440+Math.floor(this.clock()))>batch.start+batch.minute)this.stock()
     const s=this.state.data.employment
     if(s&&(s.phase==='working'||Math.floor(this.clock())>s.minute||this.workDay()>s.day))syncShift(this.state,this.workplace())
+    payShift(this.state)
     // The clock can sync the roster before this frame. Compare with the choice actually shown.
     const shown=this.shiftShown
     if(shown&&s&&this.open&&this.panel.dataset.page===shown.page&&
@@ -1326,6 +1346,7 @@ export class Connections {
   tick(dt:number,avatar:Person){
     const {life,p,drive,state,crowd}=this,d=state.data
     this.devices.tick(avatar)
+    this.classifieds?.tick?.(avatar)
     avatar.group.visible=!drive.car
     document.body.classList.toggle('driving',!!drive.car)
     for(const [id,meal] of this.meals){
@@ -1333,7 +1354,8 @@ export class Connections {
       const elapsed=p.elapsed-start
       const paused=crowd.encounters.active.has(id)||(crowd.flee.get(id)??0)>p.elapsed
       const receiving=meal.receipt&&elapsed<.65
-      const eating=state.food?.meal(id,dt,!receiving&&!paused&&!!r?.actor?.person.group.visible)
+      // A customer left alone still finishes, or they could never take another lunch.
+      const eating=state.food?.meal(id,dt,!receiving&&!paused)
       const left=eating?.left??portions[type]-Math.floor(elapsed/interval)
       const held=hands.held
       if(held)held.visible=false
@@ -1451,6 +1473,19 @@ export class Connections {
         this.close()
       }
     }
+    this.warnUnsaved()
     this.refreshHint()
+  }
+  private unsavedSince?:number
+  private unsavedWarning?:string
+  // The game stays playable when a save is refused, so say that it will not
+  // last. Let any notice on screen finish, then try once more first.
+  private warnUnsaved(){
+    const {unsaved}=this.state,now=this.p.elapsed
+    if(!unsaved){this.unsavedSince=this.unsavedWarning=undefined;return}
+    this.unsavedSince??=now
+    if(this.unsavedWarning===unsaved||now-this.unsavedSince<1||this.until>now||this.open||this.state.save())return
+    this.unsavedWarning=this.state.unsaved
+    this.notify(label(this.unsavedWarning==='conflict'?'connections.notice.save-conflict':'connections.notice.save-failed'))
   }
 }

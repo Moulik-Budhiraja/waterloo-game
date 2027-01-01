@@ -77,15 +77,15 @@ export function galleryCase(r:Room,x:number,z:number,w:number,a:number,id:number
       }
     }
     if(uv){
-      m.box(.202,.735,.338,.388,.175,.046,ink,STEEL)
-      m.tube([.02,.735,.351],[.02,.735,.394],.057,.048,0xd23321,12)
+      m.box(.202,.8,.338,.388,.175,.046,ink,STEEL)
+      m.tube([.02,.8,.351],[.02,.8,.394],.057,.048,0xd23321,12)
     }
   })
   const [u,v]=local(x,z,a,0,.299)
   r.glass.face(u,1.472,v,w-.139,1.747,0xb5d5da,0,a)
   r.block(x,z,w,.612,a,2.584)
   if(!uv)return
-  r.label('Push & Wait',...tag(x,z,a,.226,.744,.362),.29,.087,a,ink,ivory)
+  r.label('Push & Wait',...tag(x,z,a,.226,.809,.362),.29,.087,a,ink,ivory)
   let light:Mesh|undefined,age=0
   const [X,Z]=r.world(...local(x,z,a,.027,.482))
   const control=r.activity.interact(X,r.y,Z,words('eng-earth-cases.action.illuminate-minerals'),note=>{
@@ -103,7 +103,7 @@ export function galleryCase(r:Room,x:number,z:number,w:number,a:number,id:number
     note(313,.028,.049,.216)
     note(225,.026,.076,.342)
   },1.629,'push',r.yaw+a+pi)
-  machine(r,control,x,z,a,.02,.735,.394,.096,.096)
+  machine(r,control,x,z,a,.02,.8,.394,.096,.096)
   r.activity.animate(dt=>{
     if(!light||!age)return
     age+=dt

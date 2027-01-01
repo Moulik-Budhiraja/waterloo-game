@@ -217,7 +217,8 @@ export class ExteriorDoors {
           const model=graphics(bank,stock)
           releases.push(model.dispose)
           if(options.fixture&&!c.legacy)releases.push(bay(bank,stock,model.parent))
-          const bodies=new Bodies(bank,this.solver,options.fixture)
+          const bodies=new Bodies(bank,this.solver,options.fixture,
+            (x,z)=>this.ctx.plan.floor(x,z,false))
           releases.push(()=>bodies.dispose())
           const sound=sounds(this.ctx,bank,()=>++this.serial,()=>++this.noise,(p,cue)=>this.note(bank,p,'sound',{cue}))
           releases.push(()=>sound.dispose(),()=>{

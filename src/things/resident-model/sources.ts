@@ -92,7 +92,9 @@ export function sources(r:Residents,c:Crowd,scene:Scene,city:CityState){
       const source=a.residentSource!,previous=installed.get(a)
       const id=source[0]!=='city'&&previous?.source===source?previous.id:identify(r,source)
       if(previous?.id!==id||previous?.source!==source)installed.set(a,{source,id})
-      if(id&&visible)next.set(a,id)
+      const trip=id&&c.errands?.get(id)
+      if(trip!==undefined&&(source[0]!=='city'||source[1]!==trip))a.group.visible=false
+      else if(id&&visible)next.set(a,id)
     }
     // Resolve competing roles before releasing anyone, so a stale release
     // cannot detach the incoming driver or a returning appointment.

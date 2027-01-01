@@ -1,5 +1,24 @@
 [
   {
+    "sourceId": "commons-39552395",
+    "assetId": "pse-drill-press",
+    "revision": 1,
+    "path": "assets/things/metalworking-station/drill.mp3",
+    "title": "WWS IMAGearedHeadDrillPress",
+    "creator": "Work With Sounds / Werstas",
+    "parties": [],
+    "url": "https://commons.wikimedia.org/wiki/File:WWS_IMAGearedHeadDrillPress.ogg",
+    "copyright": "",
+    "licence": "CC BY 4.0 International",
+    "uri": "https://creativecommons.org/licenses/by/4.0/",
+    "notice": "",
+    "warranty": "",
+    "request": "",
+    "previous": "No prior edit described. Model IMA IG 30-8, recorded 4 January 2015.",
+    "changes": "Mixed to mono, cut to 2.4 seconds of the running press with four short cutting passes laid over it, faded and levelled.",
+    "adapter": ""
+  },
+  {
     "sourceId": "fs-10338",
     "assetId": "feet",
     "revision": 1,

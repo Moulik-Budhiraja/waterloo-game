@@ -2,13 +2,11 @@ import type {Thing} from '../feature-modules/index.ts'
 import type {Surfaces} from '../ground-surfaces/index.ts'
 import type {Kind} from './kinds.ts'
 import type {Car} from '../../stalls.ts'
-import type {Room} from '../../room.ts'
 import {parkFloor} from '../../park-plan.ts'
-import {roomPoint} from '../environment-state/geometry.ts'
 import type {SurfaceWeather} from '../surface-weather-layer/service.ts'
 import {table,type Row} from './feel.ts'
 import {createHolds,type Holds} from './replace.ts'
-import {createResolver,type Contact,type Feel,type Reader} from './resolve.ts'
+import {createResolver,weatherAt,type Contact,type Feel,type Reader} from './resolve.ts'
 import {createSteps,type Steps} from './steps.ts'
 import {createCarry,createFooting} from './footing.ts'
 import type {PlayerController} from '../player-controller/controller.ts'
@@ -68,12 +66,7 @@ export default {
     const resolver=createResolver({
       index:surfaces,surface:(x,z)=>ground.surface(x,z),data:()=>plan.data,
       floor:(x,z,y)=>parkFloor(x,z,plan.floor(x,z),y),
-      weather({x,y,z,room,level,normal,...at}){
-        if(room)return weather.sample({...roomPoint({x,y,z},room as unknown as Room),normal})
-        if(level==='ground'&&normal&&at.part&&weather.traction)return weather.traction({x,y,z,level,normal,...at})
-        const cell=level+'/'+Math.floor(2*x)+'/'+Math.floor(2*z)
-        return weather.sample({x,y,z,level,normal,...at,...(level.startsWith('deck')?{}:{surface:cell})})
-      },
+      weather:weatherAt(weather),
       report:(message,error)=>console.error(message,error)
     })
     const steps=createSteps({at:resolver.at,held:()=>!!holds.holder('foot-layer'),

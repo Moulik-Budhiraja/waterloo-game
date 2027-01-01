@@ -4,18 +4,19 @@ import {Vector3 as V} from 'three'
 import type {Room} from '../../room.ts'
 import type {ActionPoint} from '../../actions.ts'
 import {parts,rotation,type Part} from './fit.ts'
-import {distSq,local} from '../../geo.ts'
+import {local} from '../../geo.ts'
+import {drawn,front,near,open,type Patch} from './clearance.ts'
 
 // Coordinates in the same frame as the owner's Batch. The floor trigger
 // remains the eligibility anchor even when a different stance fits better.
 export function surface(room:Room|undefined,point:ActionPoint,x:number,y:number,z:number,a:number,
-  width:number,height:number,options:Partial<Pick<Part,'guard'|'effect'|'travel'|'panel'|'owner'>> & {flat?:boolean}={}){
+  width:number,height:number,options:Partial<Pick<Part,'guard'|'effect'|'travel'|'panel'|'owner'>> & {flat?:boolean,tilt?:number}={}){
   const [u,v]=room?room.world(x,z):[x,z],yaw=(room?.yaw??0)+a
   const center=new V(u,(room?.y??0)+y,v)
   const face=rotation(yaw).setPosition(center)
-  if(options.flat)face.multiply(rotation(0).makeRotationX(-Math.PI/2))
-  const terminal=room?.barriers.grid.at(u,v)?.find(w=>w.partition&&distSq(u,v,w.a,w.b)<.055**2)
-  const part:Part={point,room,center,yaw,face,width,height,terminal,revision:1,
+  const tilt=options.flat?Math.PI/2:options.tilt
+  if(tilt)face.multiply(rotation(0).makeRotationX(-tilt))
+  const part:Part={point,room,center,yaw,face,width,height,revision:1,
     effect:note=>{point.run?.(note,yaw);return true},...options,
     guard:()=>parts.get(point)===part&&(options.guard?.()??true)}
   parts.set(point,part)
@@ -29,7 +30,8 @@ export function machine(room:Room,point:ActionPoint,x:number,z:number,a:number,u
 }
 
 // Only infer from a real face in the completed room batch. Project onto
-// the nearest worktop or small vertical panel, inset from its edges.
+// the nearest worktop or small vertical panel, inset from its edges, where
+// a hand can get at it.
 export function counters(room:Room){
   const points=[...new Set([...room.activity.points.cells.values()].flat())]
     .filter(q=>(q.product||q.refill)&&!parts.has(q))
@@ -49,6 +51,8 @@ export function counters(room:Room){
     if(y<.7||y>1.62)continue
     faces.push({j,w,h,y,flat})
   }
+  const slides=[0,.12,-.12,.24,-.24,.36,-.36]
+  let around:ReturnType<typeof drawn>|undefined
   for(const point of points){
     const [x,z]=room.toRoom([point.x,point.z])
     // Instanced equipment is populated after the room batch is cleared.
@@ -62,11 +66,11 @@ export function counters(room:Room){
       const distance=Math.hypot(x-cx,z-cz)
       if(distance>=nearest||Math.abs(point.y-room.y-v.y)>.4)continue
       nearest=distance
-      const [u,y,d,w,h]=point.refill?[0,.741,.4826,.4667,.11]:[.408,1.299,.457,.134,.118]
+      const [u,y,d,w,h]=point.refill?[0,.784,.4826,.4667,.024]:[.408,1.299,.457,.134,.118]
       machine(room,point,v.x,v.z,a,u*scale,v.y+y*scale,d*scale,w*scale,h*scale).inferred=true
     }
     if(parts.has(point))continue
-    let best=Infinity,hit
+    const found:(Patch&{score:number})[]=[]
     for(const {j,w,h,y,flat} of faces){
       const dy=room.y+y-point.y
       if(flat?dy<.78||dy>1.25:dy<1||dy>1.56)continue
@@ -75,27 +79,28 @@ export function counters(room:Room){
       if(Math.abs(dx)+Math.abs(dz)>w+h+1.2)continue
       const co=(p[j+3]-p[j])/w,si=(p[j+5]-p[j+2])/w
       const clamp=(t:number,d:number)=>Math.max(-d/2+inset,Math.min(d/2-inset,t))
-      const side=flat?clamp(dx*co+dz*si,w):0,depth=flat?clamp(dz*co-dx*si,h):0
-      const cx=u+side*co-depth*si,cz=v+side*si+depth*co
-      const distance=Math.hypot(x-cx,z-cz)
-      if(distance>.85||!flat&&(dx*n[j]+dz*n[j+2]<0||distance>.56))continue
-      const score=distance+Math.abs(dy-(flat?1:1.28))*.45+(flat?0:.18)
-      if(score>=best)continue
-      const a=flat?Math.atan2(x-cx,z-cz):Math.atan2(n[j],n[j+2])
-      hit={cx,cz,y,a,w,h,flat};best=score
-    }
-    if(hit){
-      const {cx,cz,y,a,w,h,flat}=hit
-      const part=surface(room,point,cx,y,cz,a,flat?2*inset:w,flat?2*inset:h,{flat})
-      part.inferred=true
-      if(flat&&!part.terminal){
-        // The contact patch is inset from the worktop edge. Match its own
-        // movement rail at the lip, leaving the mesh and other rails solid.
-        const [u,v]=local(part.center.x,part.center.z,part.yaw,0,inset)
-        part.terminal=room.barriers.grid.at(u,v)?.find(w=>w.partition&&
-          Math.abs(w.top-part.center.y)<.02&&distSq(u,v,w.a,w.b)<1e-8)
+      const along=dx*co+dz*si,across=dz*co-dx*si
+      // Nearest first, then along the worktop and deeper onto it.
+      for(const right of flat?slides:[0])for(const deep of flat?[0,.08,.16]:[0]){
+        const side=flat?clamp(along+right,w):0,edge=flat?clamp(across,h):0
+        const depth=edge-Math.sign(edge)*Math.min(Math.abs(edge),deep)
+        const cx=u+side*co-depth*si,cz=v+side*si+depth*co
+        const distance=Math.hypot(x-cx,z-cz)
+        if(distance>.85||!flat&&(dx*n[j]+dz*n[j+2]<0||distance>.56))continue
+        const score=distance+Math.abs(dy-(flat?1:1.28))*.45+(flat?0:.18)
+        const a=flat?Math.atan2(x-cx,z-cz):Math.atan2(n[j],n[j+2])
+        found.push({x:cx,y,z:cz,a,w:flat?2*inset:w,h:flat?2*inset:h,tilt:flat?Math.PI/2:0,score})
       }
     }
+    found.sort((a,b)=>a.score-b.score)
+    const [nearby]=found
+    if(!nearby)continue
+    around??=drawn(room,points.map(q=>room.toRoom([q.x,q.z])))
+    const beside=near(around,[x,z])
+    let hit:Patch|undefined=found.find(q=>open(room,beside,q))
+    if(!hit)for(const q of front(beside,nearby,point.y-room.y,slides))if(open(room,beside,q)){hit=q;break}
+    hit??=nearby
+    surface(room,point,hit.x,hit.y,hit.z,hit.a,hit.w,hit.h,{tilt:hit.tilt}).inferred=true
   }
 }
 export const calls=new WeakMap<object,ActionPoint[]>()

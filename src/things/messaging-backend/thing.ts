@@ -356,7 +356,7 @@ export default {
         }
       },release:()=>release()
     }:undefined
-    const app={open,thread,unread:()=>active()?s.unread(a):0,qa}
+    const app={open,thread,meeting,unread:()=>active()?s.unread(a):0,qa}
     devices.conversations=app
     ctx.onCleanup(()=>{
       stopWatching?.()

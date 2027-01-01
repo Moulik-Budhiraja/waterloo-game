@@ -3,6 +3,7 @@ import {type Object3D,Matrix4,Quaternion,SkinnedMesh,Vector3 as V} from 'three'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {inspect,type Body,type Side} from '../character-animation/rig.ts'
 import {resetHands,fitContact,type Target} from '../character-animation/hands.ts'
+import {reach} from '../character-animation/feet.ts'
 import {smoothWeight} from '../character-animation/layers.ts'
 import type {ActionPoint,PlayNote} from '../../actions.ts'
 import type {Room} from '../../room.ts'
@@ -12,7 +13,7 @@ export type Part={
   room?:Room,inferred?:boolean,owner?:string,slot?:Owner,support?:()=>V|undefined,panel?:()=>void,
   travel?:(t:number)=>number,face?:Matrix4,palm?:boolean,follow?:(time:number)=>void,
   card?:{model:Object3D,wrist:Matrix4,attach:(hand:Object3D)=>()=>void},
-  point:ActionPoint,center:V,yaw:number,terminal?:Barrier,
+  point:ActionPoint,center:V,yaw:number,rails?:ReadonlySet<Barrier>,
   reset?:()=>void,effect:(note:PlayNote)=>boolean,guard:()=>boolean,width:number,height:number,revision:number}
 // Scoped to the synchronous Life charge callback. Off-site purchases and
 // unrelated pickup requests cannot borrow the reach activity.
@@ -27,11 +28,18 @@ export function duration(d:number,a:number){return d||a?Math.max(.3,d/1.5,Math.a
 export function valid(position:number,angle:number,gap:number){
   return position<=.005+1e-10&&angle<=.05236+1e-10&&gap>=-.001-1e-10&&gap<=.002+1e-10
 }
-export function frame(part:Part,t:number,side:Side='R'){
+// The hand passes a point in front of the surface on its way in and out, in
+// metres up (or away from a worktop's edge) and out from it. The usual one is
+// below a button. Level clears a tray or shelf under the button, or a low
+// button that is no higher than the knees. Over a worktop, the other way is to
+// lift the hand at the player's side and then carry it past the edge.
+type Via=readonly [number,number]
+const below:Via=[-.10,.12],level:Via=[0,.16]
+export function frame(part:Part,t:number,side:Side='R',via=below){
   if(part.card)return part.card.wrist.clone()
   const u=smoothWeight(Math.min((t-.1)/.2,(.5-t)/.1))
   const face=part.face??rotation(part.yaw).setPosition(part.center)
-  const p=new V(0,-.10,.12).multiplyScalar(1-u).applyMatrix4(face)
+  const p=new V(0,...via).multiplyScalar(1-u).applyMatrix4(face)
   if(part.travel)p.addScaledVector(new V().setFromMatrixColumn(face,2),-part.travel(t))
   if(part.palm){
     // Measured exposed edge of the student's palm, in HandR bind space.
@@ -42,8 +50,8 @@ export function frame(part:Part,t:number,side:Side='R'){
   }
   return face.clone().multiply(new Matrix4().makeRotationX(Math.PI/2)).setPosition(p)
 }
-export function target(part:Part,side:Side,t:number,sweep:Target['sweep']):Target{
-  return {frame:frame(part,t,side),side,socket:part.card||part.palm?'wrist':'fingertip',level:String(part.room?.level),object:part.point.label,
+export function target(part:Part,side:Side,t:number,sweep:Target['sweep'],via?:Via):Target{
+  return {frame:frame(part,t,side,via),side,socket:part.card||part.palm?'wrist':'fingertip',level:String(part.room?.level),object:part.point.label,
     part:'start',revision:part.revision,sweep}
 }
 // Cache only bind-space indices. Read the posed mesh again after all animation owners.
@@ -74,7 +82,8 @@ export function skin(body:Body,side:Side,part:Part,t=.3){
     card.updateWorldMatrix(true,false)
     const relative=part.face!.clone().invert().multiply(card.matrixWorld)
     const delta=new V(0,0,-.00054).applyMatrix4(relative)
-    const angle=new Quaternion().setFromRotationMatrix(relative).angleTo(new Quaternion())
+    // The breathing chest scales the arm. Without this its scale reads as a tilt.
+    const angle=new Quaternion().setFromRotationMatrix(new Matrix4().extractRotation(relative)).angleTo(new Quaternion())
     return {point:card.localToWorld(new V(0,0,-.00054)).toArray(),position:delta.length(),gap:delta.z,angle,min:delta.z,
       clear:true,inside:delta.clone().sub(new V(0,0,.00146)).length()<.003}
   }
@@ -114,20 +123,38 @@ export function armClear(body:Body,part:Part,side:Side,sweep:NonNullable<Target[
     previous&&sweep(previous,elbow,.055,patch)!==undefined)return
   return elbow
 }
-export type Bend={drop:number,pitch:number}
-export function preview(body:Body,part:Part,side:Side,stance:V,sweep:Target['sweep'],bend:Bend={drop:0,pitch:0}){
+// Hips is the height to sink them to. Standing feet already lower them a
+// little, so a distance would start from the wrong place in the gesture.
+export type Bend={hips?:number,pitch:number,via:Via}
+export function preview(body:Body,part:Part,side:Side,stance:V,sweep:Target['sweep'],bend:Bend={pitch:0,via:below}){
   let copy=copies.get(body)
   if(!copy){
     const model=clone(body.model)
     copy={...body,...inspect(model),model,history:[],listeners:new Set()}
     copies.set(body,copy)
   }
-  resetHands(copy)
   const root=body.root??body.model.parent!
   root.updateWorldMatrix(true,true)
   const matrix=rotation(part.yaw).setPosition(stance).scale(root.scale)
     .multiply(root.matrixWorld.clone().invert()).multiply(body.model.matrixWorld)
   matrix.decompose(copy.model.position,copy.model.quaternion,copy.model.scale)
+  const over:Via=[-Math.max(.20,Math.hypot(stance.x-part.center.x,stance.z-part.center.z)-.25),.30]
+  for(const via of part.card?[below]:part.face&&part.face.elements[9]>.99?[below,over]:[below,level]){
+    Object.assign(bend,{hips:undefined,pitch:0,via})
+    const length=approach(copy,body,part,side,stance,sweep,bend)
+    if(length!==undefined)return length
+  }
+}
+// Breathing moves the shoulder a few millimetres during the gesture. Keep that
+// much from a straight arm and from a fully folded one.
+function spare(body:Body,side:Side){
+  const [a,b,c]=['Arm','Fore','Hand'].map(n=>body.bones[n+side].getWorldPosition(new V()))
+  return [-.006,.006].map(slack=>a.distanceTo(c)+slack)
+    .every(d=>reach(a.distanceTo(b),b.distanceTo(c),d,body.description.limits.elbow).distance===d)
+}
+function approach(copy:Body,body:Body,part:Part,side:Side,stance:V,sweep:Target['sweep'],bend:Bend){
+  const {via}=bend
+  resetHands(copy)
   for(const [n,b] of Object.entries(body.bones)){
     copy.bones[n].position.copy(b.position)
     copy.bones[n].quaternion.copy(b.quaternion)
@@ -137,14 +164,15 @@ export function preview(body:Body,part:Part,side:Side,stance:V,sweep:Target['swe
   // candidate knee angle. The rig still decides the actual fit.
   if(part.face&&!part.card&&part.center.y-stance.y<1.08){
     const y=Hips.position.y,rest=Spine.quaternion.clone()
-    const patch=target(part,side,.1,()=>undefined)
+    const patch=target(part,side,.1,()=>undefined,via)
     let found=false
     search:for(let i=0;i<=13;i++)for(const pitch of [0,.1,.2,.3]){
       Hips.position.y=y-i*.01
       Spine.quaternion.copy(rest);Spine.rotateX(-pitch)
       copy.model.updateMatrixWorld(true)
-      if(fitContact(copy,patch).status==='fit'&&fitContact(copy,target(part,side,.3,()=>undefined)).status==='fit'){
-        bend.drop=i*.01;bend.pitch=pitch;found=true;break search
+      if([patch,target(part,side,.3,()=>undefined)].every(goal=>fitContact(copy,goal).status==='fit'&&spare(copy,side))){
+        if(i)bend.hips=Hips.position.y
+        bend.pitch=pitch;found=true;break search
       }
     }
     if(!found)return
@@ -154,8 +182,8 @@ export function preview(body:Body,part:Part,side:Side,stance:V,sweep:Target['swe
   copy.model.updateMatrixWorld(true)
   const wrist=copy.bones['Hand'+side],start=wrist.getWorldPosition(new V())
   for(const t of part.card?[.35]:[.1,.3,.5]){
-    const result=fitContact(copy,target(part,side,t,sweep))
-    if(result.status!=='fit')return
+    const result=fitContact(copy,target(part,side,t,sweep,via))
+    if(result.status!=='fit'||!spare(copy,side))return
     if(!sweep||!armClear(copy,part,side,sweep))return
     if(t===.3&&!part.card){
       const hit=skin(copy,side,part)

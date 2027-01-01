@@ -700,6 +700,8 @@ export class Sound {
   private button:HTMLButtonElement
   private paused=false
   private focused=true
+  // Keeps playing while another window has the keyboard.
+  background=false
   private suspend=0
   constructor(button:HTMLButtonElement,data:Campus){
     this.field=new Acoustics(data)
@@ -753,7 +755,7 @@ export class Sound {
     if(!e){this.beforeMix?.(this.paused);return}
     const c=e.ctx
     clearTimeout(this.suspend)
-    e.active=this.enabled&&!this.pending&&!this.paused&&!document.hidden&&this.focused&&!this.hidden
+    e.active=this.enabled&&!this.pending&&!this.paused&&!document.hidden&&(this.focused||this.background)&&!this.hidden
     const param=e.output.gain
     param.cancelScheduledValues(c.currentTime)
     param.setTargetAtTime(e.active?1:0,c.currentTime,.018)

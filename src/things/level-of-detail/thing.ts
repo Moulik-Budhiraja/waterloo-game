@@ -6,7 +6,18 @@ import type {WorldStreaming} from '../world-streaming/index.ts'
 import {registerCapture} from '../capture-harness/thing.ts'
 import {Court} from './court.ts'
 const worlds=new WeakMap<Scene,Court>()
-export function presentDetail(scene:Scene,s:Sources,r:WebGLRenderer){worlds.get(scene)?.present(s.site.furniture,r,s)}
+// A feature that owns part of the live site joins it here, before the selection.
+type Follow=(s:Sources,r:WebGLRenderer)=>void
+const followers=new WeakMap<Scene,Set<Follow>>()
+export function onPresent(scene:Scene,fn:Follow){
+  const set=followers.get(scene)??new Set()
+  followers.set(scene,set);set.add(fn)
+  return ()=>{set.delete(fn)}
+}
+export function presentDetail(scene:Scene,s:Sources,r:WebGLRenderer){
+  for(const fn of followers.get(scene)??[])fn(s,r)
+  worlds.get(scene)?.present(s.site.furniture,r,s)
+}
 export default {
   id:'level-of-detail',requires:['world-streaming','asset-pipeline'],
   setup(ctx){

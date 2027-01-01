@@ -189,7 +189,7 @@ export const crossings=[
   {name:'Engineering 5',x:119.4,z:-286.8,width:9.43,skew:-.16,stairs:true},
   {name:'Engineer Crossing',x:164.8,z:-234.7,width:5.6,skew:-.22},
   {name:'University Shops',x:283.8,z:-136.6,width:3.6,skew:0},
-  {name:'University Avenue',x:328.6,z:-101,width:29.7,skew:.22,road:19.1},
+  {name:'University Avenue',x:328.6,z:-101,width:29.7,skew:.22,road:21.6},
   {name:'Seagram Drive',x:575.858,z:96.261,width:22.3,skew:-.21,road:12.6},
   {name:'Laurel Trail',x:647.566,z:153.229,width:5,skew:0},
   {name:'Central Promenade',x:910.8,z:446.9,width:5.85,skew:.05},

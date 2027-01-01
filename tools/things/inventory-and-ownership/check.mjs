@@ -1,6 +1,6 @@
 import {load} from '../../world/wishlist.mjs'
 import {second,projectile} from './property.mjs'
-import {pack} from '../world-streaming/pack.mjs'
+import {pack,isPacked} from '../world-streaming/pack.mjs'
 import assert from 'node:assert/strict'
 import {resolve,join,sep} from 'node:path'
 import {mkdirSync,statSync} from 'node:fs'
@@ -51,7 +51,7 @@ async function visit(name,run,raw){
       assert.equal(u.hostname,'127.0.0.1')
       if(!path)return r.fulfill({path:'index.html',contentType:'text/html'})
       if(path==='conditions')return r.fulfill({json:{clock,report:null}})
-      if(path.startsWith('assets/things/world-streaming/'))return r.fulfill({path:join(out,path)})
+      if(isPacked(path))return r.fulfill({path:join(out,path)})
       if(path==='core.js')return r.fulfill({path:'node_modules/three/build/three.core.js',contentType:'text/javascript'})
       if(files[path])return r.fulfill({body:files[path],contentType:path.endsWith('css')?'text/css':'text/javascript'})
       const f=path.match(/^assets\/(inter|barlow-condensed)-(600|700)\.woff2$/)

@@ -16,7 +16,7 @@ const feed=(budget,n,delta)=>{for(let i=0;i<n;i++)budget.sample(delta)}
 test('full detail is the default and gives nothing up',()=>{
   assert.equal(quality(),'full')
   assert.deepEqual(graphicsDetail(),{level:0,snow:1,drift:60,tyres:{near:30,shared:120,turns:2},
-    shafts:true,bounce:true,light:false,every:1})
+    shafts:true,bounce:true,glare:true,contacts:true,mirrored:true,grass:'full',trees:[32,86],every:1,shadowEvery:1,longest:.084})
   assert(!isQuality('low'));assert(!isQuality(undefined))
   assert.throws(()=>setQuality('low'),RangeError)
   assert.equal(quality(),'full')
@@ -28,11 +28,10 @@ test('the Graphics row offers three qualities, explains the reduced ones and app
   const row=qualityOption({setQuality:v=>calls.push(v)},()=>saved)
   assert.equal(row.default,'full')
   assert.deepEqual(row.choices.map(c=>c.value),qualities)
-  assert.equal(row.note(),undefined)
   const notes=qualities.map(value=>{row.apply(saved=value);return row.note()?.key})
-  assert.deepEqual(notes,[undefined,'settings-menu.quality.fair','settings-menu.quality.fast'])
+  assert.deepEqual(notes,['settings-menu.quality.note','settings-menu.quality.fair','settings-menu.quality.fast'])
   assert.deepEqual(calls,qualities)
-  for(const key of [row.label.key,...row.choices.map(c=>c.label.key),...notes.slice(1)])assert(text.has(key),key)
+  for(const key of [row.label.key,...row.choices.map(c=>c.label.key),...notes])assert(text.has(key),key)
 })
 
 test('Performance limits the scene and leaves the HUD resolution alone',()=>{

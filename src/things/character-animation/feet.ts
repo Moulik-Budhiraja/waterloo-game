@@ -72,6 +72,11 @@ export class Feet {
   start?:number
   moving=false
   previousPhase=0
+  // Until this time the hips move at 2 m/s at most, so a hand joined to someone
+  // else stays steady. Kept through a reset, which can begin with the body low.
+  steady=-Infinity
+  private sunk=0
+  private posed=0
   support?:Support
   reset(){
     this.planes={};this.planted={};this.locks={};this.events=[];this.start=undefined;this.moving=false;this.previousPhase=0;this.last=undefined;this.grounded=undefined;this.time=-1;this.sequence=0
@@ -124,7 +129,7 @@ export class Feet {
     // The hip transform is common to both chains and only its height changes.
     const inverse=w.inverse.copy(group.quaternion).invert()
     const pelvis=b.Hips,hipQ=w.hipQ.copy(pelvis.quaternion).invert()
-    let drop=0
+    let drop=0,hold=0
     const plans=sides.map((s,j)=>{
       const sign=j?1:-1,phase=wrap(cycles+offset+j*.5),stance=lerp(.575,.318,p.running)-Math.max(0,lead)*.18*smooth(.3,.8,age)*(1-smooth(3.5,4,age))
       const swing=this.support?.swing?.[s]
@@ -208,9 +213,15 @@ export class Feet {
       }
       if(planted)this.planted[s]={target,q}
       drop=Math.min(drop,correction)
+      if(planted)hold=Math.min(hold,correction)
       return {thigh,shin,foot,target,q,j}
     })
-    b.Hips.position.y+=Math.max(-.13,drop)/scale
+    // A wide stance holds the hips down, and they spring back in one frame as a
+    // foot lifts or lets go. A planted foot always gets its full reach.
+    const step=t<this.steady?2*Math.max(0,t-this.posed):Infinity
+    this.sunk=Math.min(Math.max(-.13,hold),this.sunk+step,Math.max(-.13,drop,this.sunk-step))
+    this.posed=t
+    b.Hips.position.y+=this.sunk/scale
     for(const plan of plans)if(plan){
       const {thigh,shin,foot,target,q,j}=plan
       const point=w.point.copy(target).sub(root).applyQuaternion(inverse).divide(group.scale)
