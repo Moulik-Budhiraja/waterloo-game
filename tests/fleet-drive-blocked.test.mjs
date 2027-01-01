@@ -10,6 +10,11 @@ import {Traffic} from '../src/traffic.ts'
 import {createActivity} from '../src/things/player-activity-state/index.ts'
 import {registerOwners} from '../src/things/player-activity-state/live.ts'
 import {select} from '../src/things/world-streaming/index.ts'
+import {Controller} from '../src/things/junction-control-and-signal-timing/index.ts'
+import {ticket} from '../src/things/junction-control-and-signal-timing/adapters.ts'
+import {fleetGate,fleetGates} from '../src/things/junction-control-and-signal-timing/fleet.ts'
+import {columbia} from '../src/things/junction-control-and-signal-timing/layout.ts'
+import {compile} from '../src/things/junction-control-and-signal-timing/plan.ts'
 
 // Only the scenery is stubbed: people, car meshes and the model loader.
 const three=import.meta.resolve('three'),host=new URL('../src/fleet-world.ts',import.meta.url).href
@@ -82,6 +87,14 @@ const box=(x,z,w,d,traffic=false)=>{
 const bike=()=>box(262.2,-243.4,.6,1.7)
 // Ten metres on, in the court.
 const ahead=traffic=>box(281,-253,2,2,traffic)
+// The real lights beside the fuel stop.
+function lights(t){
+  const c=new Controller(compile(plan.data,columbia),Date.parse('2026-10-06T13:00:00-04:00'),0)
+  fleetGates.set(phys,fleetGate(c))
+  t.after(()=>fleetGates.delete(phys))
+  return c
+}
+const atLine=p=>Math.hypot(p.x-182,p.z+753.4)<3
 function arrived(s){
   assert(!s.fleet.moving,'still driving')
   assert.equal(s.fleet.read().location,'shell')
@@ -139,4 +152,48 @@ test('the scripted drive arrives in the real traffic',async()=>{
   for(let i=0;i<200;i++){s.p.elapsed+=.1;traffic.tick(.1,s.p,rail)}
   await s.go()
   arrived(s)
+})
+
+test('a light that never changes ends the drive, and the longest red does not',async t=>{
+  const c=lights(t)
+  let red=0
+  // Rush hour, and the light turns red as the car reaches the line.
+  const waited=await drive(({p})=>{
+    c.phase.pending=true
+    if(!red&&atLine(p))c.reset(c.phase.instant,0,true,{peak:true})
+    if(atLine(p))red+=dt
+    c.step(dt)
+  })
+  await waited.go()
+  arrived(waited)
+  assert(red>50,'the car only waited '+red+' s')
+
+  // A car broken down in the junction holds every light at red.
+  const stuck=ticket(c,'stop:0:2','stuck','traffic')
+  const s=await drive(()=>c.step(dt)),before=structuredClone(s.fleet.read())
+  assert(c.observe(stuck,'stop:0:2',true))
+  const took=await s.go(600)
+  assert(!s.fleet.moving,'the player is still locked in')
+  assert(took<250,'locked for '+took+' s')
+  assert.deepEqual(s.fleet.read(),before)
+  assert(s.activity.can('move',{owner:'walker'}).allowed)
+  // Once it is towed away the same trip works.
+  c.observe(stuck,'stop:0:2',false)
+  await s.go()
+  arrived(s)
+})
+
+test('a drive that ends past the lights does not hold them red',async t=>{
+  const c=lights(t)
+  let entered=false
+  const s=await drive(()=>{
+    c.step(dt)
+    entered||=c.occupancy().length>0
+    box(189,-782,2,2)
+  })
+  await s.go()
+  assert(!s.fleet.moving,'the player is still locked in')
+  assert(entered,'the car never reached the junction')
+  assert.equal(s.fleet.read().location,'plaza')
+  assert.deepEqual(c.occupancy(),[])
 })

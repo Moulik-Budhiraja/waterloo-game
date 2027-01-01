@@ -16,9 +16,10 @@ import type {Motors} from './motors.ts'
 import type {Walker} from './physics.ts'
 import {rolling,chassisShade} from './motors.ts'
 import {key,CityState} from './city-state.ts'
-// Seconds the scripted drive waits before it gives the controls back. The
-// lights take 66 s to come round, so a queue of cars gets longer than that.
-const fixedWait=6,trafficWait=90
+// Seconds the scripted drive stands still before it gives the controls back:
+// behind something that will not move, and for any other reason. The longest
+// red light lasts 62 s, so a light or a queue of cars gets more than that.
+const fixedWait=6,anyWait=90
 export async function installFleet(site:CampusProps,motors:Motors,p:Walker,sellerModel:T.Group,wallet:CityState,watching:(x:number,y:number,z:number)=>boolean,minute:()=>number,camera:import('./camera.ts').Chase,avatar:Person,activity?:()=>import('./things/player-activity-state/index.ts').PlayerActivity|undefined){
   const names=['sedan','utility','hatch']
   const [asset,{scene:packet},...visitors]=await Promise.all(['fleet','fleet-exchange',...names.map(n=>'visitor-'+n)].map(n=>loadCold('/assets/'+n+'.glb')))
@@ -157,10 +158,19 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
     if(!leg)return false
     p.elapsed+=dt
     const {curve,length,reverse}=leg
+    // Creeping forward does not start the wait again.
+    if(Math.abs(distance-mark)>2){mark=distance;held=fixed=0}
+    held+=dt
     const limit=distance<155||length-distance<70?5:13
     speed=Math.min(limit,speed+dt*3,Math.sqrt(7*(length-distance))+.25)
     const stop=leg.signal
     const reader=fleetGates.get(site.physics)
+    if(fixed>fixedWait||held>anyWait){
+      // The car goes back to its bay, so it is no longer in the junction.
+      reader?.('',0)
+      trip=[];end(false)
+      return true
+    }
     const proceed=stop&&(reader?.(stop.movement,stop.at-distance)??(trafficLight(p.elapsed,stop.group,36)==='green'))
     if(stop&&distance<=stop.at&&!proceed){
       speed=Math.min(speed,Math.sqrt(7*Math.max(0,stop.at-distance)),(stop.at-distance)/dt)
@@ -173,12 +183,8 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
     const [fx,fz]=local(x,z,a,0,reverse?2.1:-2.1)
     if(site.physics.vehicles.blocked(fx,y+.16,fz,.96,1.22)){
       speed=0
-      // Creeping up behind something does not start the wait again.
-      if(Math.abs(distance-mark)>2){mark=distance;held=fixed=0}
-      held+=dt
       // Traffic moves on. A bike left in the lane never does.
       fixed=site.physics.vehicles.blocked(fx,y+.16,fz,.96,1.22,false,true)?fixed+dt:0
-      if(fixed>fixedWait||held>trafficWait){trip=[];end(false)}
       return true
     }
     if(stop&&next>stop.at)reader?.(stop.movement,stop.at-next)
