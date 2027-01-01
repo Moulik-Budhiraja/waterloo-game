@@ -4,7 +4,7 @@ import {trafficKey} from './city-state.ts'
 import {handling,overlap} from './road-contact.ts'
 import type {Driver} from './traffic.ts'
 import type {Resident} from './crowd.ts'
-import {Euler} from 'three'
+import {Euler,Vector3} from 'three'
 import {clamp,local,wrap,type Grid} from './geo.ts'
 import type {Car} from './stalls.ts'
 import type {Walker,Physics,Input} from './physics.ts'
@@ -12,6 +12,11 @@ import type {Chase} from './camera.ts'
 import type {RoadCar} from './motors.ts'
 
 export type LandingCheck=(x:number,y:number,z:number)=>boolean
+// Past 60 degrees a car lies on its side or roof. Its origin, under the
+// chassis, is then up in the air and its doors no longer face the road.
+export const overturned=(c:Pick<Car,'matrix'>)=>c.matrix?.elements[5]<.5
+// The side whose door faces the sky, or 0 for a car on its roof.
+export const upperDoor=(c:Pick<Car,'matrix'>)=>overturned(c)?Math.round(c.matrix.elements[1]):0
 
 export class Driving {
   road?:ReturnType<Sample>
@@ -90,19 +95,25 @@ export class Driving {
   landing(side?:number,c=this.car,offset=0,slide=false,standY?:Walker['standY'],reserved?:number,
     clear?:(spot:{x:number,y:number,z:number,sign:number,v:number})=>boolean){
     if(!c)return
-    const {x,y,z,a}=c
-    for(const sign of side?[side]:[-1,1]){
+    const {x,y,z,a}=c,lying=overturned(c)?this.lying(c):undefined
+    if(lying&&lying.ground===undefined)return
+    for(const sign of side?[side]:upperDoor(c)>0?[1,-1]:[-1,1]){
       // Keep the sweep of the front door and the path out of the seat clear.
       const sweep=[[-.88,1.49],[-.48,1.64],[-.12,1.41]]
-      if(!slide&&sweep.some(([v,u])=>{
+      if(!lying&&!slide&&sweep.some(([v,u])=>{
         const [px,pz]=local(x,z,a,sign*u,v+offset)
         return this.phys.blocked(px,y+.22,pz,.22,1.27)
       }))continue
-      for(const v of [.16,.47,.78]){
+      for(const [u,v,dx,dz] of lying?lying.spots(sign):[.16,.47,.78].map(v=>[sign*1.61,v])){
         // Once the door and footpath are reserved, only that landing was checked for people.
         if(reserved!==undefined&&v!==reserved)continue
-        const [px,pz]=local(x,z,a,sign*1.61,v+offset),h=this.phys.height(px,pz)
-        if(Math.abs(h-y)>.4+1e-9||this.phys.blocked(px,h+.13,pz,.33,1.79)||this.phys.wet(px,pz))continue
+        const [px,pz]=local(x,z,a,u,v+offset),h=lying?this.floorNear(px,pz,lying.low):this.phys.height(px,pz)
+        if(Math.abs(h-(lying?.ground??y))>.4+1e-9||this.phys.blocked(px,h+.13,pz,.33,1.79)||this.phys.wet(px,pz))continue
+        // Without a door to sweep, a thin wall could still stand between the shell and the foothold.
+        if(lying){
+          const [wx,wz]=local(px,pz,a,-.44*dx,-.44*dz)
+          if(this.phys.blocked(wx,h+.22,wz,.22,1.27))continue
+        }
         // The wall grid can miss a solver body or a floor the walker cannot use.
         // Try the other footholds before giving up on this door.
         const floor=standY?standY(px,h,pz):h
@@ -112,6 +123,33 @@ export class Driving {
         if(!clear||clear(spot))return spot
       }
     }
+  }
+  // The walking map picks a storey from the walker's height, and the seat of
+  // an upturned car on the lower level of a parkade can be nearer the one above.
+  private floorNear(x:number,z:number,y:number){
+    const phys=this.phys,level=phys.walkY
+    phys.walkY=y
+    const h=phys.height(x,z)
+    phys.walkY=level
+    return h
+  }
+  // Footholds round the shell as it lies: along both sides, then off either end.
+  private lying(c:Car){
+    const {half,len,top}=c.parking!,at=new Vector3()
+    const middle=at.set(0,top/2,0).applyMatrix4(c.matrix).clone()
+    let low=Infinity,left=-half,right=half
+    for(const i of [-half,half])for(const j of [0,top])for(const k of [-len,len]){
+      at.set(i,j,k).applyMatrix4(c.matrix)
+      const [u]=local(0,0,-c.a,at.x-c.x,at.z-c.z)
+      low=Math.min(low,at.y);left=Math.min(left,u);right=Math.max(right,u)
+    }
+    // A shell can rest on a kerb or another car, but never a storey above
+    // or below the level the walker would be put down on.
+    const h=this.floorNear(middle.x,middle.z,low)
+    return {low,ground:low-h>-.8&&low-h<2?h:undefined,spots:(sign:number)=>[
+      ...[.16,.47,.78,-.5,-1.2].map(v=>[sign<0?left-.69:right+.69,v,sign,0]),
+      [sign*.4,len+.69,0,1],[sign*.4,-len-.69,0,-1]
+    ]}
   }
   park(p:Walker,cam:Chase,travel=false,side?:number,reserved?:number,clear?:LandingCheck){
     const c=this.car

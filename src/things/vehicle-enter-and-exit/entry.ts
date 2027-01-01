@@ -9,6 +9,7 @@ import {exitClock,clearSweep} from './exit.ts'
 import {residents} from './residents.ts'
 import {ref,literal} from '../localized-text-system/index.ts'
 import {widths,roofs} from '../../road-contact.ts'
+import {overturned,upperDoor} from '../../driving.ts'
 import {Vector3} from 'three'
 import {local,smooth,wrap} from '../../geo.ts'
 import {reach} from '../../gestures.ts'
@@ -56,7 +57,7 @@ export class Entry{
   presentExit(){
     this.doorFrame++
     const e=this.door
-    if(!e||!this.exit&&!e.fit||e.fraction<=0)return
+    if(!e||!this.exit&&!e.fit||e.fraction<=0||overturned(e.car))return
     const {car:c,sign}=e,{physics}=this.ctx,a=1.14*e.fraction
     const x=sign*widths[e.fit?.body??c.body],z=e.rear?.18:-.92,slide=e.slide?e.fraction:0
     this.leaf=physics.vehicles.line(local(c.x,c.z,c.a,x+sign*(e.slide?.14:0),z+slide),
@@ -88,7 +89,8 @@ export class Entry{
     if(!handle)return
     const rear=seat.passage.startsWith('rear-'),fit=this.fixture?.car===car?this.fixture.f:this.installed.get(car)?.fit
     const near=seat.passage.endsWith('-left')?-1:1,generation=unit.generation
-    for(const sign of [near,-near]){
+    // Climb out of the door that faces the sky when the near one is on the ground.
+    for(const sign of upperDoor(car)===-near?[-near,near]:[near,-near]){
       const across=sign!==near,passage=(rear?'rear-':'front-')+(sign<0?'left':'right')
       const free=()=>!across||!this.service.manifest(id).occupants.some(o=>o.passage===passage)
       const slide=!!(rear&&fit?.slide&&sign<0)
@@ -101,7 +103,7 @@ export class Entry{
         return !!u?.leases.length&&u.generation===generation&&this.service.occupant('player')===seat&&
           !city.out&&!city.open&&!city.state.data.custody&&free()&&
           (driver?city.drive.exitSpeed:physics.bodies?.cars?.speed(car)??0)<=.550000001&&
-          !!l&&cabins.clearExit(city,car,l)&&clearSweep(physics,car,sign,l.v,rear,slide)&&
+          !!l&&cabins.clearExit(city,car,l)&&(overturned(car)||clearSweep(physics,car,sign,l.v,rear,slide))&&
           !city.crowd.selected.some(f=>{
             if(f.seat||!f.actor?.person.group.visible||Math.abs(f.y-l.y)>=1.6)return false
             const [u,v]=local(0,0,-car.a,f.x-car.x,f.z-car.z)
@@ -213,6 +215,8 @@ export class Entry{
     seat.x=Math.abs(seat.x)*(near+(sign-near)*cross)
     seat.y+=.045*Math.sin(2*Math.PI*cross)**2
     seat.applyMatrix4(car.matrix)
+    // Crouch on whatever is now underneath, not on the upturned seat.
+    if(overturned(car))seat.y=l.y
     const x=seat.x+(l.x-seat.x)*k,z=seat.z+(l.z-seat.z)*k,y=seat.y+(l.y-seat.y)*k
     const heading=car.a-sign*Math.PI*.5*Math.sin(Math.PI*k)
     person.group.visible=true
