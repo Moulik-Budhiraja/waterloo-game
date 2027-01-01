@@ -1,5 +1,6 @@
 import {Quaternion,Vector3,type Object3D} from 'three'
-import {original} from '../localized-text-system/controls.ts'
+import {action} from '../localized-text-system/controls.ts'
+import type {StaticKey} from '../localized-text-system/screen.ts'
 import type {Offer,Provider,View} from '../interaction-arbitration/index.ts'
 import type {Bar} from './bar.ts'
 
@@ -36,19 +37,19 @@ export function barControls(game:Bar,root:Object3D,generation:number):Provider{
   query(v){
    const offers:Offer[]=[]
    if(v.item!=='fists')return offers
-   const offer=(id:string,label:string):Offer=>({id,label,text:original(label),slot:'interact',verb:'use',kind:'equipment',
+   const offer=(id:string,label:StaticKey):Offer=>({id,...action(label),slot:'interact',verb:'use',kind:'equipment',
     priority:120,generation,revision:game.state.revision,intent:'interact',context:{owner:'walker'}})
    if(actor){
     if(v.actor!==actor)return offers
-    offers.push({...offer('exit','Release'),self:game.state.id,continuation:true})
-    if(ready)offers.push({...offer('move','Move'),slot:'primary',self:game.state.id,item:v.item,
+    offers.push({...offer('exit','interaction.prompt.let-go'),self:game.state.id,continuation:true})
+    if(ready)offers.push({...offer('move','interaction.prompt.move'),slot:'primary',self:game.state.id,item:v.item,
      continuation:true,policy:{duration:.3,on:'release',tap:true}})
     if(driving)sample(v)
    }else for(const p of game.state.pieces){
     if(p.status==='free'||p.holder&&p.holder!==v.actor)continue
     const aim=root.localToWorld(new Vector3(...p.pos))
     const base=root.localToWorld(new Vector3(p.pos[0],0,p.pos[2]))
-    offers.push({...offer(p.id,'Pick up'),directOnly:true,space:{aim,base,reach:1.1,allowance:.25,radius:.04}})
+    offers.push({...offer(p.id,'interaction.prompt.pick-up'),directOnly:true,space:{aim,base,reach:1.1,allowance:.25,radius:.04}})
    }
    return offers
   },

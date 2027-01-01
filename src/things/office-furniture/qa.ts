@@ -1,5 +1,5 @@
 import {compare} from './stress.ts'
-import {caption,original} from '../localized-text-system/controls.ts'
+import {action} from '../localized-text-system/controls.ts'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {graphics} from '../material-library/bridge.ts'
@@ -18,7 +18,7 @@ export function laboratory(ctx:Context,service:ReturnType<typeof office>){
  sun.position.set(-3,5,-4);scene.background=new T.Color(0xeeeae2)
  sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=.003;sun.shadow.bias=-.00015
  scene.add(sun,new T.HemisphereLight(0xf5f8ff,0xd6cbbc,1.75))
- const q={x:0,y:0,z:-.34,seat:0,...caption(original('Sit')),radius:1.77}
+ const q={x:0,y:0,z:-.34,seat:0,...action('interaction.prompt.sit'),radius:1.77}
  deskSeats.set(q,'task')
  let meeting:ReturnType<typeof service.meeting>|undefined
  let wall:T.Object3D|undefined,parcel:T.Object3D|undefined

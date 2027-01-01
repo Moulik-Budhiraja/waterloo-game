@@ -442,8 +442,7 @@ export class Connections {
     if(!r.attempted)choices.push(choice(label('connections.choice.review-escape'),()=>{
       this.show(label('connections.page.fictional-escape-check'),
         ref('connections.line.value-one-attempt',
-        {value:verbatim(c.message?.stamp?'Courier stamp available. Leaving forfeits the job.':
-        'No courier stamp. Trying adds 5s.')}),[
+        {value:c.message?.stamp?'stamp':'none'}),[
         choice(label('connections.choice.try-escape'),()=>{
           c.attempt()
           if(r.escaped){
@@ -617,7 +616,7 @@ export class Connections {
         d.keys.includes(car.parking!.key)?ref('connections.line.member-car',vehicle):
         ref('connections.line.car-access',{...vehicle,amount:1200}),
       ref('connections.line.courier-work-count-orders-completed',{count:d.jobs})
-    ],[choice(label('phone.home.jobs'),()=>this.jobs()),choice(label('phone.home.back'),()=>this.phone()),choice(label('connections.choice.used-laptops'),()=>this.devices.search(true)),choice(label('connections.choice.used-phones'),()=>this.devices.search(false)),choice(label('connections.choice.search-by-location'),()=>this.devices.nearby()),...this.classifieds?[choice(ref('city.dialog.original',{value:verbatim('Classifieds')}),this.classifieds.open)]:[]])
+    ],[choice(label('phone.home.jobs'),()=>this.jobs()),choice(label('phone.home.back'),()=>this.phone()),choice(label('connections.choice.used-laptops'),()=>this.devices.search(true)),choice(label('connections.choice.used-phones'),()=>this.devices.search(false)),choice(label('connections.choice.search-by-location'),()=>this.devices.nearby()),...this.classifieds?[choice(label('classifieds-and-marketplace.page.title'),this.classifieds.open)]:[]])
   }
   private direction(q:Point){
     const angle=wrap(Math.atan2(this.p.x-q.x,this.p.z-q.z)-this.cam.yaw)
@@ -1169,7 +1168,7 @@ export class Connections {
           if(!this.impact?.(undefined,(dog?'bite/':'counter/')+t)&&this.out)this.drop()
         }
         this.notify(this.out?label('connections.notice.getting-back-up'):
-          original(dog?'Dog bite':'Hit'))
+          label(dog?'connections.notice.dog-bite':'connections.notice.hit'))
       }
     }
     e.step(dt,p,crowd.phys,f=>this.clearStrike(f),f=>hurt(f),f=>{

@@ -3,17 +3,17 @@ import {smooth} from '../../geo.ts'
 import {firstName} from '../../city-state.ts'
 import type {Person} from '../../people.ts'
 import type {Context} from '../feature-modules/index.ts'
-import {choice,type Choice} from '../localized-text-system/city.ts'
-import {ref,literal} from '../localized-text-system/index.ts'
+import {choice,label,original,verbatim,type Choice} from '../localized-text-system/city.ts'
+import {ref,type Reference} from '../localized-text-system/index.ts'
 import {itemId,type Inventory} from '../inventory-and-ownership/index.ts'
 import type {Place as Custody} from '../inventory-and-ownership/graph.ts'
 import {minute,source,about,type Deal} from './market.ts'
 import type {Classifieds} from './service.ts'
 import type {payments} from './payment.ts'
 import type {Trips} from './trip.ts'
+import {clock,price,refused} from './words.ts'
 
 const reach=1.5,player='player',page='classifieds-trade',pack:Custody={parent:itemId('city-property','pack'),slot:'main'}
-export const clockTime=(t:number)=>new Date(t).toLocaleString('en-CA',{timeZone:'America/Toronto',hour:'numeric',minute:'2-digit'})
 type Spot={x:number,y:number,z:number}
 type View={deal:string,n:number,since:number,start?:number,to?:Custody,gap?:number}
 const distance=(a:{x:number,z:number},b:{x:number,z:number})=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -25,9 +25,7 @@ export function exchange(ctx:Context,service:Classifieds,trips:Trips,pay:ReturnT
   const session=service.session({actor:player,device:'conversation',connected:()=>!ctx.signal.aborted})
   const other=(x:Deal)=>x.seller===player?x.buyer:x.seller
   const mine=(id:string)=>service.deals().find(x=>x.id===id&&(x.seller===player||x.buyer===player))
-  const button=(text:string,run:()=>void)=>choice(ref('city.dialog.original',{value:literal(text,'en-CA')}),run)
-  const paint=(n:number,lines:string[],choices:Choice[])=>city.show(ref('city.dialog.original',{value:literal(firstName(n),'en-CA')}),
-    lines.map(v=>ref('city.dialog.original',{value:literal(v,'en-CA')})),choices,page)
+  const paint=(n:number,lines:Reference[],choices:Choice[])=>city.show(original(firstName(n)),lines,choices,page)
   function facts(x:Deal){
     const d=service.save(),p=about(d,x.id)
     return {title:p.title,revision:p.revision,contents:source(d,p.source).children}
@@ -42,21 +40,22 @@ export function exchange(ctx:Context,service:Classifieds,trips:Trips,pay:ReturnT
     return true
   }
   // Everything that must hold from the first movement to contact.
-  function refusal(x:Deal,n:number,to?:Custody):string|undefined{
+  function refusal(x:Deal,n:number,to?:Custody):Reference|undefined{
     const r=trips.waiting(x,other(x)),t=now()
-    if(t<x.start)return 'We can trade from '+clockTime(x.start)+'.'
-    if(t>=x.end)return 'The meeting is over'
-    if(!r||r.id!==n)return 'They aren’t at the meeting point yet'
-    if([p,r].some(q=>distance(q,x.place)>2))return 'Stand closer to the meeting point'
-    if(city.state.data.custody||city.life.motion||!p.grounded||!city.allows('use','classifieds',1))return 'You can’t trade right now'
-    if(distance(p,r)>1.12||Math.abs(p.y-r.y)>.25)return 'Step closer'
-    if(!open(p,r))return 'Something is in the way'
-    if(inv.get(x.subject)?.holder!==x.seller)return x.seller===player?'You don’t have it with you':'They don’t have it with them'
-    return to&&pay.preview(x,t,to,facts(x).contents)
+    if(t<x.start)return ref('classifieds-and-marketplace.trade.early',{time:clock(x.start)})
+    if(t>=x.end)return label('classifieds-and-marketplace.trade.over')
+    if(!r||r.id!==n)return label('classifieds-and-marketplace.trade.absent')
+    if([p,r].some(q=>distance(q,x.place)>2))return label('classifieds-and-marketplace.trade.far')
+    if(city.state.data.custody||city.life.motion||!p.grounded||!city.allows('use','classifieds',1))return label('classifieds-and-marketplace.trade.not-now')
+    if(distance(p,r)>1.12||Math.abs(p.y-r.y)>.25)return label('classifieds-and-marketplace.trade.apart')
+    if(!open(p,r))return label('classifieds-and-marketplace.trade.behind')
+    if(inv.get(x.subject)?.holder!==x.seller)return ref('classifieds-and-marketplace.trade.without',{who:x.seller===player?'you':'they'})
+    const no=to&&pay.preview(x,t,to,facts(x).contents)
+    return no?refused(no):undefined
   }
-  function close(reason?:string){
+  function close(reason?:Reference){
     city.close()
-    if(reason)city.notify(ref('city.dialog.original',{value:literal(reason,'en-CA')}))
+    if(reason)city.notify(reason)
   }
   /** Ends a reach that has not paid. The meeting stands. */
   function leave(){
@@ -65,36 +64,36 @@ export function exchange(ctx:Context,service:Classifieds,trips:Trips,pay:ReturnT
     if(v?.start!==undefined&&!settling)service.interrupt(v.deal)
   }
   function begin(id:string,n:number,to:Custody){
-    const x=mine(id),no=x?refusal(x,n,to):'The meeting is over'
+    const x=mine(id),no=x?refusal(x,n,to):label('classifieds-and-marketplace.trade.over')
     if(!view||view.start!==undefined)return
     if(no)return close(no)
     try{session.submit(session.command({op:'exchange',target:id,expected:facts(x!).revision,to}))}
-    catch(e){return close(e instanceof Error?e.message:'Unavailable')}
+    catch(e){return close(refused(e))}
     Object.assign(view,{start:p.elapsed,to})
-    paint(n,['Handing it over…'],[button('Stop',()=>close())])
+    paint(n,[label('classifieds-and-marketplace.trade.busy')],[choice(label('classifieds-and-marketplace.trade.stop'),()=>close())])
   }
   function terms(x:Deal,n:number){
     const buying=x.buyer===player,hand:Custody={actor:x.buyer,slot:'right'},no=refusal(x,n,hand),{title,revision}=facts(x)
-    const short=buying?x.price-pay.cash(player):0,{condition}=session.inspect(x.id)!,choices:Choice[]=[]
+    const short=buying?x.price-pay.cash(player):0,amount=price(x.price),{condition}=session.inspect(x.id)!,choices:Choice[]=[]
     if(short<=0){
-      if(!no)choices.push(button(buying?`Pay $${x.price}, take it in hand`:`Hand it over for $${x.price}`,()=>begin(x.id,n,hand)))
-      if(buying&&!refusal(x,n,pack))choices.push(button(`Pay $${x.price}, put it in my backpack`,()=>begin(x.id,n,pack)))
+      if(!no)choices.push(choice(ref(buying?'classifieds-and-marketplace.trade.take':'classifieds-and-marketplace.trade.give',{amount}),()=>begin(x.id,n,hand)))
+      if(buying&&!refusal(x,n,pack))choices.push(choice(ref('classifieds-and-marketplace.trade.pack',{amount}),()=>begin(x.id,n,pack)))
     }
-    const why=short>0?`You’re $${short} short`:choices.length?'':no
-    if(x.moved)choices.push(button('Use the new spot',()=>{
+    const why=short>0?ref('classifieds-and-marketplace.trade.short',{who:'you',amount:price(short)}):choices.length?undefined:no
+    if(x.moved)choices.push(choice(label('classifieds-and-marketplace.meeting.move'),()=>{
       session.submit(session.command({op:'move',target:x.id,expected:revision}))
-      close('New meeting point agreed')
+      close(label('classifieds-and-marketplace.trade.moved'))
     }))
-    const left=now()>=x.start?` · ${Math.ceil((x.end-now())/minute)} min left`:''
+    const {name}=x.place,where=now()>=x.start?ref('classifieds-and-marketplace.trade.left',{place:verbatim(name),count:Math.max(0,Math.ceil((x.end-now())/minute))}):original(name)
     view={deal:x.id,n,since:p.elapsed}
-    paint(n,[title+(condition?' · '+condition:''),(buying?'You pay $':'They pay $')+x.price,x.place.name+left,why??''].filter(Boolean),
-      [...choices,button('Leave',()=>close())])
+    paint(n,[original(title+(condition?' · '+condition:'')),ref('classifieds-and-marketplace.trade.price',{side:buying?'buying':'selling',amount}),where,...why?[why]:[]],
+      [...choices,choice(label('classifieds-and-marketplace.trade.leave'),()=>close())])
   }
   return {leave,
     presenting:()=>!!view,
     topic(n:number,choices:Choice[],valid:()=>boolean){
       const trip=trips.bound(n),x=trip&&mine(trip.deal)
-      if(x)choices.unshift(button(`Trade: ${facts(x).title}, $${x.price}`,()=>{
+      if(x)choices.unshift(choice(ref('classifieds-and-marketplace.trade.topic',{title:verbatim(facts(x).title),amount:price(x.price)}),()=>{
         const fresh=mine(x.id)
         if(valid()&&fresh)terms(fresh,n)
         else close()
@@ -106,8 +105,8 @@ export function exchange(ctx:Context,service:Classifieds,trips:Trips,pay:ReturnT
       // Opening the phone or another page drops the handover and keeps that page.
       if(!city.open||city.panel.dataset.page!==page)return leave()
       const x=mine(v.deal),r=city.crowd.selected.find(r=>r.id===v.n),body=r?.actor?.person
-      if(!x)return close('The meeting is over')
-      if(!r||!body||city.crowd.hold!==v.n||!city.facing(r))return close(v.start===undefined?undefined:'Handover stopped. Nothing changed hands.')
+      if(!x)return close(label('classifieds-and-marketplace.trade.over'))
+      if(!r||!body||city.crowd.hold!==v.n||!city.facing(r))return close(v.start===undefined?undefined:label('classifieds-and-marketplace.trade.stopped'))
       const t=v.start===undefined?0:p.elapsed-v.start,contact=t>=reach-1e-6
       if(v.start!==undefined){
         const no=refusal(x,v.n,contact?v.to:undefined)
@@ -121,14 +120,15 @@ export function exchange(ctx:Context,service:Classifieds,trips:Trips,pay:ReturnT
       v.gap=hands.present(taker,point,smooth(.1,1.1,t)).distanceTo(hand)
       if(!contact)return
       gap=v.gap
-      if(gap>.09)return close('Step closer for the handover')
+      if(gap>.09)return close(label('classifieds-and-marketplace.trade.reach'))
       const {title,contents}=facts(x)
-      let refused:string|undefined
+      let no:string|undefined
       settling=true
-      try{refused=service.settle(x.id,deal=>pay.pay(deal,now(),title,contents))}finally{settling=false}
+      try{no=service.settle(x.id,deal=>pay.pay(deal,now(),title,contents))}finally{settling=false}
       view=undefined
-      if(refused)return close(refused)
-      paint(v.n,[x.buyer===player?`Paid $${x.price}. ${title} is yours.`:`Sold for $${x.price}.`],[button('Leave',()=>close())])
+      if(no)return close(refused(no))
+      paint(v.n,[x.buyer===player?ref('classifieds-and-marketplace.trade.paid',{amount:price(x.price),title:verbatim(title)}):
+        ref('classifieds-and-marketplace.trade.sold',{amount:price(x.price)})],[choice(label('classifieds-and-marketplace.trade.leave'),()=>close())])
     },
     /** How far apart the hands were at the last contact. */
     gap:()=>gap,

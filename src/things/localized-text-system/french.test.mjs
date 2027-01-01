@@ -12,16 +12,14 @@ function lines(row,locale,single=false){
   return row[locale]===null?[]:walk(row[locale],row.id)
 }
 const french=messages.flatMap(row=>lines(row,'fr-CA'))
-// Dating's French is being fixed in its own change. Remove this exception with it.
-const spaced=french.filter(([path])=>!path.startsWith('dating-and-romance.'))
 const report=list=>assert.deepEqual(list.map(([path,text])=>path+'  '+JSON.stringify(text)),[])
 
 test('French keeps its punctuation on the same line, and only where Canadian French wants a space',()=>{
   // An ordinary space lets a line begin with the mark.
-  report(spaced.filter(([,t])=>/[^\S\u00a0][:%$»]|«[^\S\u00a0]/.test(t)))
-  report(spaced.filter(([,t])=>/\s[?!;]/.test(t)))
+  report(french.filter(([,t])=>/[^\S\u00a0][:%$»]|«[^\S\u00a0]/.test(t)))
+  report(french.filter(([,t])=>/\s[?!;]/.test(t)))
   // The space itself is not optional. 08:30, 3:2 and addresses are not punctuation.
-  report(spaced.filter(([,t])=>/«[^\u00a0]|[^\u00a0][%»]|[\p{L}\d})]:(?![\d/{])/u.test(t)))
+  report(french.filter(([,t])=>/«[^\u00a0]|[^\u00a0][%»]|[\p{L}\d})]:(?![\d/{])/u.test(t)))
 })
 
 test('a count of one never takes a plural noun in either language',()=>{

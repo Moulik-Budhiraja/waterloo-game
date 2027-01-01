@@ -1,4 +1,5 @@
 import {label as words} from './things/localized-text-system/city.ts'
+import {ref} from './things/localized-text-system/index.ts'
 import {LawnView} from './west-lawn-camera.ts'
 import {CylinderGeometry,Group,Mesh,MeshStandardMaterial,RingGeometry,SphereGeometry,type Object3D} from 'three'
 import type {PlayNote} from './actions.ts'
@@ -56,7 +57,7 @@ export function lawnGames(site:CampusProps){
   let active:LawnLane|undefined
   for(const lane of lanes){
     const game=new LawnEnd(lane),view=new LawnView(lane),ball=game.bocce,hold=ball?ballRelease:cueRelease
-    const name=ball?'Bocce':'Shuffleboard',motion=ball?'curl':'shuffle'
+    const motion=ball?'curl':'shuffle'
     const player=stance(game,0),rival=stance(game,1)
     let side=0,preview=0,turn=0
     let shot:Pending|undefined,model:ReturnType<typeof pieceSet>|undefined
@@ -69,7 +70,8 @@ export function lawnGames(site:CampusProps){
     for(const end of [1,-1]){
       const [x,z]=lane.point(player.u,player.v,end)
       const a=lane.a+(end>0?0:halfTurn)
-      const q=site.interact(x,lane.y,z,ball?words('west-lawn-game.action.roll-a-bocce-ball'):words('west-lawn-game.action.play-shuffleboard'),sound=>{
+      const start=words(ball?'west-lawn-game.action.roll-a-bocce-ball':'west-lawn-game.action.play-shuffleboard')
+      const q=site.interact(x,lane.y,z,start,sound=>{
         const first=game.complete||!side
         if(first){game.reset();side=end}
         view.start(x,z,side,first)
@@ -84,8 +86,8 @@ export function lawnGames(site:CampusProps){
           aim=game.aim(wrap(yaw-a-halfTurn),pitch)
           preview=.122
           const [a0,b0]=game.score()
-          if(game.complete)return (a0===b0?'Draw':a0>b0?'Won':'Lost')+' '+a0+'–'+b0+' · Replay'
-          return game.shots?name+' '+(game.shots/2+1)+'/4 · '+a0+'–'+b0:q.label
+          if(game.complete)return ref('west-lawn-game.action.replay',{result:a0===b0?'draw':a0>b0?'won':'lost',own:a0,rival:b0})
+          return game.shots?ref('west-lawn-game.action.turn',{game:ball?'bocce':'shuffleboard',turn:Math.floor(game.shots/2)+1,own:a0,rival:b0}):start
         }
       }
     }

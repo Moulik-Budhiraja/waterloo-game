@@ -203,7 +203,7 @@ export function shiftPage(city:CityState,c:Workplace){
       add(fixed('shifts.button.call-shift-lead'),()=>{s.phase='apply'})
       break
     case 'apply':
-      screen.push(ref('shifts.screen.training',{value:verbatim(s.available?' · Available until 22:00':'')}))
+      screen.push(ref('shifts.screen.training',{value:s.available?'available':'asked'}))
       add(fixed('shifts.button.available-until-22-00'),()=>{s.available=true})
       add(fixed('shifts.button.leave-at-17-00'),()=>{s.available=false})
       add(fixed('shifts.button.send-re-sume'),()=>{
@@ -294,7 +294,7 @@ export function shiftPage(city:CityState,c:Workplace){
         atTill(fixed('shifts.button.ask-for-order'),()=>{
           if(!c.customer){reply(s,fixed('shifts.response.no-customer-in-reach'));return}
           s.ticket=c.customer
-          reply(s,ref('shifts.response.value-biryani-please',{value:verbatim(c.customer===9000000018?'Ira · Chicken':'Nell · Vegetable')}))
+          reply(s,ref('shifts.response.order',c.customer===9000000018?{name:verbatim('Ira'),dish:'chicken'}:{name:verbatim('Nell'),dish:'vegetable'}))
         })
       }else atTill(fixed('shifts.button.ring-up-order'),()=>{
         if(!s.ticket||c.customer!==s.ticket){s.ticket=undefined;reply(s,fixed('shifts.response.customer-left-check-the-queue'));return}

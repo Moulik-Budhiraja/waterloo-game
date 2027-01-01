@@ -4,6 +4,8 @@ import type {Context} from '../feature-modules/index.ts'
 import type {Inventory} from '../inventory-and-ownership/index.ts'
 import {satchelPair} from '../held-props-and-grips/families.ts'
 import {bounds,point,both,defaults,type Point,type Profile} from '../held-props-and-grips/profiles.ts'
+import {ref} from '../localized-text-system/index.ts'
+import {fixed} from '../localized-text-system/screen.ts'
 
 // For providers with verified rectangular side faces or the two existing
 // satchel webbing sections. Packed Inventory dimensions remain independent.
@@ -23,6 +25,14 @@ export function required(graph:Inventory,id:string){
   if(length>1200)return 'Too large ('+length+' mm)'
   if(carried+u.gross>20000)return 'Too heavy ('+u.gross+' g)'
   return u.def.hands===2||length>600||u.gross>5000?2:1
+}
+// The notice for a refusal. Its English name stays the reason that events carry.
+const refusals:Record<string,StaticKey>={'Move closer':'connections.notice.move-closer-and-try-again','No clear grip':'interaction.prompt.no-grip',
+  'Hands occupied':'interaction.prompt.hands-full','Blocked exit':'interaction.prompt.way-blocked','Fixed or locked':'interaction.prompt.fixed'}
+export function explain(reason:string,unit:ReturnType<Inventory['get']>){
+  if(unit&&reason.startsWith('Too large'))return ref('interaction.prompt.too-large',{length:Math.max(...unit.def.size)})
+  if(unit&&reason.startsWith('Too heavy'))return ref('interaction.prompt.too-heavy',{mass:unit.gross})
+  return fixed(refusals[reason]??'interaction.prompt.no-grip')
 }
 export function obstructed(ctx:Context,box:Box3){
   const centre=box.getCenter(new V()),size=box.getSize(new V())

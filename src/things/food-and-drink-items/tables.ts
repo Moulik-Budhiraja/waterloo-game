@@ -6,6 +6,9 @@ import {clear} from '../interaction-arbitration/geometry.ts'
 import {foodSpace} from './live.ts'
 import type {Journal} from './journal.ts'
 import {recipe} from './state.ts'
+import {foodName} from './names.ts'
+import {ref} from '../localized-text-system/index.ts'
+import {fixed} from '../localized-text-system/screen.ts'
 import {heldContainer} from './containers.ts'
 import {supports,type Rest} from './placements.ts'
 
@@ -53,7 +56,7 @@ export function tables(ctx:Context,journal:Journal){
   const place={...where,anchor,support:anchor,xyz:[x,y,z] as [number,number,number],q:[0,Math.sin(a/2),0,Math.cos(a/2)] as [number,number,number,number]}
   if(plate){
    if(row.outcome!=='dirty'||row.left||!reachable())return
-   return action(anchor,'place','Set down dirty plate',145,()=>{
+   return action(anchor,'place',fixed('interaction.prompt.set-down-plate'),145,()=>{
     if(!valid()||!supports.get(room)?.includes(seat)||dirtyPlate()!==id)return false
     if(!binding.settle('city-property',[{id,kind:'drop',holder:'player',place}],'player',undefined,()=>{
      state.save();return true
@@ -65,7 +68,7 @@ export function tables(ctx:Context,journal:Journal){
   const item=putting?state.data.item:book.looseFood?.[id]
   if(!item||item.exchange||item.stolen||putting&&(!unit.grip||!life.product)||!putting&&state.data.item||
    !row.left||row.left!==item.left||!reachable())return
-  const label=(putting?'Set down ':'Pick up ')+recipe(row.key).name
+  const label=ref(putting?'interaction.prompt.set-down-food':'interaction.prompt.pick-up-food',{food:foodName(row.key)})
   return action(anchor,putting?'place':'pickup',label,145,()=>{
    if(!valid())return false
    if(putting){

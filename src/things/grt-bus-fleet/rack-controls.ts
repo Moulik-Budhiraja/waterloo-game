@@ -5,6 +5,7 @@ import type {Context} from '../feature-modules/index.ts'
 import {action,space} from '../interaction-arbitration/live.ts'
 import type {Handle} from '../interaction-arbitration/index.ts'
 import {clear} from '../interaction-arbitration/geometry.ts'
+import {fixed} from '../localized-text-system/screen.ts'
 import {occupied} from '../door-handling/hand.ts'
 import type {Coach} from './coach.ts'
 import type {Cycle,RackCommand} from './rack.ts'
@@ -58,7 +59,9 @@ export function bindRack(ctx:Context,get:()=>Coach|undefined){
         const aim=point(c,id)
         const dir=aim.clone().sub(new Vector3(v.lens.x,v.lens.y,v.lens.z)).normalize()
         if(!v.touch&&dir.dot(new Vector3(v.ray.x,v.ray.y,v.ray.z))<Math.cos(.2)||!reachable(c,id))return []
-        const label=id==='signal'?'Signal driver for bike rack':id==='handle'?r.down?'Fold rack':'Lower rack':held?'Lift bicycle':'Release bicycle'
+        const label=fixed(id==='signal'?'interaction.prompt.rack-signal':id==='handle'?
+          r.down?'interaction.prompt.rack-fold':'interaction.prompt.rack-lower':
+          held?'interaction.prompt.rack-lift':'interaction.prompt.rack-release')
         return [action(id,'rack',label,242,()=>false,{intent:'use',context:{owner:'life'},
           space:space({...aim,y:p.y},id==='signal'?2.5:1.35,.3,0,.09,aim)})]
       })

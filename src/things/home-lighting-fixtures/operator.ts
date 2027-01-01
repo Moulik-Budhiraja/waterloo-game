@@ -6,6 +6,7 @@ import {bodySweep,reach} from '../furniture-interactions/reach.ts'
 import {resetHands,withinFit} from '../character-animation/hands.ts'
 import {action,adapter,space} from '../interaction-arbitration/live.ts'
 import {clear} from '../interaction-arbitration/geometry.ts'
+import {fixed} from '../localized-text-system/screen.ts'
 import type {Handle,InteractionArbitration} from '../interaction-arbitration/index.ts'
 import type {Input,Physics,Walker} from '../../physics.ts'
 import type {Person} from '../../people.ts'
@@ -111,7 +112,7 @@ export function operator(ctx:Context,api:Furniture,resolver:InteractionArbitrati
   let press=0
   const off=resolver.register(adapter('home-lighting-fixtures',()=>session?[]:[...units].filter(u=>valid(u,player)).map(u=>{
     const {aim,base}=target(u),{on,revision,id}=u.read()
-    return action(id,'toggle',on?'Turn off':'Turn on',160,h=>request(player,u,!on,revision,++press,h)==='accepted'?'pending':false,
+    return action(id,'toggle',fixed(on?'interaction.prompt.turn-off':'interaction.prompt.turn-on'),160,h=>request(player,u,!on,revision,++press,h)==='accepted'?'pending':false,
       {intent:'use',context:{owner:'life',target:id,hands:1},revision,space:space(base,1.77,.79,0,u.t.style==='floor'?.02721:.06342,aim)})
   }),()=>{}))
   return {add:(unit:Unit)=>units.add(unit),remove(u:Unit){if(session?.u===u)session.cancel();units.delete(u)},

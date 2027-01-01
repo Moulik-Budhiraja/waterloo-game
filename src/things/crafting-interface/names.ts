@@ -13,6 +13,8 @@ export const methodName=(c:Crafting,p:Preview)=>word(p.method,french(c,p).method
 export const stockName=(id:string,name:string)=>word(name,stockNames[id])
 export const sourceName=(source:string)=>word(source,leads[source])
 export const verbName=(verb:string)=>word(verb,verbs[verb])
+/** What a finished object is used for. */
+export const useName=(use:string)=>verbName(use[0].toUpperCase()+use.slice(1))
 export const toolNames=(ids:readonly string[])=>word(ids.map(spaced).join(' + '),ids.map(id=>terms[id]??spaced(id)).join(' + '))
 /** One part of a route, or the part a failure destroys. */
 export function slotName(c:Crafting,route:string,id?:string){

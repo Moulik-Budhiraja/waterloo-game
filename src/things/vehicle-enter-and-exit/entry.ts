@@ -7,7 +7,8 @@ import {compare,select} from '../vehicle-framework/images.ts'
 import type {Cabins} from '../../cabins.ts'
 import {exitClock,clearSweep} from './exit.ts'
 import {residents} from './residents.ts'
-import {ref,literal} from '../localized-text-system/index.ts'
+import {ref} from '../localized-text-system/index.ts'
+import {fixed} from '../localized-text-system/screen.ts'
 import {widths,roofs} from '../../road-contact.ts'
 import {Vector3} from 'three'
 import {local,smooth,wrap} from '../../geo.ts'
@@ -19,7 +20,6 @@ import type {VehicleService} from '../vehicle-framework/index.ts'
 import {vehicleLabs} from '../vehicle-framework/lab.ts'
 import {sequence,type Event} from './sequence.ts'
 import type {PlayerActivity} from '../player-activity-state/index.ts'
-import type {TextService} from '../localized-text-system/index.ts'
 import {clear} from '../interaction-arbitration/geometry.ts'
 
 type Choice=NonNullable<ReturnType<Entry['preview']>>
@@ -73,7 +73,7 @@ export class Entry{
   get continuation(){
     const e=this.exit
     return e?.clock.available?{token:e.token,id:e.id,
-      prompt:ref('interaction.action.original',{action:literal(this.words('Exit faster','Sortir plus vite'))})}:undefined
+      prompt:fixed('interaction.prompt.exit-faster')}:undefined
   }
   hurry(device:string){
     const e=this.exit
@@ -133,7 +133,7 @@ export class Entry{
   beginExit(car:Car,cabins:Cabins,device:string){
     if(this.active)return false
     if((this.ctx.physics.bodies?.cars?.speed(car)??0)>.550000001){
-      this.ctx.city.notify(ref('interaction.action.original',{action:literal(this.words('Stop first','Arrêtez d’abord'))}))
+      this.ctx.city.notify(fixed('interaction.prompt.stop-first'))
       return false
     }
     const e=this.exit=this.planExit(car,cabins,device)
@@ -165,7 +165,7 @@ export class Entry{
     }
     if(!clock.advance(dt,e.emit))return
     if(clock.returning||e.locked){
-      if(e.locked)city.notify(ref('interaction.action.original',{action:literal(this.words('Door locked','Portière verrouillée'))}))
+      if(e.locked)city.notify(fixed('interaction.prompt.car-locked'))
       return this.finishExit(false)
     }
     const l=city.drive.landing(sign,car,e.rear?.86:0,e.slide,p.standY,e.landing.v)
@@ -274,15 +274,12 @@ export class Entry{
   private ctx:Context
   private service:VehicleService
   private activity:PlayerActivity
-  private text:TextService
   constructor(ctx:Context){
     this.ctx=ctx
     this.service=ctx.get('vehicle-framework')
     this.residents=residents(this.service,e=>this.publish(e))
     this.activity=ctx.get('player-activity-state')
-    this.text=ctx.get('localized-text-system')
   }
-  words(en:string,fr:string){return this.text.read().locale==='fr-CA'?fr:en}
   get active(){return !!this.attempt||!!this.exit}
   get passengerCar(){return this.passenger?.car}
   get passengerSpeed(){
@@ -409,7 +406,7 @@ export class Entry{
     const emit=(event:Event,time:number)=>{
       if(event==='closed'&&sound.roadAdapter?.latch)sound.roadAdapter.latch(car,sign)
       else if(event==='rattle'||event==='open'||event==='closed')sound.engine?.door(false,q.grip)
-      if(event==='miss')city.notify(ref('interaction.action.original',{action:literal(this.words('Door locked','Portière verrouillée'))}))
+      if(event==='miss')city.notify(fixed('interaction.prompt.car-locked'))
       this.publish({event,time,id,role,token,place:q.move.place,elapsed:p.elapsed})
     }
     const track=sequence(this.service,q.move,locked,valid,effect,emit,q.fit?.treads.length)

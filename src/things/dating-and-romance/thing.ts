@@ -7,13 +7,19 @@ import type {GameClock} from '../game-clock/index.ts'
 import type {PhoneNetwork} from '../phone-network-and-numbers/thing.ts'
 import type {SaveState} from '../save-state/service.ts'
 import {links} from '../game-clock/live.ts'
-import {ref} from '../localized-text-system/index.ts'
-import {bindLines,choice,label,original,verbatim,type Choice,type Line,type Lines} from '../localized-text-system/city.ts'
+import {literal,ref} from '../localized-text-system/index.ts'
+import {locale,nested,type StaticKey} from '../localized-text-system/screen.ts'
+import {bindLines,choice,label,verbatim,type Choice,type Line,type Lines} from '../localized-text-system/city.ts'
 import type {Terms} from '../messaging-backend/plans.ts'
 import {accepts,activities,dating,id,player as a,type Matter} from './index.ts'
 import {lester,outings} from './couples.ts'
+import {routines,tastes} from './messages.ts'
 
-const button=(label:string,run:()=>void,risk=false)=>choice(ref('city.dialog.original',{value:verbatim(label)}),run,{},risk)
+// Saved with a date, so the English name stays.
+const first='the spot where we met'
+const spot=(place:string)=>place===first?nested(label('dating-and-romance.page.first-place')):verbatim(place)
+const taste=(activity:string)=>tastes.find(k=>k===activity)??tastes[0]
+const routine=(duty:string)=>locale()==='fr-CA'&&routines[duty]?literal(routines[duty],'fr-CA'):verbatim(duty)
 export default {
   id:'dating-and-romance',version:1,scope:'world',requires:['relationships','messaging-backend','resident-model','game-clock','save-state','phone-network-and-numbers','moods-and-emotions'],accepts,
   setup(ctx){
@@ -29,13 +35,18 @@ export default {
       const mood=moods.readMood(actor)
       return mood.scared<.5&&mood.angry<.5
     }
+    // Someone as the page's title, and the same name inside a line.
+    const person=(b:string)=>{
+      const name=r.get(b)?.name
+      return name?ref('city.dialog.original',{value:verbatim(name)}):label('dating-and-romance.page.neighbour')
+    }
+    const called=(b:string)=>nested(person(b))
     function question(actor:string,matter?:Matter){
       if(matter)return raised(actor,matter)
       if(city.open||city.out||!ctx.player.grounded){service.cancel();return}
       const answer=(yes:boolean)=>{if(yes)meet(actor);answered(yes);city.close()}
-      city.show(ref('city.dialog.original',{value:verbatim(r.get(actor)?.name??'Neighbour')}),
-        ref('city.dialog.original',{value:verbatim('Would you like to go out sometime?')}),
-        [button('Yes, I’d like that',()=>answer(true)),button('Let’s stay friends',()=>answer(false))])
+      city.show(person(actor),label('dating-and-romance.speech.date'),
+        [choice(label('dating-and-romance.choice.date-yes'),()=>answer(true)),choice(label('dating-and-romance.choice.date-no'),()=>answer(false))])
       incoming=panel.querySelector('p')
     }
     let incoming:Element|null=null
@@ -52,13 +63,13 @@ export default {
     let allowed:string[]|undefined
     let page:HTMLParagraphElement|null=null,shown=''
     let screen:Element|null=null,beat=()=>{},blocked=false,manual=false
-    function display(text:string,options:Choice[]){
-      city.show(ref('city.dialog.original',{value:verbatim('Dating')}),ref('city.dialog.original',{value:verbatim(text)}),options)
+    function display(text:Lines,options:Choice[]){
+      city.show(label('dating-and-romance.page.title'),text,options)
       shown=''
       page=panel.querySelector('p');screen=page
     }
     const still=()=>city.open&&!!screen?.isConnected
-    function browse(message='',confirmation=false){
+    function browse(message?:Line,confirmation=false){
       beat=()=>{}
       if(!active()){city.close();return}
       const p=service.status(a),options:Choice[]=[]
@@ -68,8 +79,8 @@ export default {
         browse()
       }
       if(!p.enrolled){
-        display('Share your first name, age (21), student routine and a favourite activity. Choose what to share.',
-          [...activities.map(v=>button('Join · '+v,()=>edit(true,v))),...records(),button('Back',()=>devices.inbox())])
+        display(label('dating-and-romance.page.intro'),
+          [...activities.map(v=>choice(ref('dating-and-romance.choice.join',{activity:taste(v)}),()=>edit(true,v))),...records(),choice(label('phone.home.back'),()=>devices.inbox())])
         return
       }
       const sameMatches=()=>{
@@ -83,13 +94,13 @@ export default {
         if(!p.matches.length)return edit(false)
         beat=()=>{}
         const current=()=>active()&&still()&&screen===confirmation&&page===confirmation
-        display('Withdrawing ends all matches, closes their chats and discards drafts in those chats. Rejoining will not restore your matches.',[
-          button('Keep profile',()=>{if(current())browse()}),
-          button('Confirm withdrawal',()=>{
+        display(label('dating-and-romance.page.withdraw'),[
+          choice(label('dating-and-romance.choice.keep'),()=>{if(current())browse()}),
+          choice(label('dating-and-romance.choice.confirm-withdraw'),()=>{
             if(!current())return
             if(!sameMatches())return browse()
             edit(false)
-          },true)
+          },{},true)
         ])
         const confirmation=page
       }
@@ -98,38 +109,40 @@ export default {
         if(!active()||!row||!still())return
         if(service.profiles(a).rows[0]?.id!==row.id||service.status(row.id).revision!==row.revision)return browse()
         if(service.issue(a,op,row.id)!=='committed')return browse()
-        const start=now(),label=op==='like'?'Liked':'Passed'
-        browse(label+' · '+row.name)
+        const start=now(),name=verbatim(row.name)
+        browse(ref('dating-and-romance.page.decided',{op,name}))
         let confirmed=false
         const tick=()=>{
           if(!still()){beat=()=>{};return}
-          if(now()>=start+934)browse('',true)
-          else if(now()>=start+334&&!confirmed){confirmed=true;browse('Saved · '+label+' '+row.name,true);beat=tick}
+          if(now()>=start+934)browse(undefined,true)
+          else if(now()>=start+334&&!confirmed){confirmed=true;browse(ref('dating-and-romance.page.saved',{op,name}),true);beat=tick}
         }
         beat=tick
       }
-      if(row)options.push(button('Like',()=>decide('like')),button('Pass',()=>decide('pass')))
+      if(row)options.push(choice(label('dating-and-romance.choice.like'),()=>decide('like')),choice(label('dating-and-romance.choice.pass'),()=>decide('pass')))
       const names=service.matchNames(p)
       for(const m of p.matches){
-        const name=names.get(m.target)!
-        options.push(button('Message '+name,()=>devices.conversations?.thread?.(m.channel)),
-          ...service.asking(a,m.target)&&service.canAsk(a,m.target,{kind:'invite'})?[choice(ref('dating-and-romance.choice.invite',{name:verbatim(name)}),()=>{
+        const name=verbatim(names.get(m.target)!)
+        options.push(choice(ref('dating-and-romance.choice.message',{name}),()=>devices.conversations?.thread?.(m.channel)),
+          ...service.asking(a,m.target)&&service.canAsk(a,m.target,{kind:'invite'})?[choice(ref('dating-and-romance.choice.invite',{name}),()=>{
             if(active()&&still())plan(m.target,browse)
           })]:[],
-          button('Unmatch '+name,()=>{service.issue(a,'unmatch',m.target);browse()}),
-          button('Block '+name,()=>{service.issue(a,'block',m.target);browse()}))
+          choice(ref('dating-and-romance.choice.unmatch',{name}),()=>{service.issue(a,'unmatch',m.target);browse()}),
+          choice(ref('dating-and-romance.choice.block',{name}),()=>{service.issue(a,'block',m.target);browse()}))
       }
-      for(const b of p.reopen)options.push(button('Reopen with '+names.get(b)!,()=>{
+      for(const b of p.reopen)options.push(choice(ref('dating-and-romance.choice.reopen',{name:verbatim(names.get(b)!)}),()=>{
         service.issue(a,'reopen',b);browse()
       }))
-      options.push(button('Change activity · '+p.activity,()=>edit(true,activities[(activities.indexOf(p.activity)+1)%3])),
-        button(p.prompt?'Turn off introductions':'Allow introductions',()=>edit(true,p.activity,!p.prompt)),
-        button('Withdraw profile',withdraw),...records(),button('Back',()=>devices.inbox()))
-      const text=[message,row?row.name+', '+row.age+' · '+row.routine+'\nLikes '+row.activity+'.':'No more profiles today.'].filter(Boolean).join('\n')
+      options.push(choice(ref('dating-and-romance.choice.change',{activity:taste(p.activity)}),()=>edit(true,activities[(activities.indexOf(p.activity)+1)%3])),
+        choice(label(p.prompt?'dating-and-romance.choice.introductions-off':'dating-and-romance.choice.introductions-on'),()=>edit(true,p.activity,!p.prompt)),
+        choice(label('dating-and-romance.choice.withdraw'),withdraw),...records(),choice(label('phone.home.back'),()=>devices.inbox()))
+      const profile:Line=row?()=>ref('dating-and-romance.page.profile',{name:verbatim(row.name),age:row.age,routine:routine(row.routine),activity:taste(row.activity)}):
+        label('dating-and-romance.page.none')
+      const text=message?[message,profile]:profile
       // Keep the handset scroller and live buttons unless their targets or labels changed.
       const key=JSON.stringify([p,row,options.map(([name])=>name)])
       if(confirmation&&page?.isConnected&&page===screen&&shown===key){
-        bindLines(page,ref('city.dialog.original',{value:verbatim(text)}))
+        bindLines(page,text)
         return
       }
       display(text,options)
@@ -141,21 +154,20 @@ export default {
       const t={b,valid}
       if(service.wants(b,a))choices.push(choice(label('dating-and-romance.choice.listen'),()=>listen(t)))
       if(service.involved(a,b))choices.push(choice(label('dating-and-romance.choice.us'),()=>us(t)))
-      if(service.canAsk(a,b))choices.push(button('Ask about going out',()=>{
+      if(service.canAsk(a,b))choices.push(choice(label('dating-and-romance.choice.ask-out'),()=>{
         if(!valid())return
-        const name=r.get(b)?.name??'Neighbour'
-        const say=(line:string)=>{
-          city.show(ref('city.dialog.original',{value:verbatim(name)}),ref('city.dialog.original',{value:verbatim(line)}),[button('Goodbye',()=>city.close())])
+        const say=(key:StaticKey)=>{
+          city.show(person(b),label(key),[choice(label('dating-and-romance.choice.goodbye'),()=>city.close())])
           screen=panel.querySelector('p')
         }
-        say('Would you like to go out sometime?')
+        say('dating-and-romance.speech.date')
         const question=screen
         const current=()=>screen===question&&still()
         if(!service.ask(a,b,()=>!blocked&&current()&&valid(),stage=>{
           if(manual)turns.push({stage,instant:now()})
           if(stage==='cancel'){if(current())city.close()}
-          else if(stage==='yes'){meet(b);say('Yes, I’d like that.')}
-          else if(stage==='no')say('I’d rather stay friends.')
+          else if(stage==='yes'){meet(b);say('dating-and-romance.speech.date-yes')}
+          else if(stage==='no')say('dating-and-romance.speech.date-no')
         },true))city.close()
       }))
     }
@@ -165,18 +177,17 @@ export default {
     let listening:Talk|undefined,accepted=false,record:Element|null=null,planning:Element|null=null
     const minute=(t:number)=>clock.at(t).minuteOfDay
     const when=(t:number)=>clock.at(t).date===clock.now().date?'today' as const:'tomorrow' as const
-    const called=(b:string)=>verbatim(r.get(b)?.name??'Neighbour')
     const kind=(activity:string)=>['conversation',outings.conversation].includes(activity)?'chat' as const:'walk' as const
     const way=(point:Terms['point'])=>verbatim('x' in point?city.bearing(point):'')
     const pace=(slow?:boolean)=>slow?'roomy' as const:'close' as const
     // Both of them know the place where this began.
     function meet(b:string){
       const here=devices.conversations?.meeting?.()
-      if(here)service.met(a,b,here.point.key==='outside'&&here.place!==lester.place?'the spot where we met':here.place,here.point)
+      if(here)service.met(a,b,here.point.key==='outside'&&here.place!==lester.place?first:here.place,here.point)
     }
     function tell(b:string,line:Lines,options:Choice[]=[]){
       beat=()=>{}
-      city.show(original(r.get(b)?.name??'Neighbour'),line,[...options,choice(label('dating-and-romance.choice.goodbye'),()=>city.close())])
+      city.show(person(b),line,[...options,choice(label('dating-and-romance.choice.goodbye'),()=>city.close())])
       screen=panel.querySelector('p')
     }
     // One spoken turn. Their answer replaces our line.
@@ -191,7 +202,7 @@ export default {
       }))city.close()
     }
     const invitation=(o:Terms):Line[]=>[ref('dating-and-romance.speech.invite',{activity:kind(o.activity),when:when(o.start),time:minute(o.start)}),
-      ref('dating-and-romance.speech.place',{place:verbatim(o.place)})]
+      ref('dating-and-romance.speech.place',{place:spot(o.place)})]
     function household(m:NonNullable<Extract<Matter,{kind:'move'}>['offer']>,b:string):Line[]{
       const count=m.occupants.length
       return [m.partner===a?ref('dating-and-romance.page.own-home',{count}):ref('dating-and-romance.page.home',{name:called(b),count}),
@@ -282,7 +293,7 @@ export default {
         choice(ref('dating-and-romance.choice.activity',{activity:kind(first.activity)}),()=>{
           if(ready())select({activity:kind(draft.view().choice!.activity)==='walk'?outings.conversation:outings.walks})
         }),
-        choice(ref('dating-and-romance.choice.place',{place:verbatim(first.place)}),()=>{
+        choice(ref('dating-and-romance.choice.place',{place:spot(first.place)}),()=>{
           if(!ready())return
           const i=places.findIndex(v=>v.place===draft.view().choice!.place)
           select(places[(i+1)%places.length])
@@ -305,12 +316,12 @@ export default {
         painted=key
         const end=p.end??p.start+1800000
         bindLines(planning as HTMLElement,[ref('dating-and-romance.page.choice',{activity:kind(o.activity),time:minute(o.start),day:o.start}),
-          ref('dating-and-romance.page.meeting',{place:verbatim(p.place),direction:way(p.point),start:minute(p.start),end:minute(end)}),
+          ref('dating-and-romance.page.meeting',{place:spot(p.place),direction:way(p.point),start:minute(p.start),end:minute(end)}),
           failed?label('dating-and-romance.page.failed'):!settled?label('dating-and-romance.page.drafting'):
             ref(t?'dating-and-romance.page.aloud':'dating-and-romance.page.text',{name:called(b)})])
         const [activity,place]=[...panel.querySelectorAll<HTMLElement>('div button')]
         if(activity)bindLines(activity,ref('dating-and-romance.choice.activity',{activity:kind(o.activity)}))
-        if(place)bindLines(place,ref('dating-and-romance.choice.place',{place:verbatim(o.place)}))
+        if(place)bindLines(place,ref('dating-and-romance.choice.place',{place:spot(o.place)}))
       }
       tell(b,ref('dating-and-romance.page.choice',{activity:kind(first.activity),time:minute(first.start),day:first.start}),options)
       planning=screen;beat=paint;paint()
@@ -349,7 +360,7 @@ export default {
       const evenings=service.evenings(a).sort((x,y)=>y.start-x.start)
       for(const e of evenings.filter(e=>e.status==='booked'))
         lines.push(ref('dating-and-romance.record.date',{activity:kind(e.activity),
-          name:called(e.host===a?e.guest:e.host),place:verbatim(e.place),direction:way(e.point),time:minute(e.start),day:e.start}))
+          name:called(e.host===a?e.guest:e.host),place:spot(e.place),direction:way(e.point),time:minute(e.start),day:e.start}))
       for(const e of evenings.filter(e=>e.status!=='booked').slice(0,3))if(e.status!=='booked')
         lines.push(ref('dating-and-romance.record.result',{status:e.status,name:called(e.host===a?e.guest:e.host),day:e.start}))
       if(!lines.length)lines.push(label('dating-and-romance.record.empty'))
@@ -386,7 +397,7 @@ export default {
       trace:()=>structuredClone(turns),fault:(v:boolean)=>{blocked=v},snapshot:service.save,
       advanceTo(t:number){clock.step((t-now())/1000);update();return now()},now
     }:undefined
-    const hook={topic,qa,inbox(choices:Choice[]){if(active()&&!service.app())choices.push(button('Dating',()=>browse()))}}
+    const hook={topic,qa,inbox(choices:Choice[]){if(active()&&!service.app())choices.push(choice(label('dating-and-romance.page.title'),()=>browse()))}}
     city.dating=hook
     ctx.onCleanup(()=>{if(city.dating===hook)city.dating=undefined})
     return {service,save:service.save,update,teardown:service.stop}

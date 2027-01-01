@@ -12,8 +12,8 @@ import {Desk,type loadStrap} from './desk.ts'
 import {pacLamps} from '../../life-desk.ts'
 import {local,type Pt} from '../../geo.ts'
 import {impact} from './impact.ts'
-import {ref} from '../localized-text-system/index.ts'
-import {verbatim} from '../localized-text-system/city.ts'
+import {action} from '../localized-text-system/controls.ts'
+import {fixed} from '../localized-text-system/screen.ts'
 import {Vector3 as V} from 'three'
 import {domtarPairs} from '../../eng-earth-door.ts'
 import type {Room} from '../../room.ts'
@@ -413,11 +413,12 @@ export class DoorWorld {
   }
   private offer(l:Leaf,c:Choice,aim:V):Offer{
     const plate=c.part==='plate'
-    const verb=plate?'Press':(c.pull?'Pull':'Push')+(c.closing?' closed':'')
+    const words=action(plate?'interaction.prompt.press':c.pull?
+      c.closing?'interaction.prompt.pull-closed':'interaction.prompt.pull':
+      c.closing?'interaction.prompt.push-closed':'interaction.prompt.push')
     const generation=l.ordinary?l.generation:this.generation
     const terms=this.district.decide(l,c.side,'player')?.revision??l.terms
-    const label=verb,text=ref('interaction.action.original',{action:verbatim(verb)})
-    return {id:l.key+'/'+c.part,slot:'interact',verb,label,text,kind:plate?'plate':'grip',generation,
+    return {id:l.key+'/'+c.part,slot:'interact',verb:words.label,...words,kind:plate?'plate':'grip',generation,
       context:{owner,target:l.key,hands:1,movement:'free'},intent:'interact',priority:160,
       revision:l.ordinary?terms:this.generation,layer:this.ctx.rooms.active?.l.b.name??'exterior',directOnly:false,
       space:{aim,base:{x:aim.x,y:l.at.y,z:aim.z},allowance:.30,reach:1.2,radius:plate?.076:.055},
@@ -501,7 +502,7 @@ export class DoorWorld {
       const reason=this.linkage?.refusal
       if(reason||!this.linkage||this.transfers.size){
         this.cue(l,'dry')
-        this.ctx.city.notify(ref('city.dialog.original',{value:verbatim(reason==='offline'?'Offline':'Locked')}))
+        this.ctx.city.notify(fixed(reason==='offline'?'interaction.prompt.offline':'interaction.prompt.locked'))
         this.ctx.city.until=this.ctx.player.elapsed+1.5
         h.report('refusal',reason);this.emit('refusal',l,{reason,serial:h.serial})
         this.recover(a,true);return
@@ -515,7 +516,7 @@ export class DoorWorld {
     const decision=this.district.decide(l,choice.side,'player')
     if((decision?.locked??l.locked)&&l.q===0){
       const reason=decision?.reason??'locked'
-      this.cue(l,'rattle');this.ctx.city.notify(ref('city.dialog.original',{value:verbatim(reason==='locked'?'Locked':'Access denied')}))
+      this.cue(l,'rattle');this.ctx.city.notify(fixed(reason==='locked'?'interaction.prompt.locked':'interaction.prompt.denied'))
       this.ctx.city.until=this.ctx.player.elapsed+1.5
       h.report('refusal',reason);this.emit('refusal',l,{reason,serial:h.serial})
       this.recover(a,true);return

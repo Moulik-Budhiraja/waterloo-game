@@ -183,7 +183,7 @@ export function market(initial:State|undefined,network:PhoneNetwork,g:Gates,now:
       const lines=c&&visible(c,a)
       return read({thread:id},c&&lines?.length?{id,listing:project(data,post(data,c.post),a),cursor:c[readKey(c,a)],
         deal:data.deals?.filter(x=>x.chat===id).at(-1)?.id,
-        lines:lines.map(l=>({mine:l.from===a,text:l.text,at:l.at,delivered:!!l.delivered,...l.bid?{line:c.lines.indexOf(l)+1,
+        lines:lines.map(l=>({mine:l.from===a,text:l.text,intent:l.intent,at:l.at,delivered:!!l.delivered,...l.bid?{line:c.lines.indexOf(l)+1,
           bid:{...l.bid,mine:l.from===a,actions:l.bid.state==='open'&&l.from!==a&&l.delivered&&l.bid.until>now()?['accept','counter','decline']:[]}}:{}}))}:null)
     }
     // Only the two parties learn where they meet.

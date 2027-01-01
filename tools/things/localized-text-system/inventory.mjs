@@ -5,6 +5,7 @@ import ts from 'typescript'
 import {messages} from '../../../src/things/localized-text-system/messages.ts'
 import {renderCatalogue} from './branches.mjs'
 import {verifyShell} from './shell.mjs'
+import {rawText,spoken} from './raw.mjs'
 
 const read=file=>readFileSync(file,'utf8')
 const relative=name=>new URL(name,import.meta.url)
@@ -31,7 +32,7 @@ export function inspect(file,source,add){
   const lines=source.split('\n')
   for(const [i,line] of lines.entries())for(const key of keys(line))
     add({...location(file,i+1,'descriptor'),key,owner:ids.get(key).owner})
-  if(!targets.test(source)&&!/\b(?:ref|fixed|lineRef|lineKey|words|copy|boardText|action|label|promptText)\s*\(/.test(source))return
+  if(!targets.test(source)&&!/\b(?:ref|fixed|lineRef|lineKey|words|copy|boardText|action|label|promptText|original)\s*\(|\bpromptText:/.test(source))return
   const root=ts.createSourceFile(file,source,ts.ScriptTarget.Latest,true)
   const at=(node,field)=>location(file,root.getLineAndCharacterOfPosition(node.getStart(root)).line+1,field)
   function fail(node,reason){throw Error(file+':'+at(node,'').line+' '+reason)}
@@ -79,6 +80,7 @@ export function inspect(file,source,add){
     ts.forEachChild(node,visit)
   }
   visit(root)
+  if(!spoken.some(path=>file.startsWith(path)))for(const node of rawText(root))fail(node,'words without a key '+excerpt(node.getText(root)))
 }
 
 function paths(root){return readdirSync(root,{recursive:true}).map(file=>join(root,file).replaceAll('\\','/')).sort()}
@@ -173,7 +175,14 @@ export function injections(){
     canvas:"pen.fillText('Bad copy',1,1)",
     composed:"p.textContent='Total '+amount",
     html:'<button>Unkeyed</button>',
-    lookup:"ref('city.dialog.unknown')"
+    lookup:"ref('city.dialog.unknown')",
+    dialog:"city.show(ref('city.dialog.original',{value:verbatim('Bad title')}),body)",
+    prompt:"const verb=open?'Close':'Open';action(id,'door',{...ref('interaction.action.original',{action:literal(verb)})},1,run)",
+    offer:"action(id,'door','Bad label',1,run)",
+    handed:"function offer(text){return action(id,'door',original(text),1,run)};offer('Bad label')",
+    bilingual:"original(this.words('Stop','Arrêter'))",
+    notice:"this.city.notify('Bad notice')",
+    loose:"service.register(issuer,1,[{promptText:'Pick up mug'}])"
   })){
     try{
       if(name==='html')inspectShell(input,()=>{})

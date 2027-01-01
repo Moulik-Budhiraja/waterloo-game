@@ -5,6 +5,8 @@ import type {createResolver} from '../interaction-arbitration/index.ts'
 import {action,adapter,space} from '../interaction-arbitration/live.ts'
 import type {Journal} from './journal.ts'
 import {recipe} from './state.ts'
+import {foodName} from './names.ts'
+import {ref} from '../localized-text-system/index.ts'
 
 // Furniture's round bin has a 201 mm inner radius and a lip at 0.803 m.
 // Until there is a waste owner, give each placed bin a conservative 12 slots.
@@ -36,7 +38,7 @@ export function bins(ctx:Context,journal:Journal){
    const anchor=JSON.stringify(['food-bin',room.l.b.id,room.level,n])
    if(inventory.at(anchor).length>=capacity)continue
    const base={x:aim.x,y:room.y,z:aim.z}
-   const label=(item.left?'Discard ':'Discard empty ')+recipe(item.key).name
+   const label=ref(item.left?'interaction.prompt.discard-food':'interaction.prompt.discard-empty',{food:foodName(item.key)})
    offers.push(action(anchor,'dispose',label,135,
     ()=>rooms.active===room&&!city.exchange&&!city.life.motion&&journal.deposit(item.id,v.revision,anchor,capacity,()=>{
      if(!data.item||!city.life.product)return false

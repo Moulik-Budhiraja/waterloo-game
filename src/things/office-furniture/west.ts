@@ -1,5 +1,5 @@
 import {Walker} from '../../physics.ts'
-import {caption,original} from '../localized-text-system/controls.ts'
+import {action} from '../localized-text-system/controls.ts'
 import {fitSeat,pose} from '../furniture-interactions/motion.ts'
 import {deskPose,deskSeats,clearDeskPose} from '../desks-and-office-chairs-home/pose.ts'
 import {registerCost,bind} from '../performance-budget/index.ts'
@@ -25,7 +25,7 @@ export function westmount(ctx:Context,service:ReturnType<typeof office>){
  function fitted(i:number){
   if(!authorised||!clear(i))return false
   const [x,z]=officePoint(14.008,positions[i])
-  const q={x,y:floor,z,seat:officeYaw-Math.PI/2,...caption(original('Sit')),radius:1.77}
+  const q={x,y:floor,z,seat:officeYaw-Math.PI/2,...action('interaction.prompt.sit'),radius:1.77}
   deskSeats.set(q,'task')
   actor.teleport(x,floor,z,q.seat+Math.PI)
   const body=ctx.avatar

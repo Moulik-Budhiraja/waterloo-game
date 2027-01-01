@@ -1,5 +1,5 @@
 import type {InteractionArbitration,Offer} from '../interaction-arbitration/index.ts'
-import {caption,original} from '../localized-text-system/controls.ts'
+import {action} from '../localized-text-system/controls.ts'
 import type {controller} from './motion.ts'
 import type {Definition} from '../furniture-asset-contract/index.ts'
 import type {Point} from '../interaction-arbitration/geometry.ts'
@@ -23,7 +23,7 @@ export function controls(resolver:InteractionArbitration,id:string,generation:nu
     const intent=stand?'stand':use?'use':'sit'
     list.push({id:target,generation,verb,revision:1,slot:'interact',intent,kind:'furniture',
      context:{owner:'life',target,hands:lie?2:use?1:0},priority:stand?240:use||lie?160:120,
-     ...caption(original(stand?'Get up':use?'Use handle':lie?'Lie down':'Sit down')),
+     ...action(stand?'interaction.prompt.get-up':use?'interaction.prompt.recline':lie?'interaction.prompt.lie-down':'interaction.action.sit'),
      ...stand?{self:id,continuation:true}:{space:{...point(target),allowance:.79,radius:use?.045:lie?.16:.317,
       reach:view.touch&&!lie&&!use?2.344:1.77},directOnly:lie||use}})
    }

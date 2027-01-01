@@ -437,7 +437,13 @@ export const verbs:Record<string,string>={
   Saw:'Scier',Glue:'Coller',Form:'Former',File:'Limer',Join:'Joindre',Rivet:'Riveter',Weld:'Souder',Turn:'Tourner',
   Forge:'Forger',Mill:'Fraiser',Program:'Programmer',Solder:'Braser',Sew:'Coudre',Wire:'Câbler',Stitch:'Piquer',
   Knit:'Tricoter',Quilt:'Matelasser',Mix:'Mélanger',Boil:'Faire bouillir',Fry:'Frire',Toast:'Griller',Bake:'Cuire au four',
-  Blend:'Passer au mélangeur',Steam:'Cuire à la vapeur',Drill:'Percer'
+  Blend:'Passer au mélangeur',Steam:'Cuire à la vapeur',Drill:'Percer',
+  // What the finished object is used for.
+  Stir:'Remuer',Fasten:'Attacher',Scrape:'Racler',Align:'Aligner',Signal:'Signaler',Bundle:'Regrouper',
+  Steady:'Stabiliser',Drive:'Entraîner',Fit:'Ajuster',Store:'Ranger',Carry:'Transmettre',Measure:'Mesurer',Light:'Éclairer',
+  Play:'Jouer',Time:'Chronométrer',Charge:'Recharger',Direct:'Diriger',Test:'Tester',Cool:'Ventiler',Extend:'Prolonger',
+  Switch:'Commuter',Dim:'Tamiser',Wake:'Réveiller',Randomize:'Tirer au sort',Sense:'Détecter',Follow:'Suivre',Receive:'Capter',
+  Find:'Repérer',Map:'Cartographier',Count:'Compter',Train:'S’entraîner','Steer-remotely':'Téléguider',Walk:'Faire marcher',Ride:'Rouler',Inspect:'Inspecter',Deliver:'Livrer'
 }
 // The material tells two kart frames apart, and the slot tells four wheels apart.
 export function partName({id,name,require}:Pick<Slot,'id'|'name'|'require'>){

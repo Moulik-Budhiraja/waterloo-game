@@ -2,8 +2,9 @@ import type {Context} from '../feature-modules/index.ts'
 import type {Crafting} from '../crafting-system/index.ts'
 import type {Inventory} from '../inventory-and-ownership/index.ts'
 import type {Handle,InteractionArbitration,Offer} from '../interaction-arbitration/index.ts'
-import {action,caption,original} from '../localized-text-system/controls.ts'
+import {action,caption} from '../localized-text-system/controls.ts'
 import {ref} from '../localized-text-system/index.ts'
+import {verbName} from '../crafting-interface/names.ts'
 import type {PlayerActivity} from '../player-activity-state/index.ts'
 import {supported} from './index.ts'
 
@@ -54,7 +55,7 @@ export function pickup(ctx:Context,c:Crafting,inv:Inventory){
       const selected=inv.selection(actor),held=inv.get(selected),verb=held&&verbs.get(held.def.kind)
       if(verb&&held?.holder===actor&&held.grip&&(view.item==='fists'||view.item===selected)){
         offers.push({id:selected,generation:1,verb:verb.toLowerCase(),revision:held.revision,slot:'primary',intent:'use',
-          kind:'use',item:view.item,self:selected,priority:160,context:{owner,target:selected},...caption(original(verb))})
+          kind:'use',item:view.item,self:selected,priority:160,context:{owner,target:selected},...caption(ref('interaction.prompt.use',{use:verbName(verb)}))})
       }
       for(const s of c.near(view.feet)){
         if(s.family!=='3d-printer')continue

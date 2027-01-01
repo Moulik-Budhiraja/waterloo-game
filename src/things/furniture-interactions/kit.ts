@@ -1,4 +1,4 @@
-import {caption,original} from '../localized-text-system/controls.ts'
+import {action} from '../localized-text-system/controls.ts'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Mesh,type Scene} from 'three'
 import type {Room} from '../../room.ts'
@@ -31,7 +31,7 @@ export async function install(world:ReturnType<typeof setup>,scene:Scene,r:Room,
   if(quilt){quilt.scale.y=.17;quilt.position.y=.46661}
   function add(dx:number,target:string){
     const q=r.activity.seat(x+Math.cos(yaw)*dx,r.y,z-Math.sin(yaw)*dx,yaw)
-    if(target==='lie')Object.assign(q,caption(original('Lie down')))
+    if(target==='lie')Object.assign(q,action('interaction.prompt.lie-down'))
     parts.push(q)
     unregister.push(world.register(q,{kind,centre,target,quilt}))
     return q

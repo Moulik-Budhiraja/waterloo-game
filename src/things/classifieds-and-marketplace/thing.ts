@@ -1,4 +1,5 @@
-import {ref,literal} from '../localized-text-system/index.ts'
+import {ref,literal,type Reference} from '../localized-text-system/index.ts'
+import {fixed,type StaticKey} from '../localized-text-system/screen.ts'
 import type {Thing} from '../feature-modules/index.ts'
 import type {Inventory} from '../inventory-and-ownership/index.ts'
 import type {Residents} from '../resident-model/index.ts'
@@ -12,7 +13,8 @@ import {links} from '../game-clock/live.ts'
 import {accepts,eligible,live,minute,type Change,type Deal,type Kind,type Source,type State} from './market.ts'
 import {market,type Classifieds,type Session} from './service.ts'
 import {arrange} from './arrange.ts'
-import {clockTime,exchange} from './exchange.ts'
+import {exchange} from './exchange.ts'
+import {clock as minuteOf} from './words.ts'
 import {panel} from './panel.ts'
 import {payments} from './payment.ts'
 import {controls} from './qa.ts'
@@ -66,7 +68,7 @@ export default {
         const home=homes?.actors[homes.town.people.findIndex(p=>p.id===a)]
         return home?home.group.visible:!!people.current(a)?.present
       },
-      arrived(x,a){if(mine(x))city.notify(ref('city.dialog.original',{value:literal(people.get(a)!.name+' is at the meeting point.','en-CA')}))},
+      arrived(x,a){if(mine(x))city.notify(ref('classifieds-and-marketplace.news.arrived',{name:literal(people.get(a)!.name)}))},
       blocked:(x,spot)=>service.suggest(x.id,spot)
     })
     ctx.onCleanup(trips.stop)
@@ -76,21 +78,22 @@ export default {
     ctx.onCleanup(network.subscribe('player',(e:{type:string})=>{if(e.type!=='usageChanged')refresh()}))
     ctx.onCleanup(network.watch(refresh))
     const inbox=service.session({actor:'player',device:'notifications',connected:()=>!signal.aborted})
-    const ended:Record<string,string>={missed:'The meeting time ran out. Nothing changed hands.',cancelled:'That classifieds sale is off.',
-      unavailable:'That classifieds sale is off.',suggested:'Your meeting point is blocked. Classifieds has a new spot.'}
-    function news(e:Change,d:State){
+    const ended:Record<string,StaticKey>={missed:'classifieds-and-marketplace.news.missed',cancelled:'classifieds-and-marketplace.news.off',
+      unavailable:'classifieds-and-marketplace.news.off',suggested:'classifieds-and-marketplace.news.moved'}
+    function news(e:Change,d:State):Reference|undefined{
       const x=d.deals?.find(x=>x.id===e.id)
       if(e.type==='dealChanged'&&x){
-        if(e.reason==='booked')return 'Meeting booked for '+clockTime(x.start)+', '+x.place.name
-        return ended[e.reason]
+        if(e.reason==='booked')return ref('classifieds-and-marketplace.news.booked',{time:minuteOf(x.start),place:literal(x.place.name)})
+        const key=ended[e.reason]
+        return key&&fixed(key)
       }
       const c=e.type==='messageDelivered'&&d.chats.find(c=>c.id===e.id),l=c&&c.lines[e.revision-1]
       if(!c||!l)return
-      if(l.from!=='player'&&l.text&&!(l.intent==='automatic'&&d.deals?.some(x=>x.chat===c.id&&x.at===l.at)))return 'New classifieds message'
+      if(l.from!=='player'&&l.text&&!(l.intent==='automatic'&&d.deals?.some(x=>x.chat===c.id&&x.at===l.at)))return fixed('classifieds-and-marketplace.news.message')
     }
     ctx.onCleanup(inbox.subscribe(undefined,e=>{
       const text=news(e,service.save())
-      if(text&&!city.open)city.notify(ref('city.dialog.original',{value:literal(text,'en-CA')}))
+      if(text&&!city.open)city.notify(text)
     }))
     let current:Session|undefined
     function connect(){

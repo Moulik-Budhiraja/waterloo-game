@@ -3,14 +3,13 @@ import type {Perception} from '../perception/index.ts'
 import type {Residents} from '../resident-model/index.ts'
 import type {Bag} from '../../encounters.ts'
 import {Box3,Matrix4 as M,Object3D,Vector3 as V} from 'three'
-import {landing,lapRise,obstructed,required} from './carry.ts'
+import {explain,landing,lapRise,obstructed,required} from './carry.ts'
 import type {ActionPoint} from '../../actions.ts'
 import {route as seatRoute} from '../sit-anywhere/bench.ts'
 import {wrap} from '../../geo.ts'
 import type {Context} from '../feature-modules/index.ts'
 import type {Inventory,Request} from '../inventory-and-ownership/index.ts'
 import {LocalIndex,type Handle,type View,type createResolver} from '../interaction-arbitration/index.ts'
-import {fixed} from '../localized-text-system/screen.ts'
 import {action} from '../interaction-arbitration/live.ts'
 import {clear} from '../interaction-arbitration/geometry.ts'
 import type {PlayerActivity} from '../player-activity-state/index.ts'
@@ -210,7 +209,7 @@ export class Pickup {
   begin(id:string,handle:Handle){
     const r=this.sources.get(id),plan=this.plan(id),p=this.ctx.player
     if(!r)return false
-    if(!plan)this.ctx.city.notify(this.refusal==='Move closer'?fixed('connections.notice.move-closer-and-try-again'):this.refusal)
+    if(!plan)this.ctx.city.notify(explain(this.refusal,this.graph(r).get(id)))
     if(!plan||plan.key!==handle.winner.revision){this.emit('refusal',r,plan?'stale':this.refusal);return false}
     const token=this.activity.begin('pickup',{owner,target:id,hands:plan.hands,movement:'cancel-on-move'})
     if(!token)return false

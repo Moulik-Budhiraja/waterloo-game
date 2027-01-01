@@ -1,4 +1,4 @@
-import {methodName,productName} from '../crafting-interface/names.ts'
+import {methodName,productName,stockName,useName} from '../crafting-interface/names.ts'
 import {selectors} from '../crafting-interface/selector.ts'
 import {DirectionalLight,PlaneGeometry,Mesh,MeshBasicMaterial} from 'three'
 import type {Context,Thing} from '../feature-modules/index.ts'
@@ -11,7 +11,7 @@ import type {Inventory} from '../inventory-and-ownership/index.ts'
 import type {PlayerActivity} from '../player-activity-state/index.ts'
 import {project,type InteractionArbitration,type Handle,type Offer} from '../interaction-arbitration/index.ts'
 import {clear} from '../interaction-arbitration/geometry.ts'
-import {action as actionText,caption,original} from '../localized-text-system/controls.ts'
+import {action as actionText,caption} from '../localized-text-system/controls.ts'
 import {literal,ref} from '../localized-text-system/index.ts'
 import {load,type Kit} from './fit.ts'
 import {mount,type Bench} from './station.ts'
@@ -167,7 +167,7 @@ function setup(ctx:Context){
       if(item&&handled(item.def.kind)&&item.holder===actor&&item.grip&&(view.item==='fists'||view.item===item.id)){
         const verb=c.result(item.def.kind)!.use
         offers.push({id:item.id,generation:1,verb,slot:'primary',intent:'use',kind:'use',item:view.item,self:item.id,
-          priority:161,revision:item.revision,context:{owner:id,target:item.id,movement:'cancel-on-move'},...caption(original(verb[0].toUpperCase()+verb.slice(1)))})
+          priority:161,revision:item.revision,context:{owner:id,target:item.id,movement:'cancel-on-move'},...caption(ref('interaction.prompt.use',{use:useName(verb)}))})
       }
       // The right-hand selector cycles only known bills that can start.
       // Never force a substitute when a selected bill becomes unavailable.
@@ -183,7 +183,7 @@ function setup(ctx:Context){
         const index=choices.findIndex(r=>r.route===current?.route)
         if(bound&&!wrapped.has(b)&&index===choices.length-1&&c.selection(actor,b.id)===current?.route){
           offers.push({...selector,verb:'designs',revision:current!.route,
-            ...caption(original(document.documentElement.lang==='fr-CA'?'Tous les modèles':'All designs'))})
+            ...actionText('interaction.prompt.designs')})
           continue
         }
         const choice=choices[bound&&wrapped.has(b)?0:(index+1)%choices.length]
@@ -195,11 +195,11 @@ function setup(ctx:Context){
       if(free())for(const b of stations.values()){
         const hit=b.inspect(actor)
         if(!hit)continue
-        const {item}=hit,mode=item.def.kind==='battery-pack'?'Voltage':'Continuity'
+        const {item}=hit,{kind}=item.def
         offers.push({id:b.id,generation:1,verb:'test',slot:'interact',intent:'use',kind:'use',directOnly:true,
           priority:160,revision:item.id+'/'+item.revision,context:{owner:id,target:b.id,hands:1,movement:'cancel-on-move'},
           space:{aim:b.aim,base:b.base.base,allowance:.450000001,reach:1.200000001,radius:.04,terminal:b.terminal},
-          ...caption(original(mode+' · '+item.def.kind.replaceAll('-',' ')))})
+          ...caption(ref('interaction.prompt.test',{check:kind==='battery-pack'?'voltage':'continuity',name:stockName(kind,kind.replaceAll('-',' '))}))})
       }
       return offers
     },
