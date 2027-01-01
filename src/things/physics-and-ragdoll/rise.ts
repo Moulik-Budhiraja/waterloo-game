@@ -9,7 +9,8 @@ import type {PhysicsService,Support,Handle} from './service.ts'
 export function ease(t:number){const u=clamp(t,0,1);return u*u*(3-2*u)}
 const standing=1.74,low=.58,r=.29
 const filter={sensors:false,actors:false}
-// A parcel or a cone slides aside. It never keeps anyone down.
+// A parcel or a cone slides aside for the limbs. Nobody stands up inside one,
+// since one wedged against a wall would hold them there.
 const light=15
 const firm=(s:PhysicsService)=>({...filter,test:(h:Handle)=>{
   const b=s.motion(h)
@@ -25,10 +26,10 @@ export function ground(service:PhysicsService,p:V,above=.32,below=.35):Floor|und
   if(moving)velocity.add(vec(moving.spin).cross(delta(vec(hit.point),vec(moving.position))))
   return {p:vec(hit.point),normal:vec(hit.normal),support:hit.body,velocity}
 }
-export function clear(service:PhysicsService,from:V,to:V,height=standing){
+export function clear(service:PhysicsService,from:V,to:V,height=standing,only=firm(service)){
   // The small sole clearance accommodates the contact solver's resting slop.
   const pose=(p:V)=>({position:[p.x,p.y+height/2+.012,p.z] as [number,number,number]})
-  return !service.sweep({kind:'capsule',radius:r,halfLength:Math.max(0,height/2-r)},pose(from),pose(to),firm(service))
+  return !service.sweep({kind:'capsule',radius:r,halfLength:Math.max(0,height/2-r)},pose(from),pose(to),only)
     .some(h=>h.normal[1]<.65||h.point[1]>Math.max(from.y,to.y)+.115)
 }
 export function findSite(s:PhysicsService,ctx:Context,origin:V,heading:number,search=true,approve?:(site:Site)=>boolean){
@@ -39,7 +40,7 @@ export function findSite(s:PhysicsService,ctx:Context,origin:V,heading:number,se
     if(!floor)continue
     const {p}=floor
     if(ctx.physics.blocked(p.x,p.y+.06,p.z,r,standing-.06)||ctx.physics.roof(p.x,p.z,p.y)<p.y+standing||
-      !clear(s,p,p)||radius&&!clear(s,origin,p,low))continue
+      !clear(s,p,p,standing,filter)||radius&&!clear(s,origin,p,low))continue
     let previous=origin,valid=true
     for(let k=1;k<radius/.125;k++){
       const step=ground(s,origin.clone().lerp(p,k*.125/radius))
