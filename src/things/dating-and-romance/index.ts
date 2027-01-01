@@ -517,7 +517,7 @@ export function dating(r:Residents,social:Relationships,msg:Messaging,phone:Phon
   // The player only hears something when they stop to listen.
   function exchange(a:string,b:string,instant:number){
     if([...extras.values()].some(v=>v.exchange?.(a,b,instant)))return true
-    return ![a,b].includes(player)&&(couple.upcoming(a,b)?.status==='kept'||couple.cohabiting(a,b)&&msg.reviewReady(a)&&msg.reviewReady(b))
+    return ![a,b].includes(player)&&(couple.upcoming(a,b)?.status==='kept'||couple.indoors(a,b,instant))
   }
   const couple=couples(book,{r,social,msg,clock,eligible,keen,locked,exchange,save:saveChange,emit,age,minor,
     partner:a=>partners.get(a),join(a,b){join(a,b);index()},

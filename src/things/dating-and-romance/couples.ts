@@ -179,6 +179,8 @@ export function couples(s:Book,k:Kit){
     e.status='completed'
     for(const x of [e.host,e.guest])if((e.replies[x]??k.verdict(e.key,x))===false)k.decline(x,other(e,x))
     effect({key:e.key+'/date',kind:'date',actor:e.host,subject:e.guest,interested,at})
+    // Its score may already be in, and then nobody else says they met.
+    touch(e.host,e.guest,['date'],Math.floor(Math.min(at,e.end)/minute)*minute)
     for(const [i,x] of [e.host,e.guest].entries())if(interested[i])lead(x,other(e,x),at)
   }
   function changed(p:Plan,at:number){
@@ -199,7 +201,11 @@ export function couples(s:Book,k:Kit){
       const settle=(kind:'miss'|'withdraw'|'cancel',actor:string)=>effect({key:e.key+'/'+kind,kind,actor,subject:other(e,actor),promise:e.key,at})
       switch(v.status){
         case 'completed':complete(e,at);break
-        case 'missed':e.status='missed';if(v.absent)settle('miss',v.absent);break
+        case 'missed':
+          // A date we saw begin was not missed. Only the thread lost that.
+          if(e.status==='kept'){e.status='parted';settle('cancel',e.guest)}
+          else{e.status='missed';if(v.absent)settle('miss',v.absent)}
+          break
         case 'withdrawn':e.status='withdrawn';settle('withdraw',v.by??v.guest);break
         case 'cancelled':case 'replaced':e.status=e.status==='kept'?'parted':'cancelled';settle('cancel',e.guest);break
       }
@@ -421,6 +427,9 @@ export function couples(s:Book,k:Kit){
       delete s.pacts[pair];k.split(p.a,p.b,false);cancelPending(p.a,p.b)
     }
     for(const [pair,v] of Object.entries(s.news))if([v.by,v.to].some(k.minor)){delete s.news[pair];dirty=true}
+    // An agreement nobody has scored yet must not take hold later.
+    const sound=s.effects.filter(e=>e.kind!=='agree'||![e.actor,e.subject].some(k.minor))
+    if(sound.length<s.effects.length){s.effects=sound;dirty=true}
   }
   let checked=-1
   function attention(at:number){
@@ -490,6 +499,10 @@ export function couples(s:Book,k:Kit){
     return !!v&&v.stage!=='rival'&&v.trust>=0
   }
   const cohabiting=(a:string,b:string)=>lodging(a)!==undefined&&lodging(a)===lodging(b)
+  // Most people are followed out of sight, so a couple counts as home unless
+  // one of them has a plan or can be seen somewhere.
+  const indoors=(a:string,b:string,t:number)=>cohabiting(a,b)&&[a,b].every(x=>msg.reviewReady(x)&&msg.free(x,{start:t,end:t+minute})&&
+    !msg.travel.position?.(x,{point:lester.point} as Terms,t))
   // Nobody moves out if that leaves children without an adult.
   function needed(x:string){
     const left=x===player?[]:r.members(r.get(x)!.household).filter(v=>v!==x&&r.get(v)?.death===undefined)
@@ -516,10 +529,11 @@ export function couples(s:Book,k:Kit){
         return {home:place,mover,partner,occupants:occupants(place),effective:(Math.floor(at/minute)+1)*minute}
     }
   }
+  // Both said yes to living with these people, not whoever is there by then.
+  const unchanged=(m:Pick<Move,'home'|'occupants'>)=>JSON.stringify(occupants(m.home))===JSON.stringify(m.occupants)
   function move(m:Omit<Move,'key'|'status'>){
     const at=now()
-    if(m.effective<=at||!settled(m.mover,m.partner,at)||cohabiting(m.mover,m.partner)||!fits(m)||
-      JSON.stringify(occupants(m.home))!==JSON.stringify(m.occupants))return false
+    if(m.effective<=at||!settled(m.mover,m.partner,at)||cohabiting(m.mover,m.partner)||!fits(m)||!unchanged(m))return false
     const receipt=key(id,'move',pairKey(m.mover,m.partner),String(++s.serial))
     s.moves[receipt]={...m,key:receipt,status:'agreed'}
     k.save()
@@ -532,7 +546,7 @@ export function couples(s:Book,k:Kit){
       let done=!!r.serial(m.key)||s.lodging?.receipt===m.key
       if(!done){
         if(!person(m.mover)||!person(m.partner))continue
-        if(!settled(m.mover,m.partner,at)||!fits(m))m.status='failed'
+        if(!settled(m.mover,m.partner,at)||!fits(m)||!unchanged(m))m.status='failed'
         else if(m.mover===player){s.lodging={home:m.home,since:m.effective,receipt:m.key};done=true}
         else done=r.commit(m.key,1,{[m.mover]:r.get(m.mover)!.revision},[{kind:'move',id:m.mover,household:m.home}]).status==='committed'
       }
@@ -583,7 +597,7 @@ export function couples(s:Book,k:Kit){
         if(by===player)continue
         const soon=kinds.some(kind=>due(p,by,kind)-at<=day)
         // People who live together talk at home when both are in and awake.
-        if(soon&&to!==player&&cohabiting(by,to)&&due(p,by,'contact')-at<=day&&[by,to].every(msg.reviewReady)){
+        if(soon&&to!==player&&due(p,by,'contact')-at<=day&&indoors(by,to,at)){
           const receipt=key(id,'home',pair,clock.at(at).date),ids=[by,to]
           if(!r.serial(receipt)&&social.apply(receipt,1,Object.fromEntries(ids.map(x=>[x,r.get(x)!.revision])),
             [{kind:'warm',actor:by,subject:to,minute:r.minute(),receipt,fact:receipt}]).status==='committed')touch(by,to,['call'],r.minute()*minute)
@@ -634,7 +648,7 @@ export function couples(s:Book,k:Kit){
   }
   if(s.spoken)talk()
   return {source,restore,at,boundaries,current,consider,touch,upcoming,reply,leave,send,asking,offer,lead,inviting,propose,asked,suits,commit,end,cancelPending,
-    plans,due,home,move,lodging,cohabiting,occupants,hear,
+    plans,due,home,move,lodging,cohabiting,indoors,occupants,hear,
     book:(host:string,guest:string,t:Terms)=>agree(host,guest,t,now()),
     adopt(a:string,b:string){s.pacts[pairKey(a,b)]??=pact(a,b,now())},
     reference,

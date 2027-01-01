@@ -391,3 +391,177 @@ test('an invitation nobody can send holds up no other text when dating is missin
   const asked=x.msg.save().lines.find(l=>l.intent==='location'&&l.from===A)
   assert.ok(x.msg.save().lines.find(l=>l.from===B&&l.parent===asked.id)?.sent)
 })
+
+// A text B had half written, written without signal, or sent while the
+// player had none, when the game was saved.
+const stages={typing:[1000],unsent:[9000,a=>a!==B],undelivered:[9000,a=>a!==A]}
+const halfway={
+  attention(t){
+    const x=world(t,{ties:known(A,B,[6,8,6,6,0],'partners'),grants:true})
+    x.partners(A,B,U-2*DAY+M);x.advance(M);x.d.update();return x
+  },
+  parting(t){
+    const x=world(t,{ties:known(A,B,[6,8,6,6,0],'partners'),grants:true})
+    x.partners(A,B,U);x.advance(1000);assert.equal(x.d.issue(B,'end',A),'committed')
+    x.advance(M);x.d.update();return x
+  },
+  // B asked the player out, and is now waiting there alone.
+  attendance(t){
+    const x=world(t,{ties:known(A,B,[2,3,1,0,0]),grants:true})
+    assert.equal(x.d.ask(A,B,()=>true,()=>{},true),true)
+    x.advance(567);x.d.update()
+    for(let i=12;i<=20;i++){x.advance(i*M);x.d.update()}
+    const l=x.msg.save().lines.find(l=>l.offer)
+    x.command('read',A,B,{message:l.id});x.command('respond',A,B,{parent:l.id,decision:'accept'})
+    x.state.at=a=>a===B?{point,connected:true}:undefined
+    x.advance(l.offer.start-U+5*M);return x
+  }}
+const absent={issue:()=>'committed',attach(){},subscribe(){},stop(){},save:()=>null}
+for(const [kind,make] of Object.entries(halfway))
+  test('a half-sent '+kind+' text waits for dating, and never comes from somebody under 18',t=>{
+    for(const [stage,[later,online]] of Object.entries(stages)){
+      const x=make(t),start=x.clock.now().instant-U
+      if(online)x.state.online=online
+      x.advance(start+later)
+      const [book,history]=snap(x),t0=start+later,ties=known(A,B,x.score(A,B),kind==='attention'?'partners':undefined)
+      const line=y=>y.msg.save().lines.find(l=>l.from===B&&l.intent===kind)
+      same([line(x)?.sent!==undefined,line(x)?.delivered],[stage==='undelivered',undefined],stage)
+      // The town's clock is five seconds ahead, so messaging catches up
+      // before dating has had its say.
+      function wakes(options,service=game){
+        const y=setup(service,'saves',same,{ties,grants:true,...options})
+        t.after(()=>y.close())
+        y.state.at=x.state.at;y.f.advanceTo(U+t0+5000);y.reload(book,history)
+        return y
+      }
+      for(const [residents,arrives] of [[undefined,true],[young,false]]){
+        const y=wakes({residents})
+        for(let i=1;i<=3;i++){y.advance(t0+i*M);y.d.update()}
+        assert.equal(line(y)?.delivered!==undefined,arrives,stage)
+      }
+      const y=wakes({},{...game,datingQA:{reset:()=>absent}})
+      y.advance(t0+3*M);y.advance(t0+3*60*M)
+      same([!!line(y),line(y)?.sent,line(y)?.delivered],[stage!=='typing',line(x)?.sent,undefined],stage+' without dating')
+      x.close()
+    }
+  })
+test('a date that began is nobody\'s fault when messaging lost the arrival',t=>{
+  const x=invited(t),here={point,connected:true}
+  x.advance(2518);x.state.at=a=>a===A?here:undefined;x.advance(36*M)
+  const [,history]=snap(x)
+  // B turns up ten minutes late.
+  x.state.at=()=>here;x.state.stops=[U+40*M];x.advance(41*M)
+  assert.equal(x.d.date(A,B).status,'kept')
+  x.advance(50*M);x.state.at=a=>a===A?here:undefined
+  x.reload(x.d.save(),history);x.advance(62*M)
+  same([x.d.evenings(A).map(e=>e.status),x.seat()],[['parted'],'missed'])
+  same([x.score(A,B),x.score(B,A)],[[3,5,1,0,0],[3,4,1,0,0]],'only the promise')
+})
+test('a date that finishes on loading counts as time together',t=>{
+  const x=world(t,{ties:known(A,B,[6,8,6,6,0],'partners'),grants:true})
+  // Seven days without time together are up an hour after the date.
+  const since=U-7*DAY+2*60*M
+  x.partners(A,B,since,since);x.talked('call',A,B)
+  const draft=x.d.planner(A,B)
+  draft.select({activity:'a walk',place:'308 Lester Street',point,start:U+30*M,end:U+60*M,alternatives:[]})
+  x.advance(1000);assert.equal(draft.send(),'committed')
+  x.advance(2518);x.advance(30*M)
+  const [book]=snap(x)
+  x.advance(60*M);assert.equal(x.d.evenings(A)[0].status,'completed')
+  for(const save of [x.d.save(),book]){
+    x.reload(save)
+    const p=x.d.save().couples.pacts[JSON.stringify([A,B].sort())]
+    same([x.d.evenings(A)[0].status,p.contact,p.together],['completed',U+60*M,U+60*M])
+  }
+  x.advance(5*60*M);x.d.update()
+  same([x.d.save().couples.pacts[JSON.stringify([A,B].sort())].requests,texts(x).includes('attention')],[[],false])
+})
+test('a move is called off when the home changes after the yes',t=>{
+  const age=new Map(town.people.map(p=>[p.id,p.age])),grown=h=>h.members.filter(m=>age.get(m)>=18)
+  const others=town.households.filter(h=>!h.members.some(m=>[B,C,D].includes(m)))
+  const house=others.find(h=>grown(h).length===2&&h.members.length>2),[host]=grown(house)
+  const [mover,stranger]=others.filter(h=>h.members.length===1&&grown(h).length===1).map(h=>h.members[0])
+  function agreed(){
+    const x=world(t,{ties:known(host,mover,[6,8,6,6,0],'partners'),housing:{capacity:()=>9,approves:()=>true}})
+    x.change(host);x.change(mover);x.partners(host,mover,U-14*DAY,U)
+    const offer=x.d.home(host,mover),said=[]
+    same([offer.mover,offer.home],[mover,house.id])
+    assert.equal(x.d.raise(host,mover,{kind:'move',offer},()=>true,v=>said.push(v)),true)
+    x.advance(567);same(said,['heard','yes'])
+    return x
+  }
+  const shift=(x,id,household)=>assert.equal(x.r.commit('move-'+id,1,{[id]:x.r.get(id).revision},[{kind:'move',id,household}]).status,'committed')
+  const moves=x=>Object.values(x.d.save().couples.moves).map(m=>m.status)
+  const x=agreed()
+  shift(x,stranger,house.id);x.advance(2*M)
+  same([moves(x),x.r.members(house.id).includes(mover)],[['failed'],false])
+  // A move that already happened stands, even if our note of it was lost.
+  const y=agreed(),[book]=snap(y)
+  y.advance(2*M);same(moves(y),['done'])
+  shift(y,stranger,house.id);y.reload(book);y.advance(3*M)
+  same([moves(y),y.r.members(house.id).includes(mover),y.r.get(mover).revision],[['done'],true,1])
+})
+test('a couple only talk at home when neither is out',t=>{
+  const near={point,connected:true},away=x=>({point:{...point,x:point.x+300},connected:false,...x})
+  const cases={
+    home:[()=>undefined,true],
+    street:[a=>a===B?away():undefined,false],
+    library:[a=>a===B?away({point:{...point,key:'room/library',level:1}}):undefined,false],
+    // B has agreed to meet the player, who is the only one in sight.
+    plan:[a=>a===A?near:undefined,false]}
+  for(const [name,[at,talk]] of Object.entries(cases)){
+    const x=world(t,{ties:[...known(B,C,[6,8,6,6,0],'partners'),...known(A,B,[6,8,6,0,0])],grants:true}),pact=JSON.stringify([B,C].sort())
+    if(x.r.get(B).household!==x.r.get(C).household)
+      assert.equal(x.r.commit('home',1,{[C]:x.r.get(C).revision},[{kind:'move',id:C,household:x.r.get(B).household}]).status,'committed')
+    x.state.at=at
+    let now=M
+    if(name==='plan'){
+      x.command('send',A,B,{offer:{activity:'a walk',place:'308 Lester Street',point,start:U+30*M,end:U+60*M,alternatives:[]}})
+      x.advance(6000);assert.equal(x.seat(),'booked')
+      now=31*M
+    }
+    // B misses C already, and would say so at home.
+    x.advance(now-M/2);x.partners(B,C,U-1.5*DAY)
+    const waiting=x.d.save()
+    x.advance(now);x.d.update()
+    same([x.d.save().couples.pacts[pact].contact>U-1.5*DAY,x.score(B,C)[1],x.score(C,B)[1]],talk?[true,9,9]:[false,8,8],name)
+    const p=waiting.couples.pacts[pact]
+    p.contact=p.together=U-4*DAY
+    x.reload(waiting);x.advance(now+M)
+    same(x.d.save().couples.pacts[pact].requests.map(q=>q.delivered!==undefined),[talk,talk],name+' request')
+    x.close()
+  }
+})
+test('a later call does not bring back a partner of unknown age',t=>{
+  const x=world(t,{ties:known(A,B,[6,8,6,6,0],'partners'),grants:true})
+  x.partners(A,B,U);x.change(B,{age:null});x.advance(2*M)
+  assert.equal(x.d.partner(A),undefined)
+  x.talked('call',A,B)
+  same([x.social.read(A,B).partner,x.d.partner(A),x.d.partner(B)],[true,undefined,undefined])
+})
+test('an agreement nobody scored is dropped while an age is unknown, and does not return with it',t=>{
+  for(const [age,kept] of [[18,true],[null,false]]){
+    const x=world(t,{ties:known(A,B,[6,8,6,6,0])}),pair=JSON.stringify([A,B].sort())
+    x.change(B,{age})
+    const s=x.d.save()
+    s.couples.pacts[pair]={a:A,b:B,since:U,contact:U,together:U,slow:{[A]:false,[B]:false},requests:[]}
+    s.couples.effects=[{key:'agree',kind:'agree',actor:A,subject:B,at:U}]
+    x.reload(s);x.advance(M)
+    x.change(B,{age:28});x.advance(3*M)
+    same([x.d.partner(A),x.social.read(A,B).partner,x.d.save().couples.effects],kept?[B,true,[]]:[undefined,false,[]])
+  }
+})
+test('an answer to a complaint still arrives once the two have met',t=>{
+  const x=halfway.attention(t)
+  x.advance(3*M);x.d.update()
+  const l=x.msg.save().lines.find(l=>l.intent==='attention'&&l.from===B)
+  x.command('read',A,B,{message:l.id})
+  x.state.online=a=>a!==B
+  x.command('respond',A,B,{parent:l.id,intent:'answer',body:'Dinner tonight?'})
+  // They meet before B has signal again, which settles the complaint.
+  x.advance(5*M);x.talked('visit',A,B)
+  assert.equal(x.d.save().couples.pacts[JSON.stringify([A,B].sort())].requests.length,0)
+  x.state.online=()=>true;x.advance(7*M)
+  const reply=x.msg.save().lines.find(v=>v.parent===l.id)
+  same([reply.from,reply.closed,reply.delivered!==undefined],[A,undefined,true])
+})

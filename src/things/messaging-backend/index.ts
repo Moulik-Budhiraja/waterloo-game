@@ -194,9 +194,17 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
   // and chores stand without an owner's permission.
   const unattached=(o?:Offer&{kind?:Terms['kind']})=>!!o?.owner&&o.owner!==id&&(o.kind??'social')==='social'&&
     !sources.has(o.owner)&&d.cursor<(o.deadline??o.start)
+  // A partner's own words, and a question about somebody's date, are only
+  // theirs to send while the owner says the two are still together.
+  function voucher(f?:Topic){
+    const owner=f?.kind==='attention'||f?.kind==='parting'?f.source:
+      f?.kind==='attendance'&&f.plan?agenda.plans.get(f.plan)?.terms.owner:undefined
+    return owner===id?undefined:owner
+  }
+  const unvouched=(f?:Topic)=>{const owner=voucher(f);return owner!==undefined&&!sources.has(owner)}
   function awaitingOwner(l:Line){
     const g=channels.get(l.to)
-    return g?.kind==='match'&&!g.closed&&!sources.has(g.owner)||unattached(l.offer??(l.action&&agenda.plans.get(l.action.id)?.terms))
+    return unvouched(topicOf(l))||g?.kind==='match'&&!g.closed&&!sources.has(g.owner)||unattached(l.offer??(l.action&&agenda.plans.get(l.action.id)?.terms))
   }
   function transmit(l:Line){
     if(awaitingOwner(l))return
@@ -220,7 +228,8 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
       if(!person(x.to)){waiting=true;continue}
       const offer=l.offer??(l.action?agenda.plans.get(l.action.id)?.terms:undefined)
       const host=l.offer?l.from:l.action?agenda.plans.get(l.action.id)?.host:undefined
-      if(!authorised(l,x)||l.attachment&&(!apps.permits(l.from,l.attachment)||!apps.permits(x.to,l.attachment))||offer&&host&&!agenda.authorized(offer,host,l.offer?x.to:l.action!.guest)||allowedNow&&!allowedNow.has(x.to)){
+      if(!authorised(l,x)||l.attachment&&(!apps.permits(l.from,l.attachment)||!apps.permits(x.to,l.attachment))||offer&&host&&!agenda.authorized(offer,host,l.offer?x.to:l.action!.guest)||allowedNow&&!allowedNow.has(x.to)||
+        x.delivered===undefined&&!l.parent&&voucher(f)&&!current(l.topic!)){
         if(x.delivered===undefined){x.closed='failed';emit('failed',l,l.from)}
         continue
       }
@@ -357,7 +366,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
   }
   function offered(i:number){
     const o=d.topics[i],f=o.fact
-    if(!current(i)||o.due>d.cursor||o.sent)return
+    if(!current(i)||o.due>d.cursor||o.sent||unvouched(f))return
     const dest=destination(f),phrase=opening(f,d.cursor,clock)
     if(!dest||!phrase)return
     if((f.kind==='social'||f.kind==='dishes')&&f.offer){
@@ -484,6 +493,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     }
     for(const i of awake){
       const o=d.topics[i],f=o.fact,actor=f.speaker
+      if(unvouched(f))continue
       if(!current(i)||o.sent){
         awake.delete(i)
         if(!o.sent){o.retired=true;changed=true}
@@ -567,7 +577,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     for(const l of outbox)score(l)
     for(const i of expiring){
       const o=d.topics[i]
-      if(!o.sent||o.retired||current(i))continue
+      if(!o.sent||o.retired||unvouched(o.fact)||current(i))continue
       o.retired=true
       expiring.delete(i)
       const l=d.lines[o.sent-1]
