@@ -118,3 +118,20 @@ test('keys released under Command stop when Command comes up, and Shift stays',t
   key('keydown','KeyW')
   assert(controls.keys.has('KeyW'))
 })
+
+test('a key still held when Command comes up carries on with its next repeat',t=>{
+  const {controls}=setup(t)
+  controls.grab=false
+  document.body={classList:{toggle(){}}}
+  const key=(type,code,repeat=false)=>window.dispatchEvent(Object.assign(new Event(type),{code,key:code.startsWith('Meta')?'Meta':code,repeat}))
+  const screenshot=()=>{key('keydown','KeyW');key('keydown','MetaLeft');key('keyup','MetaLeft')}
+  screenshot()
+  assert(!controls.keys.has('KeyW'))
+  key('keydown','KeyW',true)
+  assert(controls.keys.has('KeyW'))
+  // Released, or given up by a menu, it does not come back by itself.
+  key('keyup','KeyW');key('keydown','KeyW',true)
+  assert(!controls.keys.has('KeyW'))
+  screenshot();controls.clear();key('keydown','KeyW',true)
+  assert(!controls.keys.has('KeyW'))
+})

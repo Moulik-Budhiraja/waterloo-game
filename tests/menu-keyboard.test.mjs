@@ -169,12 +169,17 @@ test('Space activates the focused Phone button in play',t=>{
 })
 
 test('closing a panel opened with the mouse gives the keys back to the scene',t=>{
-  const {overlay,handset,city,get}=menu(t)
+  const {overlay,handset,city,get,press}=menu(t)
   overlay.hidden=true
   handset.isConnected=true
+  handset.closest=q=>q.includes('button')?handset:null
+  Object.defineProperty(Event.prototype,'target',{configurable:true,get(){return this.type==='pointerdown'?handset:document.activeElement}})
+  t.after(()=>Reflect.deleteProperty(Event.prototype,'target'))
   for(const keyboard of [false,true]){
-    handset.matches=selector=>selector===':focus-visible'&&keyboard
+    if(keyboard)press('Tab')
+    else window.dispatchEvent(Object.assign(new Event('pointerdown'),{pointerId:1,pointerType:'mouse',button:0}))
     handset.focus()
+    press('KeyW') // A held key repeats during the click.
     city.surface('Phone')
     assert.equal(document.activeElement,city.panel)
     city.surface()

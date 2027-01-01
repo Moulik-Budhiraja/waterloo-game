@@ -37,6 +37,7 @@ export class Controls {
   cancelPassage?:()=>boolean
   permits(intent:'move'|'run'|'jump'|'look'|'interact'){return !!this.activity&&route(this.activity,intent)}
   keys=new Set<string>()
+  private dropped=new Set<string>()
   input:Input={right:0,forward:0,run:false,jump:false}
   tilt(dx:number,dy:number,width:number){
     const d=Math.max(width*.32,Math.hypot(dx,dy))
@@ -298,7 +299,7 @@ export class Controls {
       if(!this.focused||e.isComposing||e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable]'))return
       if(['Space','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.code))e.preventDefault()
       if(!e.repeat&&/^Key[WASD]$/.test(e.code)&&!free)lock()
-      if(e.repeat)return
+      if(e.repeat){if(this.dropped.delete(e.code))this.keys.add(e.code);return}
       if(e.code==='Space'&&this.cancelPassage?.())return
       if(cam.follow&&['KeyX','BracketLeft','BracketRight'].includes(e.code)){
         if(!e.shiftKey&&!e.defaultPrevented&&active()&&!this.keys.has(e.code)){
@@ -324,10 +325,10 @@ export class Controls {
     })
     // Release gameplay keys before the UI suppresses a keyup on a newly focused button.
     window.addEventListener('keyup',e=>{
-      this.keys.delete(e.code)
+      this.keys.delete(e.code);this.dropped.delete(e.code)
       // macOS reports no keyup for a key released while Command is down, so let go of them all with it.
       const command=e.key==='Meta'
-      if(command)for(const k of this.keys)if(!k.startsWith('Shift'))this.keys.delete(k)
+      if(command)for(const k of this.keys)if(!k.startsWith('Shift')){this.keys.delete(k);this.dropped.add(k)}
       if(command||e.code==='KeyE')this.arbitration?.edge('interact',false,'KeyE')
     },true)
     window.addEventListener('blur',()=>{this.focused=false;this.clear()})
@@ -476,7 +477,7 @@ export class Controls {
   readonly bindGrip:(node:HTMLElement,grip:Grip)=>()=>void
   private touchJump=false
   private spaceEdge=false
-  clear(){this.touching=false;this.padDeflection=0;this.padReset?.();this.onClear?.();this.input.jumpHeld=false;this.touchJump=this.spaceEdge=this.sprint=false;this.release();this.keys.clear();this.stickX=this.stickY=0;this.input.jump=this.input.run=this.input.explicit=false;this.input.right=this.input.forward=0}
+  clear(){this.touching=false;this.padDeflection=0;this.padReset?.();this.onClear?.();this.input.jumpHeld=false;this.touchJump=this.spaceEdge=this.sprint=false;this.release();this.keys.clear();this.dropped.clear();this.stickX=this.stickY=0;this.input.jump=this.input.run=this.input.explicit=false;this.input.right=this.input.forward=0}
   tick(dt:number,cam:Chase){
     const down=(...k:string[])=>k.some(key=>this.keys.has(key))?1:0
     const look=!cam.follow||!cam.views.active&&cam.camera.aspect>0&&this.permits('look')

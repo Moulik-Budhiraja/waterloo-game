@@ -30,7 +30,7 @@ export default {
     const phone=ctx.city.panel,bindings=providers(),game=node('game')
     const mounted=[...body.querySelectorAll<HTMLElement>('[data-ui-body]')]
     parts.push(phone,...mounted)
-    let modal:Entry|undefined,panel:HTMLElement|undefined,opener:HTMLElement|null=null
+    let modal:Entry|undefined,panel:HTMLElement|undefined,opener:HTMLElement|null=null,pointed:HTMLElement|null=null
     const thumbs=[node('stick'),node('jump')],under=[node('place'),node('map')]
     const qa=['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
     const logs:unknown[]=[],events=queue(),inert=new Set<HTMLElement>()
@@ -233,7 +233,7 @@ export default {
       if(next){
         if(opening){
           // A mouse click leaves focus on its button, where it would take Space from jumping.
-          opener=focus()?.matches(':focus-visible')?focus():null
+          opener=focus()===pointed?null:focus()
           clear()
           for(const n of [...game.children,...body.children]){
             if(n instanceof HTMLElement&&!n.contains(next)&&!n.inert){n.inert=true;inert.add(n)}
@@ -496,6 +496,7 @@ export default {
         !campus.active()&&e.code!=='Escape'&&e.code!=='Tab'&&e.target instanceof HTMLElement&&e.target.closest('input,textarea,[contenteditable=true]')){
         e.stopImmediatePropagation();return
       }
+      if(e.code==='Tab'||nativeActivation(menuKey(e)))pointed=null
       if(device!=='keyboard'){device='keyboard';emit('device')}
       if(e.code==='Space'&&!e.repeat&&e.target instanceof HTMLButtonElement&&(e.target===prompt||dialog.contains(e.target)||panel?.contains(e.target)||campus.owns(e.target)||owned(e.target))){
         space=e.target
@@ -570,6 +571,7 @@ export default {
     window.addEventListener('pointerdown',e=>{
       log(e)
       if(device!==e.pointerType){device=e.pointerType;emit('device')}
+      pointed=target(e)
       dismissed.delete(e.pointerId)
       if(e.pointerType==='mouse')dismissingMouse=undefined
       presses.delete(e.pointerId)
