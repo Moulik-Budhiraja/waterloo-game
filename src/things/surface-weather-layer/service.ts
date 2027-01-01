@@ -232,7 +232,13 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:((p:Point)=>I
       city.origins.precipitation==='provider'){
       history=new Film(city.instant,supply(city));solids=new Winter(city.instant,winter(city))
     }
-    const live=city.instant===committed(),from=history.instant
+    const live=city.instant===committed()
+    // The clock has reached a previewed instant. Its night already fell, under
+    // the sky and pins of that moment. A later choice must not rewrite it.
+    if(live&&active!==history&&prior.instant>history.instant&&prior.instant<=city.instant){
+      history=active;solids=snow
+    }
+    const from=history.instant
     snow=live?solids:solids.copy()
     active=live?history:history.copy()
     // Lay down what fell during a skip before the weather it ended in.

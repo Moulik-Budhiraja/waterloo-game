@@ -38,7 +38,8 @@ export function createReplay(read:(instant:number)=>Environment|null){
           const a=read(from),b=read(to-1)
           if(!a||!b||!halve(from,to,a,b,steps=[]))return null
         }
-        parts.set(id,steps)
+        // A moving end would leave another part behind on every frame.
+        if(to<through||to%hour===0)parts.set(id,steps)
       }
       all.push(...steps)
       from=to

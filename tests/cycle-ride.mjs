@@ -15,6 +15,8 @@ await page.route('**/*',route=>{
  const file=(process.env.CYCLE_DIST||'dist')+(path==='/'?'/index.html':path)
  return fs.existsSync(file)?route.fulfill({path:file}):route.fulfill({status:404})
 })
+// Start on bare ground, whatever fell in this world's forecast.
+await page.addInitScript(()=>{localStorage['waterloo.atmosphere.v1']??='{"sky":"Clear"}'})
 await page.goto('http://localhost/?qa')
 await page.waitForFunction(()=>window.walk,null,{timeout:120000})
 await page.evaluate(async()=>{walk.freeze();await walk.go(273.649,-254.881,-2.64)})

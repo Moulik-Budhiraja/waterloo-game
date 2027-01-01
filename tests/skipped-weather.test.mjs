@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import {setFlagsFromString} from 'node:v8'
+import {runInNewContext} from 'node:vm'
 import {createClock} from '../src/things/game-clock/index.ts'
 import {boundary,iso,key} from '../src/things/game-clock/calendar.ts'
 import {createEnvironment} from '../src/things/environment-state/service.ts'
+import {createReplay} from '../src/things/environment-state/replay.ts'
 import {install as weather} from '../src/things/weather-system/world.ts'
 import {install as comfort} from '../src/things/temperature-and-comfort/index.ts'
 import {film} from '../src/things/temperature-and-comfort/film.ts'
@@ -170,6 +173,47 @@ test('a preview shows the morning without touching the evening, and a skip tells
   again.skip(to)
   again.clock.step(.05);again.env.refresh();again.frozen.update()
   assert.ok(Math.abs(again.read().snowDepthM-preview.snowDepthM)<.0001)
+})
+
+test('a sky, pin or report chosen after an accepted preview leaves the night as it fell',t=>{
+  const [from,to]=night('2027-04-28')
+  const clear=w=>{w.w.choice={sky:'Clear'}},auto=w=>{w.w.choice={}}
+  const dry=w=>w.env.replacePins('test',{precipitation:'none'}),free=w=>w.env.clearPins('test')
+  const report=w=>{w.w.report={source:'CYKF',time:to,celsius:3,cloud:100,code:61,wind:5,direction:200,rate:2}}
+  const cases=[['clear, then auto',clear,auto],['auto, then clear',auto,clear],['pinned dry, then free',dry,free],
+    ['free, then pinned dry',free,dry],['auto, then a report',auto,report]]
+  for(const [label,before,after] of cases){
+    // A plain skip publishes at once, so its night is settled before the change.
+    const direct=world(t,23,from)
+    before(direct);direct.env.refresh();direct.skip(to)
+    const night=direct.read().snowDepthM
+    assert.equal(night>.03,before===auto||before===free,label)
+    // The change can arrive by itself, or together with the next tick.
+    for(const seconds of [0,.05]){
+      const s=world(t,23,from)
+      before(s);s.env.refresh();s.project(to);s.skip(to)
+      assert.equal(s.read().snowDepthM,night,label)
+      if(seconds)s.clock.step(seconds)
+      after(s);s.env.refresh();s.frozen.update()
+      assert.ok(Math.abs(s.read().snowDepthM-night)<.0001,label+' after '+seconds+' s: '+s.read().snowDepthM+', fell '+night)
+    }
+  }
+})
+
+test('a shift that grows by a frame at a time keeps only its finished hours',async()=>{
+  setFlagsFromString('--expose-gc')
+  const collect=runInNewContext('gc'),snowing=instant=>({precipitation:'snow',celsius:-3,wetness:0,snowDepthM:0,instant})
+  const replay=createReplay(snowing),start=Date.UTC(2026,11,17,13),frames=1200
+  const ends=[],hours=new Set()
+  for(let i=0;i<frames;i++){
+    const steps=replay('',start,start+1.5*hour+Math.round(i*50/3),[])
+    hours.add(steps[0]);ends.push(new WeakRef(steps.at(-1)))
+  }
+  assert.equal(hours.size,1)
+  await new Promise(setImmediate)
+  collect()
+  const held=ends.filter(r=>r.deref()).length
+  assert.ok(held<=1,held+' of '+frames+' frames still held')
 })
 
 test('a reload during or after a skip, in either start order, gives the same ground',t=>{

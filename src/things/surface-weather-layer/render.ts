@@ -112,12 +112,10 @@ export function display(ctx:Context,env:EnvironmentState,layer:ReturnType<typeof
     const top=solid().sample(1,1)
     return !!(film().sample(1,600)||top.ice||top.snowDepthM||dawn(env.current()))
   }
-  let lastCommit=-Infinity,carrying=false,ground=film()
+  let lastCommit=-Infinity,carrying=false
   function commit(){
     if(!layer.committed())return
     const f=film(),ice=solid()
-    // Moving parts start again from a past recalled on loading.
-    if(ground!==f){ground=f;moving.clear();mobility?.clear();carrying=false}
     if(lastCommit===f.instant)return
     lastCommit=f.instant
     const top=ice.sample(1,1)
