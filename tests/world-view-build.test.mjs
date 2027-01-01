@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,symlinkSync,utimesSync,writeFileSync} from 'node:fs'
 import {brotliCompressSync,brotliDecompressSync,gunzipSync,gzipSync} from 'node:zlib'
-import {withViewBuild} from '../tools/build.mjs'
+import {copyTree,withViewBuild} from '../tools/build.mjs'
 
 // Keep these fake captures out of the machine's shared browser slots.
 process.env.BROWSER_SLOT_DIR=mkdtempSync(join(tmpdir(),'view-slots-'))
@@ -166,4 +166,18 @@ test('partial clones are discarded and failed builds and captures clean up',asyn
     interrupted(out)
   }}),{code:'ENOENT'})
   assert.deepEqual(readdirSync(dir).filter(f=>f.startsWith('.view-')),[])
+})
+
+test('one failed copy rejects after the other copies settle',async t=>{
+  const dir=fixture(t),out=join(dir,'copy')
+  for(let i=0;i<40;i++)writeFileSync('public/assets/'+i+'.bin',Buffer.alloc(200000,i))
+  await copyTree('public',out)
+  assert.deepEqual(readdirSync(out,{recursive:true}).sort(),readdirSync('public',{recursive:true}).sort())
+  assert.deepEqual(readFileSync(join(out,'assets/39.bin')),readFileSync('public/assets/39.bin'))
+  rmSync(out,{recursive:true})
+  mkdirSync(join(out,'assets/0.bin'),{recursive:true})
+  await assert.rejects(copyTree('public',out))
+  rmSync(out,{recursive:true})
+  await new Promise(done=>setTimeout(done,50))
+  assert.equal(existsSync(out),false)
 })
