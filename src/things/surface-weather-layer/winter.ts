@@ -32,16 +32,21 @@ export function settle(current:Solid,w:WinterInput,A:number,B:number,dt:number){
   else if(w.thaw)current.ice=Math.max(0,current.ice-dt/600)
 }
 
-type Row=WinterInput & {from:number,start:number,peak:Solid}
+// Every static face already holds at least `held` times its share of snow.
+// An idle row asks for no more than that, and neither thaws nor glazes.
+type Row=WinterInput & {from:number,start:number,peak:Solid,held:number,idle:boolean}
 export class Winter {
   initial:WinterInput
   instant:number
   rows:Row[]
   private saved?:Checkpoints<Row,Solid>
-  constructor(instant:number,value:WinterInput){
+  constructor(instant:number,value:WinterInput,before=value){
     this.instant=instant
-    this.initial=value
-    this.rows=[{from:instant,...value,start:-1,peak:equilibrium(value,1,1)}]
+    this.initial=before
+    this.rows=[this.first(instant,value)]
+  }
+  private first(from:number,value:WinterInput):Row{
+    return {from,...value,start:-1,peak:equilibrium(this.initial,1,1),held:this.initial.depth,idle:false}
   }
   copy(){
     const h=new Winter(this.instant,this.initial)
@@ -54,17 +59,23 @@ export class Winter {
     this.instant=time
     if(time<this.rows[0].from){
       this.initial=value
-      this.rows=[{from:time,...value,start:-1,peak:equilibrium(value,1,1)}]
+      this.rows=[this.first(time,value)]
       return
     }
     while(this.rows.length>1&&this.rows.at(-1)!.from>time)this.rows.pop()
     const last=this.rows.at(-1)!
     if(last.depth===value.depth&&last.measured===value.measured&&last.freeze===value.freeze&&last.thaw===value.thaw)return
     const replace=last.from===time&&(!last.measured||value.measured)
-    const start=replace?last.start:this.start(),peak={...last.peak}
+    const start=replace?last.start:this.start(),peak={...last.peak},dt=(time-last.from)/1000
+    let held=last.held
     if(replace)this.rows.pop()
-    else settle(peak,last,1,1,(time-last.from)/1000)
-    this.rows.push({...value,from:time,start,peak})
+    else{
+      settle(peak,last,1,1,dt)
+      const reached=last.measured||dt>=12000*last.depth?last.depth:0
+      held=last.measured||last.thaw?reached:Math.max(held,reached)
+    }
+    const idle=!value.measured&&!value.thaw&&!value.freeze&&value.depth<=held
+    this.rows.push({...value,from:time,start,peak,held,idle})
   }
   // Keep old rows for seeking. Only skip the prefix when BOTH channels
   // have converged for every possible slope and exposure.

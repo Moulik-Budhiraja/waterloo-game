@@ -58,6 +58,9 @@ export type Lamps=NonNullable<Scene['lamps']>
 export type Reader=((input:Readonly<Environment>,point?:Point)=>Pins|{lamps:Lamps}|undefined)&{
   // Can sample outdoor wind from the city reading and position alone.
   outdoorWind?:boolean
+  // A planned reading answers for any instant, not only the present one.
+  // List those in (from,through] where it turns sharply.
+  edges?:(from:number,through:number)=>number[]
 }
 export type Kind='yard'|'driver'|'foot'|'listener'|'trail'
 export function receipt(kind:Kind,p:Point,s:Environment,city:Environment){
