@@ -8,7 +8,7 @@ import {Worker} from 'node:worker_threads'
 const known=new Map()
 
 test('a player can press every button and counter from somewhere they can stand',async()=>{
-  const of=4,parts=await Promise.all(Array.from({length:of},async(_,slice)=>{
+  const of=2,parts=await Promise.all(Array.from({length:of},async(_,slice)=>{
     const worker=new Worker(new URL('./reach-sweep.mjs',import.meta.url),{workerData:{slice,of}})
     const [found]=await once(worker,'message')
     await worker.terminate()

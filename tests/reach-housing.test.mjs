@@ -28,9 +28,12 @@ test('the Health Services ticket machine offers a number from every usual spot',
 })
 
 test('a counter rail lets the hand through, but a wall in the same place does not',()=>{
-  for(const [height,open] of [[1.6,true],[undefined,false]])at('HS','Take a number',(s,{part},works)=>{
-    const {center:{x,z},yaw}=part,{y,h}=s.room
-    s.room.barriers.line(local(x,z,yaw,-.5,.14),local(x,z,yaw,.5,.14),.012,y,y+(height??h))
+  const line=height=>(room,{center:{x,z},yaw})=>
+    room.barriers.line(local(x,z,yaw,-.5,.14),local(x,z,yaw,.5,.14),.012,room.y,room.y+(height??room.h))
+  const block=(room,{center:{x,z},yaw})=>room.block(...room.toRoom(local(x,z,yaw,0,.16)),1,.06,yaw-room.yaw,room.h)
+  for(const [put,open] of [[line(1.6),true],[line(),false],[block,false]])at('HS','Take a number',(s,item,works)=>{
+    put(s.room,item.part)
+    assert.ok(usual.some(([u,v])=>s.stand(item,u,v)),'room to stand')
     assert.equal(works().length>0,open)
   })
 })
@@ -38,6 +41,18 @@ test('a counter rail lets the hand through, but a wall in the same place does no
 test('a hand gets at food over the counter and behind its glass',()=>{
   for(const [key,label] of [['HLTH','Pick up a snack'],['HLTH','Order a bowl at Rolltation'],['HLTH','Fill water bottle']])
     at(key,label,(_,item,works)=>assert.ok(works().length>1,label))
+})
+
+test('the prompt shows from as far out as the card can reach',()=>{
+  const s=station()
+  try{
+    const readers=s.list.filter(q=>/on board|PRESTO/.test(q.label))
+    assert.ok(readers.length>=4,readers.length+' readers')
+    for(const item of readers)for(const u of [-.3,-.2]){
+      assert(s.stand(item,u,1.05)&&s.fit(item),item.label+' out of reach')
+      assert(s.prompted(item),item.label+' hidden '+u)
+    }
+  }finally{s.close()}
 })
 
 test('a card tap counts at every point of a breath',()=>{

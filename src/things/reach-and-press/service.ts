@@ -61,14 +61,17 @@ export function createReach(ctx:Context){
   // Invisible rails wrap each counter and machine to keep feet out, often well
   // above its worktop. The hand passes the ones in front of its own surface and
   // is checked against the worktop, cabinet and glass drawn there instead.
-  // Rails elsewhere, walls up to the ceiling and people still stop it.
+  // Rails elsewhere, walls up to the ceiling and people still stop it. A box up
+  // to the ceiling counts only when the surface is mounted on it, like a button
+  // on a post.
   function housing(part:Part){
     if(part.rails)return part.rails
     const {room,center,yaw}=part,rails=new Set<Barrier>()
     const out=new V(Math.sin(yaw),0,Math.cos(yaw)),from=center.clone().addScaledVector(out,-.055),to=center.clone().addScaledVector(out,.6)
     if(!room?.barriers)return part.rails=rails
+    const meets=(end:V,rail:Barrier)=>intersects(from,end,{...rail,r:rail.r+.055,base:-Infinity,top:Infinity})
     for(const rail of room.barriers.grid.around(center.x,center.z,.66))
-      if((rail.partition||rail.top<room.y+room.h-.01)&&intersects(from,to,{...rail,r:rail.r+.055,base:-Infinity,top:Infinity}))rails.add(rail)
+      if(rail.top<room.y+room.h-.01?meets(to,rail):rail.partition&&meets(center,rail))rails.add(rail)
     // Sneeze guards also carry a thick line that hides what is behind them.
     for(const line of room.sight.grid.around(center.x,center.z,.2))
       if(intersects(center,center,{...line,r:line.r+.055}))rails.add(line)
@@ -211,8 +214,9 @@ export function createReach(ctx:Context){
     const aim=part.center.clone().addScaledVector(part.face?new V().setFromMatrixColumn(part.face,2):new V(Math.sin(part.yaw),0,Math.cos(part.yaw)),.00002)
     o.space={...o.space,aim,contact:aim,radius:Math.min(part.width,part.height)/2,terminal:housing(part)}
     // The floor mark can be half a metre out. A player between it and the
-    // surface is still facing the surface.
+    // surface is still facing the surface. The range was set from the mark.
     o.space.base={x:aim.x,y:q!.y,z:aim.z}
+    o.space.reach+=Math.hypot(aim.x-q!.x,aim.z-q!.z)
     o.revision+=':'+part.revision
     o.eligible=()=>!!plan(part)
     o.run=h=>begin(h,o.id)?'pending':false
