@@ -26,7 +26,7 @@ export type Request={key:string,host:string,guest:string,terms:Terms,instant:num
 type Verdict={key:string,status:'booked'|'changed'|'filled'|'expired',receipt:string}
 export type Owner={
   permit?:(host:string,guest:string,terms:Terms)=>boolean
-  result?:(key:string)=>'completed'|'missed'|'cancelled'|undefined
+  result?:(key:string,terms:Terms)=>'completed'|'missed'|'cancelled'|undefined
   reserve?:(req:Request)=>Verdict|undefined
   recover?:(key:string)=>Verdict|undefined
   quote?:(actor:string,terms:Terms,instant:number)=>Journey|undefined
@@ -406,7 +406,7 @@ export function register(d:State,r:Residents,social:Relationships,clock:GameCloc
     if([p.host,v.guest].some(a=>a!==player&&r.get(a)?.death!==undefined)||
       owner(s)?.permit&&!authorized(s,p.host,v.guest)){close(p,v,'cancelled');return}
     if(s.kind!=='social'){
-      const result=owner(s)?.result?.(v.key)
+      const result=owner(s)?.result?.(v.key,s)
       if(result)close(p,v,result)
       return
     }
