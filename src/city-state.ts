@@ -1,6 +1,7 @@
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
 import {alias,cents,label,original,remember,type History,verbatim} from './things/localized-text-system/city.ts'
 import {recover,paymentCheck} from './things/economy/city.ts'
+import {keepAside} from './things/save-state/aside.ts'
 import {groceryDebits} from './care.ts'
 import {box,issue,steward,type Stock} from './supply.ts'
 import {account,message,type Account} from './device-market.ts'
@@ -31,12 +32,26 @@ export function firstName(id:number){
 }
 export const trafficKey=(id:string)=>id.startsWith('driver/')
 export const key='waterloo.city.1'
+function read(text:string|null):Save|undefined{
+  if(!text)return
+  try{
+    const d=JSON.parse(text)
+    if(d.picnic)d.picnic.train=-1
+    if(d.custody&&(!validReceipt(d.custody)||d.custody.remaining<=0))delete d.custody
+    if(d.pendingReturn&&!validReceipt(d.pendingReturn))delete d.pendingReturn
+    // Traffic is regenerated on load. A reassigned driver ID grants no access.
+    for(const field of ['keys','taken'])if(Array.isArray(d[field]))d[field]=d[field].filter((id:string)=>!trafficKey(id))
+    if(Number.isFinite(d.cash)&&d.people&&Array.isArray(d.history)&&Array.isArray(d.keys)&&Array.isArray(d.taken))return d
+  }catch{/* Unreadable */}
+}
 export class CityState {
   food?:import('./things/food-and-drink-items/journal.ts').CityFood
   returns?:import('./renison-exchange.ts').Account
   money?:import("./things/economy/city.ts").CityMoney
   legacyCashPayment?:(party:string,reason:string,cost:number,opening:number)=>boolean
   invalidWallet=false
+  // What this load had to rebuild, for the player to be told once.
+  repaired?:{city?:'restored'|'restarted',wallet?:true}
   property?:import("./things/inventory-and-ownership/city.ts").Binding
   custody=new Custody(this)
   data:Save={cash:45,jobs:0,history:[],people:{},keys:[],taken:[],reports:0,owed:0}
@@ -46,20 +61,36 @@ export class CityState {
   constructor(store?:Pick<Storage,'getItem'|'setItem'>){
     try{
       this.store=store??globalThis.localStorage
-      const raw=this.store?.getItem(key)
-      this.lastCity={text:raw??null}
-      const text=!store&&this.store?recover(this.store,raw??null):raw
-      if(text!==null&&text!==undefined){
+      const raw=this.store?.getItem(key)??null
+      this.lastCity={text:raw}
+      if(raw!==null&&!read(raw)){
         this.invalidWallet=true
-        const d=JSON.parse(text)
-        if(d.picnic)d.picnic.train=-1
-        if(d.custody&&(!validReceipt(d.custody)||d.custody.remaining<=0))delete d.custody
-        if(d.pendingReturn&&!validReceipt(d.pendingReturn))delete d.pendingReturn
-        // Traffic is regenerated on load. A reassigned driver ID grants no access.
-        for(const field of ['keys','taken'])if(Array.isArray(d[field]))d[field]=d[field].filter((id:string)=>!trafficKey(id))
-        if(Number.isFinite(d.cash)&&d.people&&Array.isArray(d.history)&&Array.isArray(d.keys)&&Array.isArray(d.taken)){this.data=d;this.invalidWallet=false}
+        if(!store)this.repair(raw)
+      }else{
+        const text=!store&&this.store?recover(this.store,raw):raw,d=read(text)
+        if(d)this.data=d
+        else this.invalidWallet=text!==null
       }
     }catch{this.invalidWallet=true /* A private session can still play without browser storage. */}
+  }
+  // The wallet keeps the city as it was at the last payment. Without that copy
+  // the city starts over. Neither replaces the damaged file until it is kept.
+  private repair(raw:string){
+    const copy=recover(this.store!,null),d=read(copy)
+    if(d)this.data=d
+    const text=d?copy!:JSON.stringify(this.data)
+    if(!keepAside(this.store!,key,raw))return
+    this.store!.setItem(key,text)
+    this.lastCity={text}
+    this.invalidWallet=false
+    this.repaired={city:d?'restored':'restarted'}
+  }
+  // A reopened wallet numbers its payments from the start. Forget the old
+  // count on disk too, or every later save would look older than the city.
+  walletReopened(){
+    delete this.data.paymentSequence
+    if(this.lastCity)this.lastCity.sequence=0
+    this.save()
   }
   residents?:{
     flush:()=>void

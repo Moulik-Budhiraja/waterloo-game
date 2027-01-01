@@ -1,0 +1,198 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {registerHooks} from 'node:module'
+import {CityState,key} from '../src/city-state.ts'
+import economy,{account,cash,connect} from '../src/things/economy/thing.ts'
+import {accepts,createInventory,itemId,profiles} from '../src/things/inventory-and-ownership/index.ts'
+import {bindCity} from '../src/things/inventory-and-ownership/city.ts'
+import {createStore} from '../src/things/save-state/store.ts'
+import {resolve} from '../src/things/localized-text-system/index.ts'
+
+const hooks=registerHooks({load(url,context,nextLoad){
+  if(!url.endsWith('.css'))return nextLoad(url,context)
+  return {format:'module',shortCircuit:true,source:''}
+}})
+const {Connections}=await import('../src/connections.ts').finally(()=>hooks.deregister())
+const wallet='waterloo.thing.1.economy',goods='inventory-and-ownership',noon=Date.UTC(2026,11,19,17)
+const aside=(k,n=1)=>`waterloo.damaged.${n}.${k}`
+const half=s=>s.slice(0,s.length>>1)
+const contact={id:1,x:1,z:2,place:'Quad'}
+
+// One browser's storage. Each open() is a fresh page on it.
+function browser(t,rows=[]){
+  const disk=new Map(rows),prior=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+  const storage={room:Infinity,getItem:k=>disk.get(k)??null,setItem(k,v){
+    if(v.length>this.room)throw Error('QuotaExceededError')
+    disk.set(k,v)
+  }}
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:storage})
+  const quiet=console.warn
+  console.warn=()=>{}
+  t.after(()=>{
+    console.warn=quiet
+    if(prior)Object.defineProperty(globalThis,'localStorage',prior);else delete globalThis.localStorage
+  })
+  const pages=[]
+  function open(instant=noon){
+    for(const close of pages.splice(0))close()
+    const ctrl=new AbortController(),cleanup=[],state=new CityState()
+    const store=createStore([economy,{id:goods,version:1,accepts}],()=>storage),service=store.connect(ctrl.signal)
+    const inv=createInventory(store.read(goods)?.data,()=>inv&&store.write(goods,{version:1,data:inv.save()}))
+    bindCity(state,inv,()=>10,n=>'citizen/'+n)
+    const ctx={city:{state},saved:store.read('economy')?.data,signal:ctrl.signal,get:id=>id==='save-state'?service:inv,
+      onCleanup:f=>cleanup.push(f),checkpoint(){const data=thing?.save?.();if(data)store.write('economy',{version:1,data})}}
+    const thing=connect(ctx,{city:true,seed:[],authorize:()=>true,instant})
+    pages.push(()=>{ctrl.abort();cleanup.reverse().forEach(f=>f())})
+    const said=[],p={elapsed:10}
+    const phone=Object.assign(Object.create(Connections.prototype),{state,p,until:0,panel:{hidden:true},hint:{}})
+    const notify=phone.notify
+    phone.notify=text=>{said.push(text);notify.call(phone,text)}
+    return {state,data:state.data,bank:thing.service,inv,store,frame:thing.update,
+      said(lang='en-CA'){
+        for(let i=0;i<50;i++){p.elapsed+=.1;phone.tellRepaired?.();phone.warnUnsaved()}
+        return said.map(x=>resolve(x,lang).text)
+      }}
+  }
+  return {disk,storage,open}
+}
+// Three jobs paid, a fine owed, and a little progress since the last payment.
+function played(t){
+  const b=browser(t),{state,data}=b.open()
+  for(const pay of [100,50.25,30])assert.ok(state.record('Wages',pay,'employer'))
+  state.incident('Shoplifting',20,[5])
+  data.jobs=3;assert.ok(state.record('Coffee',-3,'food-counter'))
+  data.jobs=4;assert.ok(state.save())
+  return b
+}
+
+for(const [name,damage] of [['cut short',half],['missing its contacts',s=>{const d=JSON.parse(s);delete d.people;return JSON.stringify(d)}]])
+test(`a city file ${name} comes back from the wallet's copy and keeps saving`,t=>{
+  const b=played(t),broken=damage(b.disk.get(key))
+  b.disk.set(key,broken)
+  const now=b.open()
+  assert.equal(now.data.cash,222.25)
+  assert.equal(now.data.owed,20)
+  assert.equal(now.data.jobs,3)
+  assert.equal(b.disk.get(aside(key)),broken)
+  assert.match(now.said()[0],/^Your save was damaged\. You keep your cash, and the rest is as it was at your last payment\.$/)
+  assert.ok(now.state.record('Wages',10,'employer'))
+  now.data.jobs=5
+  assert.ok(now.state.save())
+  const next=b.open()
+  assert.deepEqual([next.data.cash,next.data.jobs,next.said()],[232.25,5,[]])
+})
+
+test('a damaged city file with no copy starts over with the cash in the wallet',t=>{
+  const b=browser(t),first=b.open()
+  // The bank pays straight into the purse, so the wallet never copies the city.
+  const rich=account('employer','chequing','payroll')
+  assert.equal(first.bank.open({producer:'work-open',serial:1,actor:'world',reason:'opening',place:'offsite',instant:noon,id:rich,cents:5000}).status,'committed')
+  assert.equal(first.bank.transfer({producer:'work',serial:1,actor:'employer',reason:'Wages',place:'Waterloo',instant:noon,
+    legs:[{id:rich,cents:-5000,revision:1},{id:cash,cents:5000,revision:1}]}).status,'committed')
+  first.data.jobs=4
+  assert.ok(first.state.save())
+  const broken=half(b.disk.get(key))
+  b.disk.set(key,broken)
+  const now=b.open()
+  assert.deepEqual([now.data.cash,now.data.jobs],[95,0])
+  assert.match(now.said()[0],/You keep your cash, but jobs, keys and classes start over/)
+  now.data.jobs=1
+  assert.ok(now.state.save())
+  assert.equal(b.disk.get(aside(key)),broken)
+  assert.deepEqual([b.open().data.jobs,b.open().data.cash],[1,95])
+})
+
+test('a damaged wallet opens again with the balance and fine the city saved, and payments still save',t=>{
+  const b=played(t),broken=half(b.disk.get(wallet))
+  b.disk.set(wallet,broken)
+  const now=b.open()
+  assert.deepEqual([now.data.cash,now.data.owed,now.data.jobs],[222.25,20,4])
+  assert.equal(now.bank.balance(cash),22225)
+  assert.equal(now.said()[0],'Your wallet was damaged. You have $222.25 from your last save.')
+  // The first frame stores the new wallet, before anything is bought.
+  now.frame()
+  assert.equal(JSON.parse(b.disk.get(wallet)).data.journal.length,now.store.read('economy').data.journal.length)
+  assert.equal(b.disk.get(aside(wallet)),broken)
+  assert.ok(now.state.record('Lunch',-11,'food-counter'))
+  now.data.jobs=6
+  assert.ok(now.state.save())
+  const next=b.open()
+  assert.deepEqual([next.data.cash,next.data.owed,next.data.jobs,next.said()],[211.25,20,6,[]])
+  next.state.repay()
+  assert.deepEqual([b.open().data.cash,b.open().data.owed],[191.25,0])
+})
+
+test('closing the tab before the city saves against a reopened wallet does not stop later saves',t=>{
+  const b=played(t),before=b.disk.get(key)
+  b.disk.set(wallet,half(b.disk.get(wallet)))
+  b.open().frame()
+  b.disk.set(key,before)
+  const next=b.open()
+  assert.equal(next.data.cash,222.25)
+  assert.ok(next.state.record('Lunch',-11,'food-counter'))
+  assert.equal(JSON.parse(b.disk.get(key)).cash,211.25)
+  assert.equal(b.open().data.cash,211.25)
+})
+
+test('goods paid for before the wallet was damaged are still the player’s after it reopens',t=>{
+  const b=played(t),first=b.open(),shop='shop',source='stock',item=itemId(source,'lamp')
+  first.inv.register(source,1,{units:[{key:'lamp',def:profiles.phone,owner:shop,place:{anchor:shop,offsite:true}}]})
+  const till=account(shop,'till','counter')
+  assert.equal(first.bank.open({producer:'shop-open',serial:1,actor:'world',reason:'opening',place:'offsite',instant:noon,id:till,cents:0}).status,'committed')
+  const revision=first.bank.wallet('player').find(p=>p.id===cash).revision
+  const terms={producer:source,serial:1,actor:shop,minute:noon/60000,receipt:'economy',
+    changes:[{id:item,kind:'sell',place:{actor:'player',slot:'left'}}],sale:{seller:shop,buyer:'player',currency:'CAD',cents:900}}
+  const delivery={...terms,expected:first.inv.preview({...terms,expected:{}}).expected}
+  const sale=first.bank.transfer({producer:'counter',serial:1,actor:'player',reason:'Lamp',place:'Waterloo',instant:noon,
+    legs:[{id:cash,cents:-900,revision},{id:till,cents:900,revision:0}],delivery})
+  assert.equal(sale.status,'committed')
+  assert.equal(first.inv.get(item)?.owner,'player')
+  assert.ok(first.state.save())
+  b.disk.set(wallet,half(b.disk.get(wallet)))
+  const now=b.open(noon+3600000)
+  now.frame()
+  assert.equal(now.data.cash,213.25)
+  for(const page of [now,b.open()])assert.equal(page.inv.get(item)?.owner,'player')
+})
+
+test('with both files damaged the player starts over and both are kept',t=>{
+  const b=played(t),broken=[key,wallet].map(k=>{b.disk.set(k,half(b.disk.get(k)));return b.disk.get(k)})
+  const now=b.open()
+  assert.deepEqual([now.data.cash,now.data.jobs],[45,0])
+  assert.equal(now.said('en-CA')[0],'Your save was damaged and couldn’t be recovered. You start over with $45.')
+  now.frame()
+  assert.deepEqual([key,wallet].map(k=>b.disk.get(aside(k))),broken)
+  now.data.jobs=1
+  assert.ok(now.state.record('Lunch',-11,'food-counter'))
+  const next=b.open()
+  assert.deepEqual([next.data.cash,next.data.jobs,next.said()],[34,1,[]])
+})
+
+test('nothing is replaced when there is no room to keep the damaged file',t=>{
+  for(const k of [key,wallet]){
+    const b=played(t),broken=half(b.disk.get(k))
+    b.disk.set(k,broken)
+    b.storage.room=100
+    const now=b.open()
+    now.frame()
+    now.data.jobs=9
+    assert.equal(now.state.save(),false)
+    assert.equal(b.disk.get(k),broken)
+    assert.equal(b.disk.has(aside(k)),false)
+    assert.match(now.said().join(),/isn’t being saved/)
+    // Room again on the next load, so it recovers then.
+    b.storage.room=Infinity
+    assert.ok(b.open().state.save())
+    assert.equal(b.disk.get(aside(k)),broken)
+  }
+})
+
+test('a wallet from a newer version is left alone',t=>{
+  const b=played(t),newer=JSON.stringify({...JSON.parse(b.disk.get(wallet)),version:2})
+  b.disk.set(wallet,newer)
+  const now=b.open()
+  now.frame()
+  assert.equal(now.state.save(),false)
+  assert.equal(b.disk.get(wallet),newer)
+  assert.equal(b.disk.has(aside(wallet)),false)
+})

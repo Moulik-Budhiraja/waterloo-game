@@ -24,20 +24,26 @@ export const descriptor={version:1,scope:'world',accepts} as const
 
 export function connect(ctx:Context,policy:Policy){
   const store=ctx.get<SaveState>('save-state'),inv=ctx.get<Inventory>('inventory-and-ownership')
+  const city=ctx.city?.state
+  // An unreadable wallet can be opened again from the balance and fines that
+  // the city last saved. Its own bytes are kept aside first.
+  const reopened=!!policy.city&&store.snapshot(id,'status').status==='corrupt'&&opening(city).valid&&store.setAside(id)
   const initial=store.snapshot(id)
   let durability=initial.status,busy=false,durableWrites=0
   const live=()=>ctx.signal.throwIfAborted()
   let ledger=new Ledger(ctx.saved as Data|undefined)
-  const city=ctx.city?.state
   const legacy=policy.city&&durability==='empty'?opening(city):undefined
   const protectedRead=!ctx.saved&&durability!=='empty'||legacy?.valid===false
   if(!protectedRead&&durability==='empty'){
     const openings=new Map<string,number>([[capital,0],[cash,legacy?.money??4500],[bank,0],...policy.seed])
     let serial=0
     for(const [id,cents] of openings)ledger.post({kind:'open',input:{producer:'opening',serial:++serial,
-      actor:'world',reason:'opening',place:'offsite',instant:policy.instant,id,cents}},()=>true)
+      actor:'world',reason:reopened?'reopening':'opening',place:'offsite',instant:policy.instant,id,cents}},()=>true)
   }
   if(legacy?.valid&&legacy.owed)batch(ledger,policy.instant).issue('import',legacy.owed)
+  if(reopened)city.repaired={...city.repaired,wallet:true}
+  // The tab can close before the city saves against a reopened wallet.
+  if(policy.city&&!protectedRead&&(city.data.paymentSequence??0)>ledger.sequence)city.walletReopened()
   const listeners=new Map<string,Set<Listener>>()
   function emit(receipt?:Receipt){
     const targets=new Set(receipt?.entries.map(e=>owner(e.id))??listeners.keys())
@@ -104,10 +110,15 @@ export function connect(ctx:Context,policy:Policy){
   const deliveries=()=>[...ledger.bySequence.values()].flatMap(r=>deliveryOf(r)??[])
   let awaiting=durability==='pending'||durability==='unavailable'
   let reserving=false
+  // A reopened wallet has no receipts for goods it paid for earlier.
+  const first=ledger.lookup('opening',1)
+  const since=typeof first!=='string'&&first.request.input.reason==='reopening'?first.request.input.instant/60000:-Infinity
   function reconcile(){
     const terms=deliveries()
-    if(terms.length||((store.snapshot('inventory-and-ownership').record?.data as InventoryData)?.entries??[])
-      .some(e=>'request' in e&&e.request.receipt===id))inv.reconcile(id,terms)
+    const held=terms.length&&since===-Infinity?[]:
+      ((store.snapshot('inventory-and-ownership').record?.data as InventoryData)?.entries??[])
+        .flatMap(e=>'request' in e&&e.request.receipt===id?[e.request]:[])
+    if(terms.length||held.length)inv.reconcile(id,[...held.filter(q=>q.minute<=since),...terms])
     awaiting=false
   }
   if(durability==='durable')reconcile()
@@ -385,7 +396,11 @@ export function connect(ctx:Context,policy:Policy){
       return ()=>{if(set.delete(fn)&&!set.size)listeners.delete(who)}
     }
   }
-  return {service,update(){if(!periods.active()&&ledger.book.plans.size)periods.advance(now())},...(!protectedRead?{save:()=>ledger.save()}:{})}
+  return {service,update(){
+    // Until this is stored the next load would find the damaged wallet again.
+    if(reopened&&durability==='empty')ctx.checkpoint()
+    if(!periods.active()&&ledger.book.plans.size)periods.advance(now())
+  },...(!protectedRead?{save:()=>ledger.save()}:{})}
 }
 export type Economy=ReturnType<typeof connect>['service']
 

@@ -1451,8 +1451,21 @@ export class Connections {
         this.close()
       }
     }
+    this.tellRepaired()
     this.warnUnsaved()
     this.refreshHint()
+  }
+  // Loading had to rebuild a damaged save. Say what the player lost, once the
+  // wallet has answered for the cash and nothing else is on screen.
+  private tellRepaired(){
+    const {repaired,money,data}=this.state
+    if(!repaired||!money||this.p.elapsed<2||this.until>this.p.elapsed||this.open)return
+    this.state.repaired=undefined
+    const amount=cents(data.cash)
+    this.notify(repaired.city==='restored'?label('connections.notice.save-restored'):
+      repaired.city&&!repaired.wallet?label('connections.notice.save-restarted'):
+      ref(repaired.city?'connections.notice.save-lost':'connections.notice.wallet-reopened',{amount}))
+    this.until+=4
   }
   private unsavedSince?:number
   private unsavedWarning?:string
