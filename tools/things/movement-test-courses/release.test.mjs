@@ -24,7 +24,7 @@ test('the same private candidate must clear both gates before promotion',t=>{
   file('public/state','candidate')
   symlinkSync(resolve('node_modules'),join(cwd,'node_modules'),'junction')
   file('tools/things/localized-text-system/inventory.mjs','export function report(){}')
-  copyFileSync('tools/build.mjs',join(cwd,'tools/build.mjs'))
+  for(const name of ['build','build-stages'])copyFileSync('tools/'+name+'.mjs',join(cwd,'tools',name+'.mjs'))
   for(const [path,fn] of [['performance-budget/certify','checkBuild'],['movement-test-courses/check','checkCandidate']]){
     file('tools/things/'+path+'.mjs',`
       import {appendFileSync,readFileSync} from 'node:fs'

@@ -101,11 +101,20 @@ function inspectShell(html,add){
       add({...location('index.html',line,field),key,owner:ids.get(key).owner})
   }
 }
-function collect(){
+// The rows in one source file depend only on its text, its path and this
+// module's imports. A build passes memo to reuse them between checks.
+function collect(memo=(_file,_source,find)=>find()){
   verifyShell()
   const records=[],add=entry=>records.push(entry)
   for(const file of paths('src')){
-    if(file.endsWith('.ts'))inspect(file,read(file),add)
+    if(file.endsWith('.ts')){
+      const source=read(file)
+      records.push(...memo(file,source,()=>{
+        const rows=[]
+        inspect(file,source,row=>rows.push(row))
+        return rows
+      }))
+    }
     if(file.endsWith('.css'))for(const [i,line] of read(file).split('\n').entries()){
       for(const [,value] of line.matchAll(/(?:^|[;{])\s*content:\s*([^;}]+)/g)){
         if(!/^(['"])✓?\1$/.test(value))throw Error(file+':'+(i+1)+' unkeyed CSS')
@@ -136,7 +145,7 @@ export function review(){
 }
 
 const unchanged=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
-export function audit(){
+export function audit(memo){
   const catalogue=renderCatalogue()
   const known=JSON.parse(read(pending))
   if(!unchanged(catalogue.untranslated,known))throw Error('Review fr-CA-pending.json with the catalogue')
@@ -147,7 +156,7 @@ export function audit(){
       values.push(classification);allow.set(entry,values)
     }
   }
-  const records=collect()
+  const records=collect(memo)
   for(const row of records){
     if(!row.relay)continue
     const key=signature(row),kind=allow.get(key)?.pop()
@@ -183,8 +192,8 @@ export function injections(){
   }
   return rejected
 }
-export function report(out){
-  const result=audit()
+export function report(out,memo){
+  const result=audit(memo)
   console.log('Catalogue',JSON.stringify(result.locales),'verbatim fields',result.verbatim,
     'French gaps listed in tools/things/localized-text-system/fr-CA-pending.json')
   if(out)writeFileSync(join(out,'inventory.json'),JSON.stringify({...result,rejected:injections()},null,2))

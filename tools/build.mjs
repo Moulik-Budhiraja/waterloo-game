@@ -8,16 +8,11 @@ export function withStagedViews(root,fn){
 
 import * as esbuild from 'esbuild'
 import {execFileSync} from 'node:child_process'
-import {pathToFileURL} from 'node:url'
+import {fileURLToPath,pathToFileURL} from 'node:url'
 import {renameSync,lstatSync,realpathSync,mkdtempSync,rmSync,mkdirSync,cpSync,copyFileSync,writeFileSync, readFileSync, readdirSync, statSync, existsSync} from 'node:fs'
 import {join,sep} from 'node:path'
 import {brotliCompressSync,constants,gzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
-
-async function checkCampus(scratch){
-  if(existsSync('src/things/campus-building-registry/thing.ts'))
-    return (await import('./things/campus-building-registry/pack.mjs')).verifyPack('public',scratch)
-}
 
 // A view owns its entire build. Clones retain source mtimes, so never reuse
 // sidecars from an earlier capture. Captures run over loopback, where gzip and
@@ -32,14 +27,29 @@ export async function withViewBuild(parent,capture,{compressed=false,slot=true,c
   const hold=slot?(await import('./browser-slots.mjs')).withBrowserSlot:run=>run()
   const temp=mkdtempSync(join(parent,'.view-'))
   const out=join(temp,'dist')
+  let cache
   try{
-    const verifyCopy=await checkCampus(temp)
+    cache=await stageCache()
     copyPublic(out,clone)
-    await build(out,{view:true,compressed,verifyCopy})
+    // The copy must hold the same bytes the cache has just hashed.
+    await build(out,{view:true,compressed,cache:cache?.unchanged()?cache:undefined})
+    cache?.commit()
+    cache?.close()
     return await hold(()=>capture(out))
   }finally{
+    cache?.close()
     rmSync(temp,{recursive:true,force:true})
   }
+}
+
+// Only views reuse stages. The key describes one whole checkout, so skip the
+// cache when this file is bundling a different project.
+async function stageCache(){
+  const own=existsSync('tools/build.mjs')&&realpathSync('tools/build.mjs')===realpathSync(fileURLToPath(import.meta.url))
+  if(!own||!existsSync('tools/build-cache.mjs'))return
+  const {enabled,openCache}=await import('./build-cache.mjs')
+  if(enabled())try{return await openCache()}
+  catch(error){console.error('Building without the stage cache: '+error.message)}
 }
 
 function copyPublic(out,clone){
@@ -97,15 +107,15 @@ function assetVersions(out){
   return folders
 }
 
-async function build(out,{view=false,compressed=true,verifyCopy}={}){
-  // The standalone view fixture copies only this bundler and a minimal shell.
-  if(existsSync('src/things')||existsSync('package.json'))
-    (await import('./things/localized-text-system/inventory.mjs')).report()
-  if(!view){
-    verifyCopy=await checkCampus(join(out,'..'))
-    copyPublic(out,process.platform==='darwin'?clonePublic:null)
+async function build(out,{view=false,compressed=true,cache}={}){
+  if(!view)copyPublic(out,process.platform==='darwin'?clonePublic:null)
+  const {applies,stages}=await import('./build-stages.mjs'),scratch=join(out,'..')
+  async function stage(name){
+    if(cache)await cache.run(name,{out,scratch})
+    else if(applies(stages[name]))await stages[name].run({out,scratch})
   }
-  verifyCopy?.(out)
+  await stage('text')
+  await stage('campus')
   mkdirSync(out+'/assets',{recursive:true})
   copyFileSync('node_modules/three/examples/fonts/LICENSE',out+'/assets/helvetiker-license.txt')
   copyFileSync('REFERENCES.md',out+'/assets/sources.txt')
@@ -144,17 +154,8 @@ async function build(out,{view=false,compressed=true,verifyCopy}={}){
   }
   const inject=existsSync('tools/browser-assets.mjs')?['./tools/browser-assets.mjs']:[]
   await esbuild.build({plugins,inject,define,preserveSymlinks,absWorkingDir:process.cwd(),entryPoints,bundle:true,external:['/assets/*'],minify:true,target:['es2022','safari16'],format:'esm',outdir:out,logLevel:'info',legalComments:'linked',sourcemap:false})
-  if(existsSync('tools/things/world-streaming/pack.mjs')){
-    const {version}=(await import('./things/world-streaming/pack.mjs')).pack(out)
-    // Population and ground changes also change the world version. Bind the
-    // staged footprint pages to this build before compressing their JSON.
-    if(existsSync('src/things/building-classification/thing.ts')){
-      const {tiles}=JSON.parse(readFileSync(join(out,'assets/campus.json'),'utf8'))
-      const {packPages}=await import('./things/building-classification/pages.mjs')
-      packPages(out,version,tiles)
-    }
-  }
-  if(existsSync("tools/things/navigation/pack.mjs"))(await import("./things/navigation/pack.mjs")).pack(out)
+  await stage('streaming')
+  await stage('navigation')
   writeFileSync(out+'/assets/versions.js','globalThis.assetVersions='+JSON.stringify(assetVersions(out)))
   const stamp=createHash('sha256').update(readFileSync(out+'/main.js')).update(readFileSync(out+'/main.css')).digest('hex').slice(0,12)
   // A file's own version, so that the server can tell whether the two belong together.
