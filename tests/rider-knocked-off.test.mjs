@@ -1,0 +1,194 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {registerHooks} from 'node:module'
+import ts from 'typescript'
+import {Group,Vector2} from 'three'
+import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
+import {Encounters} from '../src/encounters.ts'
+import {Bounds,Walker} from '../src/physics.ts'
+import {BicycleService} from '../src/things/bicycle-riding/index.ts'
+import {Bindings} from '../src/things/character-animation/rig.ts'
+import {PhysicsService} from '../src/things/physics-and-ragdoll/service.ts'
+import {createActivity} from '../src/things/player-activity-state/index.ts'
+import {reconcile,registerOwners} from '../src/things/player-activity-state/live.ts'
+import {hosts} from '../src/things/vehicle-framework/providers.ts'
+
+const sources=['../src/cycles.ts','../src/things/bicycle-riding/thing.ts'].map(p=>new URL(p,import.meta.url).href)
+const hooks=registerHooks({load(url,context,nextLoad){
+  if(!sources.includes(url))return nextLoad(url,context)
+  return {format:'module',shortCircuit:true,source:ts.transpileModule(readFileSync(new URL(url),'utf8'),{
+    compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ESNext}
+  }).outputText}
+}})
+globalThis.window=globalThis
+globalThis.location={hostname:'test',search:''}
+const [{Cycles},{default:bicycle}]=await Promise.all(sources.map(s=>import(s))).finally(()=>hooks.deregister())
+const bytes=readFileSync(new URL('../public/assets/student.glb',import.meta.url))
+
+const dt=1/60,still=()=>({forward:0,right:0,run:false,jump:false,bicycle:{pedal:0,brake:0,steer:0}})
+// The player beside or on one of the city's two cycles, with the real rig,
+// falls, solver, activity rules, saddle and ride. Only the map is a plain.
+async function city(active){
+  const model=(await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')).scene
+  const body=new Bindings().attach('student',1,model,138),group=new Group()
+  group.add(model);body.root=group
+  const avatar={group,body,bones:body.bones},p=new Walker(),solver=new PhysicsService()
+  const physics={bodies:solver,plan:{floor:()=>0},vehicles:new Bounds(),walls:new Bounds(),outdoor:new Bounds(),
+    roof:()=>Infinity,height:()=>0,wet:()=>false,move:(x,z,y,dx,dz)=>[x+dx,z+dz],
+    blocked(x,y,z,r=.33,t=1.79){return this.vehicles.blocked(x,y,z,r,t)||this.outdoor.blocked(x,y,z,r,t)}}
+  const activity=createActivity(),encounters=new Encounters(),seats=new Map(),log=[]
+  registerOwners(activity)
+  const world={drive:{},life:{},state:{data:{}},get out(){
+    const f=solver.falls.player
+    return f?f.phase!=='low'&&f.phase!=='expand':p.elapsed<encounters.outUntil
+  }}
+  const services={'player-activity-state':activity,'vehicle-framework':{occupant:a=>seats.get(a),reserve:m=>m,cancel(){},
+    commit(m){m.exit?seats.delete(m.actor):seats.set(m.actor,{id:m.id});return true}}}
+  const ctx={physics,avatar,player:p,controls:{input:{}},city:world,people:{selected:[],encounters},sound:{},
+    signal:new AbortController().signal,get:k=>services[k],onCleanup(){},checkpoint(){}}
+  solver.connectRigs(ctx)
+  const c=Object.assign(Object.create(Cycles.prototype),{
+    active:-1,mounted:false,helmet:true,speed:0,distance:0,charge:100,fuel:1,leg:1,guest:1,steering:0,offset:0,lateral:0,segment:0,
+    footSide:-1,transition:0,exchange:0,buying:0,nozzle:0,saveTime:1e9,lastYaw:0,manualUntil:0,p,phys:physics,actor:avatar,
+    chase:{yaw:0,views:{active:false},place(){}},bike:new BicycleService(),vehicles:[0,1].map(()=>({at:new Vector2(),yaw:0,roll:0})),
+    people:()=>[],landingBlocked:()=>false,life:{},city:{data:{},save(){}},saves:0,save(){this.saves++},checkpoint(){},
+    resident:{lease:true,started:-30,cents:900,title:true,licensed:true,inventory:{helmet:true,keys:true,bagKg:3}},
+    enabled:()=>activity.can(c.mounted?'control':'enter',{owner:'transport'}).allowed&&!world.out,
+    changed(){reconcile(activity,c.mounted?{role:'rider',id:'cycle-'+c.active}:undefined,undefined,undefined,
+      {down:world.out,injured:world.out,moving:!!c.speed},'free')}
+  })
+  const fleet={moving:false}
+  hosts.set(world,{cycles:c,fleet})
+  c.returnMotorcycle()
+  c.vehicles[0].at.copy(c.vehicles[1].at).x+=40
+  bicycle.setup(ctx)
+  const v=c.vehicles[active]
+  p.teleport(v.at.x-Math.cos(v.yaw),0,v.at.y+Math.sin(v.yaw),0)
+  for(const kind of ['down','recovered'])solver.on(kind,e=>{if(e.a.id==='player')log.push(kind)})
+  solver.registerBody({owner:'test',id:'ground',mode:'static',position:[v.at.x,-.05,v.at.y],
+    parts:[{id:'ground',shape:{kind:'box',half:[90,.05,90]}}]})
+  let hits=0,car
+  const s={c,p,v,fleet,log,solver,world,seats,activity,
+    hips:()=>solver.pose(body)?.parts[0].position,
+    // A 1.3 t car comes at the player from the side at 8 m/s.
+    hit(){
+      const x=Math.cos(v.yaw),z=-Math.sin(v.yaw)
+      car=solver.registerBody({owner:'cars',id:'hit'+hits++,group:'car',mode:'awake',mass:1305,
+        position:[p.x+5*x,.75,p.z+5*z],velocity:[-8*x,0,-8*z],orientation:[0,Math.sin(v.yaw/2+Math.PI/4),0,Math.cos(v.yaw/2+Math.PI/4)],
+        parts:[{id:'body',shape:{kind:'box',half:[.9,.6,2.2]}}]})
+      assert(car.ok)
+    },
+    clear(){car.remove();car=undefined},
+    // main.ts pauses every vehicle while the solver has the player.
+    frame(input=still()){
+      c.changed()
+      physics.vehicles.grid.cells.clear()
+      if(car){const {position:[x,,z]}=solver.read(car.handle);physics.vehicles.box(x,z,1.8,4.4,v.yaw+Math.PI/2,.15,1.3)}
+      if(solver.falls.player)p.elapsed+=dt
+      else{
+        if(!c.step(dt,input))p.elapsed+=dt
+        group.position.set(p.x,p.y,p.z);group.rotation.y=p.heading
+        group.updateMatrixWorld(true)
+      }
+      solver.falls.prepare(dt);solver.advance(dt)
+    },
+    // Run until the player has stood up again, and return where the body lay.
+    fall(){
+      let lay
+      for(let i=0;i<600&&!log.includes('recovered');i++){
+        s.frame()
+        if(solver.falls.player)lay=s.hips()
+      }
+      assert(log.includes('recovered'),'never knocked down')
+      for(let i=0;i<60;i++)s.frame()
+      return lay
+    }}
+  return s
+}
+const ride=(s,speed)=>{
+  s.c.perform(false)
+  assert(s.c.mounted&&s.seats.size===(s.c.active===0?1:0))
+  for(let i=0;i<600&&s.c.speed<speed;i++)s.frame({...still(),forward:1,bicycle:{pedal:speed<3?.35:1,brake:0,steer:0}})
+}
+function landed(s,lay){
+  const {c,p,v,log}=s,bike=[v.at.x,v.at.y]
+  assert.equal(c.mounted,false)
+  assert.equal(c.active,-1)
+  assert.equal(s.seats.size,0)
+  assert(Math.hypot(p.x-lay[0],p.z-lay[2])<.35,'stands away from where the body lay')
+  assert(Math.hypot(p.x-bike[0],p.z-bike[1])>.5,'back at the bike')
+  assert.deepEqual(log,['down','recovered'])
+  assert(s.activity.can('move',{owner:'walker'}).allowed)
+}
+
+for(const speed of [0,2])test(`a cyclist hit by a car at ${speed} m/s stays where they fell and can ride again`,async()=>{
+  const s=await city(0),{c,p,v}=s
+  ride(s,speed)
+  const {lease,started,cents}=c.resident
+  s.hit()
+  landed(s,s.fall())
+  assert(Math.hypot(p.x-v.at.x,p.z-v.at.y)<12,'the bike is out of reach')
+  assert.equal(c.bike.events.filter(e=>e.name==='crash').length,1)
+  assert.deepEqual([c.resident.lease,c.resident.started,c.resident.cents],[lease,started,cents])
+  // Walk back, lift it and ride on.
+  s.clear()
+  const at=v.at.clone()
+  p.teleport(at.x-Math.cos(v.yaw),0,at.y+Math.sin(v.yaw),0)
+  c.perform(false)
+  for(let i=0;i<60;i++)s.frame()
+  assert(c.mounted&&c.active===0&&!c.bike.fallen)
+  assert(v.at.distanceTo(at)<1e-6)
+  for(let i=0;i<120;i++)s.frame({...still(),forward:1,bicycle:{pedal:1,brake:0,steer:0}})
+  assert(v.at.distanceTo(at)>1)
+  assert.equal(c.resident.lease,lease)
+})
+
+test('a cyclist who rides into the car at speed is counted as one crash',async()=>{
+  const s=await city(0),{c,v}=s
+  ride(s,5)
+  // A parked car straight ahead.
+  const x=v.at.x-7*Math.sin(v.yaw),z=v.at.y-7*Math.cos(v.yaw)
+  c.phys.outdoor.box(x,z,4.4,1.8,v.yaw,0,1.4)
+  assert(s.solver.registerBody({owner:'cars',id:'parked',group:'car',mode:'static',position:[x,.75,z],
+    orientation:[0,Math.sin(v.yaw/2),0,Math.cos(v.yaw/2)],parts:[{id:'body',shape:{kind:'box',half:[2.2,.6,.9]}}]}).ok)
+  for(let i=0;i<600&&!s.log.includes('recovered');i++)s.frame({...still(),forward:1,bicycle:{pedal:1,brake:0,steer:0}})
+  assert.deepEqual(s.log,['down','recovered'])
+  assert.equal(c.bike.events.filter(e=>e.name==='crash').length,1)
+  assert.equal(c.mounted,false)
+})
+
+test('a motorcyclist hit by a car stays where they fell and rides on from there',async()=>{
+  const s=await city(1),{c,p,v}=s
+  ride(s,1.5)
+  for(let i=0;i<120;i++)s.frame({...still(),forward:1})
+  const {distance}=c
+  assert(distance>2,'the ride must be under way')
+  s.hit()
+  landed(s,s.fall())
+  const at=v.at.clone(),gone=c.fuel
+  assert(Math.hypot(p.x-at.x,p.z-at.y)<12,'the motorcycle is out of reach')
+  s.clear()
+  p.teleport(at.x-Math.cos(v.yaw),0,at.y+Math.sin(v.yaw),0)
+  for(let i=0;i<3&&!c.mounted;i++)c.perform(false)
+  assert(c.mounted&&c.active===1)
+  s.frame()
+  assert(v.at.distanceTo(at)<1e-6,'remounting moved the motorcycle')
+  for(let i=0;i<30;i++)s.frame({...still(),forward:1})
+  const moved=v.at.distanceTo(at)
+  assert(moved>.2&&moved<2,'rode on '+moved+' m')
+  assert(c.fuel<gone&&c.distance>=distance)
+})
+
+test('the passenger of the used car is inside it, so traffic cannot knock them off the drive',async()=>{
+  const s=await city(0)
+  s.fleet.moving=true
+  s.hit()
+  for(let i=0;i<120;i++)s.frame()
+  assert.deepEqual(s.log,[])
+  s.clear()
+  s.fleet.moving=false
+  s.hit()
+  s.fall()
+  assert.deepEqual(s.log,['down','recovered'],'on foot the same car must still connect')
+})

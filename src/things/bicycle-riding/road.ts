@@ -33,11 +33,20 @@ export function stepFace(b:BicycleService,d:number){
  const radius=b.radii[0],reach=Math.sqrt(radius**2-Math.max(0,radius-rise)**2)
  return {strike:gap>0&&gap<=reach&&rise>(b.air?0:.04),floor:gap<=0?edge.height:0}
 }
-export function crash(c:Cycles,speed:number){
- const b=c.bike,v=c.vehicles[0]
+function unseat(c:Cycles){
  c.saddle(true,true)
  c.mounted=false;c.active=-1;c.rideInput=undefined;c.speed=0
  c.changed()
+}
+// The solver already has the rider, so only let go of the bike.
+export function spill(c:Cycles){
+ unseat(c)
+ c.bike.fall(c.bike.lean)
+ c.save()
+}
+export function crash(c:Cycles,speed:number){
+ const b=c.bike,v=c.vehicles[0]
+ unseat(c)
  c.p.vx=-Math.sin(v.yaw)*speed;c.p.vz=-Math.cos(v.yaw)*speed;c.p.vy=b.vertical
  b.fall(b.lean)
  if(!c.phys.bodies?.falls?.playerDown(true)){

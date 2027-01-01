@@ -1,4 +1,4 @@
-import {solve,crash,frameAt,type Policy} from './things/bicycle-riding/road.ts'
+import {solve,crash,spill,frameAt,type Policy} from './things/bicycle-riding/road.ts'
 import type {GroundMaterials} from './things/ground-material-behaviour/thing.ts'
 import {BicycleService} from './things/bicycle-riding/index.ts'
 import {fork,grip} from './things/bicycle-riding/frame.ts'
@@ -284,8 +284,11 @@ export class Cycles {
   if(!i&&!this.saddle(false))return
   this.active=i;this.mounted=true
   this.segment=this.offset=this.distance=this.steering=this.lateral=0
-  if(i)this.face(v,this.leg,0)
-  else {this.bike.carry=0;this.lastYaw=v.yaw;this.manualUntil=0}
+  if(i){
+   if(this.stopped)Object.assign(this,this.stopped)
+   else this.face(v,this.leg,0)
+   this.stopped=undefined
+  }else {this.bike.carry=0;this.lastYaw=v.yaw;this.manualUntil=0}
   this.sync();this.chase.place(v.yaw,.19)
  }
  get arrived(){return this.active===0?this.distance>.25&&!this.speed&&this.vehicles[0].at.distanceTo(bay(0))<=.25:this.active>=0&&this.segment===routes[this.active?this.leg:0].length-1}
@@ -327,6 +330,21 @@ export class Cycles {
  }
  private dismount(){
   this.active=-1;this.transition=0;this.offered=this.passenger=this.mounted=this.helmet=false;this.changed()
+ }
+ // Where a motorcycle knocked from under its rider waits along its route.
+ private stopped?:Pick<Cycles,'segment'|'offset'|'lateral'|'distance'>
+ // The solver has the rider. Leave the vehicle here, ready to ride again.
+ thrown(){
+  if(this.active===0)return spill(this)
+  if(this.active<0)return
+  this.cancel()
+  const {segment,offset,lateral,distance}=this
+  if(this.arrived){
+   if(this.passenger)this.guest=3-this.leg
+   this.leg=3-this.leg
+  }else this.stopped={segment,offset,lateral,distance}
+  this.segment=this.offset=this.lateral=this.distance=this.steering=this.speed=0
+  this.dismount();this.save()
  }
  private payFuel(due:number,fuel:number,delivered:number){
   if(!due)return true

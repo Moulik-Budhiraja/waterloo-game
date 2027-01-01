@@ -5,6 +5,7 @@ import type {Input} from '../../physics.ts'
 import type {Context} from '../feature-modules/index.ts'
 import {readSocket,sampleBody,subscribeBody,type Body as Binding,type Pose} from '../character-animation/rig.ts'
 import {acceptPhysics,requestPhysics,supplyPhysics,recover,returnBody,type Frame,type Token} from '../character-animation/transfer.ts'
+import {hosts} from '../vehicle-framework/providers.ts'
 import {Anatomy,frame} from './anatomy.ts'
 import {Body,accepts,angular,dt,freeze,type Handle,type Support} from './body.ts'
 import {at,manifold,pair,sweepTime} from './collision.ts'
@@ -83,7 +84,7 @@ export class Falls {
   }
   private seated(r?:Resident){
     const {city,player}=this.ctx
-    return r?!!r.seat||r.action==='seated':!!(city.drive.car||city.passage?.support||city.life.seat||city.state.data.custody||player.swimming)
+    return r?!!r.seat||r.action==='seated':!!(city.drive.car||city.passage?.support||hosts.get(city)?.fleet?.moving||city.life.seat||city.state.data.custody||player.swimming)
   }
   private register(a:Actor){
     for(const b of a.rig.list)this.space.bodies.set(b.key,b)
