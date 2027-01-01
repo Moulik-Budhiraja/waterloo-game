@@ -1,12 +1,13 @@
 // The original queue is a single SQLite row. Keep its first page and
 // transaction boundary, even as reports grow past the per-row size limit.
-export function changeQueue(sql,change){
+export function changeQueue(sql,change,changed=()=>{}){
  const rows=sql.exec('SELECT value FROM queue ORDER BY id').toArray()
  const before=rows.map(row=>row.value).join('')
  const state=JSON.parse(before)
  const result=change(state)
  const after=JSON.stringify(state)
  if(after===before)return result
+ changed()
  let page=0
  for(let start=0;start<after.length;){
   let end=Math.min(start+256000,after.length)

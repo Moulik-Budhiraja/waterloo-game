@@ -16,7 +16,8 @@ export async function fetchBoard(input,options={},transport=fetch,resolve=resolv
    const req=request(url,{signal,method,headers,family:4,lookup:(_,opts,cb)=>cb(null,address,4)},res=>{
     const chunks=[]
     res.on('data',b=>chunks.push(b)).on('error',fail).on('end',()=>{
-     done(new Response(Buffer.concat(chunks),{status:res.statusCode,headers:res.headers}))
+     // A response without a body, such as 304, must be given none.
+     done(new Response(chunks.length?Buffer.concat(chunks):null,{status:res.statusCode,headers:res.headers}))
     })
    })
    req.on('error',fail);req.end(body)

@@ -10,7 +10,7 @@ function badge(stage){
 }
 let theme
 try{theme=localStorage.theme}catch{}
-let data,selected='',tab='board',variant='candidate',collapsed=new Set(),last='',dark=theme?theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches
+let data,version=0,selected='',tab='board',variant='candidate',collapsed=new Set(),last='',dark=theme?theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches
 document.body.classList.toggle('dark',dark)
 $('#mode').onclick=()=>{dark=!dark;try{localStorage.theme=dark?'dark':'light'}catch{}document.body.classList.toggle('dark',dark);draw()}
 $('#speed').onclick=()=>{$('#meter').hidden=!$('#meter').hidden;$('#speed').setAttribute('aria-expanded',!$('#meter').hidden)}
@@ -21,7 +21,7 @@ function select(t){
  document.body.classList.toggle('located',!!place(t))
  history.replaceState(null,'','#'+encodeURIComponent(t.id))
  collapsed.delete(t.stage)
- showTask();list()
+ showTask();list();loadReport(t.id)
  if(innerWidth<=780)window.scrollTo({top:0,behavior:'smooth'})
  else $('.task.selected')?.scrollIntoView({block:'nearest'})
 }
@@ -30,15 +30,46 @@ onhashchange=()=>{
  if(task){region=undefined;select(task)}
  else if(data)overview('city')
 }
+// The list leaves out every task's report. Fetch the one being read, and check
+// it again whenever the list changes. A failed request waits for the next poll.
+const reports=new Map()
+function report(t){
+ // An older board sends the reports with its list.
+ if(t.notes!==undefined)return t
+ const row=reports.get(t.id)
+ return row?.report??{notes:row?.failed?'This report did not load. It will appear when the board reconnects.':'Loading the report'}
+}
+async function loadReport(id){
+ if(data?.tasks.find(t=>t.id===id)?.notes!==undefined)return
+ const row=reports.get(id)??{}
+ reports.set(id,row)
+ if(row.loading||row.version===version)return
+ const wanted=version
+ row.loading=true
+ let changed
+ try{
+  const {text,tag}=await get('/task/'+id+'.json',row.tag)
+  changed=text!==undefined
+  if(changed)row.report=JSON.parse(text)
+  row.tag=tag;row.version=wanted
+ }catch{
+  changed=!row.report&&!row.failed
+  row.failed=true
+ }
+ row.loading=false
+ if(changed&&selected===id)showTask(false)
+ if(version!==wanted)loadReport(id)
+}
 let routines={}
 fetch('/routines.json').then(r=>r.json()).then(rows=>{routines=rows;if(data)showTask(false)}).catch(()=>{})
 function showTask(recenter=true){
  const t=data?.tasks.find(t=>t.id===selected);if(!t)return
+ const {notes,comparison,refs}=report(t)
  document.body.classList.toggle('demo',!!t.demo)
  $('h2').textContent=t.title
  const note=$('#note')
- note.textContent=t.notes
- if(t.checks)note.textContent=t.stage==='Pending'||t.stage==='Running'?'A second agent checks the detail and wide views against real references and the surrounding scene.':t.notes
+ note.textContent=notes
+ if(t.checks)note.textContent=t.stage==='Pending'||t.stage==='Running'?'A second agent checks the detail and wide views against real references and the surrounding scene.':notes
  if(t.needsDemo&&t.stage==='In review')note.prepend(el('strong','missing',t.demo?'Awaiting a second view':'Awaiting a demo image'))
  if(routines[t.id]){
   const rows=routines[t.id],details=el('details','catalog'),list=el('ul')
@@ -46,13 +77,13 @@ function showTask(recenter=true){
   for(const [role,action] of rows)list.append(el('li','',role+' · '+action))
   note.append(details)
  }
- if(!t.comparison&&t.demo&&t.refs?.[0]?.startsWith('https://')){
+ if(!comparison&&t.demo&&refs?.[0]?.startsWith('https://')){
   const link=el('a','evidence','Reference')
-  link.href=t.refs[0];link.target='_blank';link.rel='noopener';note.append(' ',link)
+  link.href=refs[0];link.target='_blank';link.rel='noopener';note.append(' ',link)
  }
- if(t.comparison){
-  const row=el('div','evidence'),match=t.comparison.match(/https:\/\/[^\s]+/)
-  row.textContent=t.comparison.replace(match?.[0]||'','').trim()
+ if(comparison){
+  const row=el('div','evidence'),match=comparison.match(/https:\/\/[^\s]+/)
+  row.textContent=comparison.replace(match?.[0]||'','').trim()
   if(match){const link=el('a','','Real-world reference');link.href=match[0];link.target='_blank';link.rel='noopener';row.append(' ',link)}
   note.append(row)
  }
@@ -116,8 +147,10 @@ for(let k of ['before','after'])$('#'+k).onclick=()=>{variant=k==='after'?'candi
 function expand(){const on=document.body.classList.toggle('expanded');$('#full').setAttribute('aria-label',on?'Close game capture':'Expand game capture');$('#full').innerHTML=icon(on?'M5 5l14 14M19 5L5 19':paths.full)}
 $('img').onclick=$('#full').onclick=expand
 onkeydown=e=>{if(e.key==='Escape'){if(document.body.classList.contains('expanded'))expand();$('#meter').hidden=true}}
-function update(d,live){
- data=d
+function update(text,live){
+ const changed=text!==last
+ if(changed){data=JSON.parse(text);version++}
+ const d=data
  $('#live').textContent=live?'Live':'Offline';$('#live').className=live?'ok':''
  const running=d.tasks.filter(t=>t.stage==='Running').length
  $('#speed').innerHTML=icon(paths.agents,17)+(live?running+(running===1?' agent':' agents'):'Offline')
@@ -127,8 +160,8 @@ function update(d,live){
   if(task)select(task)
  }
  if(!d.tasks.some(t=>t.id===selected))selected=''
- const next=JSON.stringify([d.tasks,d.history[0]?.seq]);if(last===next)return
- last=next
+ if(!changed)return
+ last=text
  $('#progress').textContent=d.progress?d.progress.done+' done · '+d.progress.hour+' in 1h':d.tasks.filter(t=>t.stage==='Done').length+' of '+d.tasks.length+' done'
  list();showTask(false);draw()
 }
@@ -136,32 +169,61 @@ const play=$('.play')
 if(location.hostname==='127.0.0.1'||location.hostname.startsWith('100.')){
  play.textContent='Play';play.href=location.protocol+'//'+location.hostname+':4187/'
 }
+// Ask for a file, or only whether it has changed when its tag is known. A slow
+// connection can need more than ten seconds for the whole list, and a retry
+// starts again from nothing, so give up only when nothing arrives for that long.
+async function get(path,tag){
+ const stop=new AbortController()
+ let timer
+ const wait=()=>{clearTimeout(timer);timer=setTimeout(()=>stop.abort(),10000)}
+ wait()
+ try{
+  const response=await fetch(path,{cache:'no-store',headers:tag?{'if-none-match':tag}:{},signal:stop.signal})
+  if(response.status===304)return {tag}
+  if(!response.ok)throw Object.assign(Error(),{status:response.status})
+  const reader=response.body.getReader(),decoder=new TextDecoder()
+  let text=''
+  for(;;){
+   const {done,value}=await reader.read()
+   if(done)return {text:text+decoder.decode(),tag:response.headers.get('etag')}
+   wait()
+   text+=decoder.decode(value,{stream:true})
+  }
+ }finally{clearTimeout(timer)}
+}
 // The board outgrew localStorage. A failed snapshot must not change live status.
-const boardPath='/board.json'
-async function saveBoard(d){
+// The name is older than the short list, so a new snapshot replaces a full one.
+const snapshot='/board.json'
+async function saveBoard(text){
  try{
   const cache=await caches.open('waterloo-board')
-  await cache.put(boardPath,Response.json(d))
+  await cache.put(snapshot,new Response(text,{headers:{'content-type':'application/json'}}))
   localStorage.removeItem('worldBoard')
  }catch{}
 }
 async function savedBoard(){
  try{
-  const response=await (await caches.open('waterloo-board')).match(boardPath)
-  if(response)return await response.json()
+  const response=await (await caches.open('waterloo-board')).match(snapshot)
+  if(response)return await response.text()
  }catch{}
- try{return JSON.parse(localStorage.worldBoard)}catch{}
+ try{return localStorage.worldBoard}catch{}
 }
+let listTag
 async function refresh(){
  try{
-  const response=await fetch(boardPath,{cache:'no-store',signal:AbortSignal.timeout(10000)})
-  if(!response.ok)throw Error()
-  const d=await response.json(),previous=last
-  update(d,true)
-  if(last!==previous)void saveBoard(d)
+  // During a deployment, or through a mirror, the board can be older than this page.
+  const next=await get('/page.json',listTag).catch(e=>{
+   if(e.status===404)return get('/board.json')
+   throw e
+  })
+  const text=next.text??last,previous=last
+  update(text,true)
+  listTag=next.tag
+  if(last!==previous)void saveBoard(text)
+  if(selected)loadReport(selected)
  }catch{
-  const fallback=data||await savedBoard()
-  if(fallback)update(fallback,false)
+  const saved=last||await savedBoard()
+  if(saved)update(saved,false)
   else $('#live').textContent='Reconnecting'
  }
  finally{setTimeout(refresh,document.hidden?90000:10000)}

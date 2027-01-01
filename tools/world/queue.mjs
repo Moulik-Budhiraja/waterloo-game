@@ -79,6 +79,17 @@ export function board(state,now=Date.now()){
   finished:work.filter(t=>t.step==='build'&&!t.milestone&&t.stage==='Done').length}
  return {progress,repairTurn:state.repairTurn??0,world:state.world&&{head:state.world.head,mirror:state.world.mirror},tasks,hostLimit:limit,hostActive:state.tasks.filter(t=>t.lease?.admin).length,devices,history:state.history.slice(-100).reverse()}
 }
+// Without a write, only the clock changes the board: a claim expires or finished
+// work leaves the last hour. Cover any other use of the time in board() here too.
+export function steadyUntil(board,now){
+ let until=Infinity
+ for(const t of board.tasks){
+  if(t.expires<until)until=t.expires
+  const leaves=t.completedAt+3600000
+  if(leaves>now&&leaves<until)until=leaves
+ }
+ return until
+}
 export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
  const log=(t,note)=>{
   if(t.stage==='Done')t.completedAt=now

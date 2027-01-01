@@ -4,11 +4,13 @@ import {createServer} from 'node:http'
 import {readFileSync} from 'node:fs'
 import {api,assetResponse,digest,mirror} from './api.mjs'
 import {files} from './assets.mjs'
+import {isListing,listing} from './listing.mjs'
 import seed from './pilot.json' with {type:'json'}
 
 const assets=files()
 const upstream=process.env.WORLD_UPSTREAM
 const hash=process.env.WORLD_KEY_FILE?await digest(readFileSync(process.env.WORLD_KEY_FILE,'utf8').trim()):null
+const list=listing()
 const db=upstream?null:new DatabaseSync(process.env.WORLD_DB||':memory:')
 if(db){
  db.exec('CREATE TABLE IF NOT EXISTS demos(id TEXT PRIMARY KEY,version TEXT,bytes BLOB,public INTEGER)')
@@ -21,7 +23,10 @@ function transaction(change){
   const {value}=db.prepare('SELECT value FROM queue WHERE id=1').get()
   const state=JSON.parse(value)
   const result=change(state),next=JSON.stringify(state)
-  if(next!==value)db.prepare('UPDATE queue SET value=? WHERE id=1').run(next)
+  if(next!==value){
+   list.forget()
+   db.prepare('UPDATE queue SET value=? WHERE id=1').run(next)
+  }
   db.exec('COMMIT')
   return result
  }catch(e){db.exec('ROLLBACK');throw e}
@@ -31,8 +36,9 @@ async function handle(req){
  const file=assets.get(url.pathname)
  if(file&&['GET','HEAD'].includes(req.method))return assetResponse(...file)
  if(upstream){
-  if(req.method!=='GET'||(url.pathname!=='/board.json'&&!/^\/demo\/[\w-]+\/[a-f0-9-]+\.jpg$/.test(url.pathname)))return new Response(null,{status:404})
-  const response=await fetchBoard(new URL(url.pathname,upstream),{signal:AbortSignal.timeout(8000)})
+  if(req.method!=='GET'||(url.pathname!=='/board.json'&&!isListing(url.pathname)&&!/^\/demo\/[\w-]+\/[a-f0-9-]+\.jpg$/.test(url.pathname)))return new Response(null,{status:404})
+  const seen=req.headers['if-none-match']
+  const response=await fetchBoard(new URL(url.pathname,upstream),{headers:seen?{'if-none-match':seen}:{},signal:AbortSignal.timeout(8000)})
   return mirror(response)
  }
  const request=new Request(url,{method:req.method,headers:req.headers,...(req.method==='POST'?{body:req,duplex:'half'}:{})})
@@ -42,7 +48,7 @@ async function handle(req){
   packs:()=>db.prepare("SELECT id FROM demos WHERE id GLOB 'pack:*'").all(),
   remove:id=>db.prepare('DELETE FROM demos WHERE id=?').run(id),
   publish:id=>db.prepare('UPDATE demos SET public=1 WHERE id=?').run(id)
- })
+ },list)
 }
 for(const host of new Set(['127.0.0.1',process.env.TAILNET_IP].filter(Boolean))){
  const server=createServer(async(req,res)=>{

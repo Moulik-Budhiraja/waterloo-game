@@ -2,6 +2,7 @@ import {authorize,verify,message} from './access.mjs'
 import {collect,revisionOp} from './revisions.mjs'
 import {access,maintains,management} from './maintainers.mjs'
 import {apply} from './queue.mjs'
+import {isListing,listing} from './listing.mjs'
 const headers={'cache-control':'no-store','x-content-type-options':'nosniff'}
 const json=(data,status=200)=>Response.json(data,{status,headers})
 export async function digest(text){
@@ -19,18 +20,33 @@ async function body(request,max=65536){
  }
  return text+decoder.decode()
 }
-const photo=row=>new Response(row.bytes,{headers:{...headers,'content-type':'image/jpeg'}})
+// A new photo gets a new path, so a browser can keep a published one.
+const photo=row=>new Response(row.bytes,{headers:{...headers,...(row.public?{'cache-control':'private,max-age=31536000,immutable'}:{}),'content-type':'image/jpeg'}})
+// Cloudflare marks the tag weak when it compresses the response. Ignore the mark.
+const holds=(request,tag)=>request.headers.get('if-none-match')?.split(',').some(t=>t.trim().replace(/^W\//,'')===tag)
 // A transaction must read, change and save the queue synchronously.
-export async function api(request,maintainerHash,transaction,photos){
+export async function api(request,maintainerHash,transaction,photos,list=listing()){
  const {pathname}=new URL(request.url)
  const image=pathname.match(/^\/demo\/([a-zA-Z0-9_-]{1,80})\/([0-9a-f-]+)\.jpg$/)
- const op=image&&photos?'evidence':pathname==='/board.json'?'board':pathname.match(/^\/v1\/([a-z]+)$/)?.[1]
- if(!op||op==='evidence'&&!image)return json({error:'Unknown route'},404)
- if(request.method!==(op==='board'||image?'GET':'POST'))return json({error:'Method not allowed'},405)
+ const op=image&&photos?'evidence':pathname==='/board.json'?'board':isListing(pathname)?'list':pathname.match(/^\/v1\/([a-z]+)$/)?.[1]
+ if(!op||op==='evidence'&&!image||op==='list'&&!isListing(pathname))return json({error:'Unknown route'},404)
+ if(request.method!==(['board','list'].includes(op)||image?'GET':'POST'))return json({error:'Method not allowed'},405)
  const auth=request.headers.get('authorization')
  const admin=!!auth&&auth.startsWith('Bearer ')&&await digest(auth.slice(7))===maintainerHash
  if(auth&&!admin)return json({error:'Invalid maintainer credential'},403)
- if(!admin&&!management.has(op)&&!['access','evidence','board','offers','claim','submit','heartbeat','release','demo','revision','upload','download'].includes(op))return json({error:'Maintainer access required'},403)
+ if(!admin&&!management.has(op)&&!['access','evidence','board','list','offers','claim','submit','heartbeat','release','demo','revision','upload','download'].includes(op))return json({error:'Maintainer access required'},403)
+ if(op==='list'){
+  try{
+   const answer=list.read(pathname,transaction)
+   if(!answer)return json({error:'Unknown task'},404)
+   const etag=await answer.tag
+   if(holds(request,etag))return new Response(null,{status:304,headers:{...headers,etag}})
+   return new Response(answer.body,{headers:{...headers,etag,'content-type':'application/json'}})
+  }catch(e){
+   console.error('Queue transaction failed',e.name)
+   return json({error:'Queue temporarily unavailable'},503)
+  }
+ }
  let row
  if(image){
   const [,id,version]=image
@@ -121,7 +137,8 @@ export function assetResponse(file,type){
 // Fetch decodes the body but leaves the upstream compression and length headers.
 export function mirror(response){
  const type=response.headers.get('content-type')==='image/jpeg'?'image/jpeg':'application/json'
- return new Response(response.body,{status:response.status,headers:{...headers,'content-type':type}})
+ const kept=Object.fromEntries(['cache-control','etag'].filter(k=>response.headers.has(k)).map(k=>[k,response.headers.get(k)]))
+ return new Response(response.body,{status:response.status,headers:{...headers,...kept,'content-type':type}})
 }
 
 // Check the frame dimensions and scan markers before storing the JPEG.
