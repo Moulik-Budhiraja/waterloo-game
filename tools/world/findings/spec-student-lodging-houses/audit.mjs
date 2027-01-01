@@ -8,9 +8,10 @@ import {inRing,insideWorld,distSq} from '../../../../src/geo.ts'
 import {load} from '../../wishlist.mjs'
 import {plan,data,phys,ground} from '../../../../tests/world.mjs'
 import {homeEntries} from '../../../../src/city-homes.ts'
+import {parse} from '../../../things/building-classification/pages.mjs'
 
 const root='public/assets/things/building-classification/placements/footprints/'
-const read=file=>JSON.parse(readFileSync(root+file))
+const read=file=>parse(readFileSync(root+file))
 const manifest=read('manifest.json'),all=new Map()
 for(const cell of manifest.cells)for(const r of read(cell.file).rows)all.set(r.id,r)
 const byId=new Map([...all.values()].map(r=>[r.attributes.legacy,r]))

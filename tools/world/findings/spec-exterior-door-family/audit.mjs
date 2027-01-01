@@ -8,9 +8,10 @@ import {lobbyDoor} from '../../../../src/city-entries.ts'
 import {edgeFrame} from '../../../../src/layout.ts'
 import {local} from '../../../../src/geo.ts'
 import {load} from '../../wishlist.mjs'
+import {parse} from '../../../things/building-classification/pages.mjs'
 
 const path='public/assets/things/building-classification/placements/footprints/'
-const read=name=>JSON.parse(readFileSync(path+name,'utf8'))
+const read=name=>parse(readFileSync(path+name,'utf8'))
 const manifest=read('manifest.json')
 const rows=manifest.cells.flatMap(c=>read(c.file).rows)
 const distinct=[...new Map(rows.map(r=>[r.id,r])).values()]

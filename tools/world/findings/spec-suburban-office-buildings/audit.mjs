@@ -6,9 +6,10 @@ import {lobbyDoor} from '../../../../src/city-entries.ts'
 import {local} from '../../../../src/geo.ts'
 import {divide} from '../../../../src/things/storefront-kit/families.ts'
 import {load} from '../../wishlist.mjs'
+import {parse} from '../../../things/building-classification/pages.mjs'
 
 const root='public/assets/things/building-classification/placements/footprints/'
-const read=f=>JSON.parse(readFileSync(root+f,'utf8'))
+const read=f=>parse(readFileSync(root+f,'utf8'))
 const {cells}=read('manifest.json'),raw=cells.flatMap(c=>read(c.file).rows),byID=new Map()
 for(const r of raw){
   if(byID.has(r.id)&&!isDeepStrictEqual(byID.get(r.id),r))throw Error(r.id)

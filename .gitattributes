@@ -11,6 +11,7 @@ public/assets/things/sound-asset-pipeline/credits.txt text eol=lf
 # Raw survey and published cell digests include the final newline.
 public/assets/things/building-classification/**/*.json text eol=lf
 tools/things/building-classification/placements/**/*.json text eol=lf
+tools/things/building-classification/placements/**/*.gz binary
 public/assets/things/level-of-detail/*.bin binary
 # The view build compares the embedded boot functions to their source text.
 index.html text eol=lf

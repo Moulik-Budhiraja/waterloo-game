@@ -6,11 +6,12 @@ import assert from 'node:assert/strict'
 import {project} from '../../../things/placement-data/geometry.mjs'
 import {filled} from '../../../../src/things/placement-data/spatial.ts'
 import {load} from '../../wishlist.mjs'
+import {parse} from '../../../things/building-classification/pages.mjs'
 
 const dir=process.argv[2]
 mkdirSync(dir,{recursive:true})
 assert(!(realpathSync(dir)+sep).startsWith(realpathSync('.')+sep))
-const read=file=>JSON.parse(readFileSync(file,'utf8'))
+const read=file=>parse(readFileSync(file,'utf8'))
 function get(file,url){
  const path=join(dir,file+'.json')
  if(!existsSync(path)){

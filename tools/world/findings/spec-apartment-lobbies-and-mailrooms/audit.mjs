@@ -6,8 +6,9 @@ import {lobbyDoor} from '../../../../src/city-entries.ts'
 import {homes} from '../../../../src/city-homes.ts'
 import {local,inRing} from '../../../../src/geo.ts'
 import {load} from '../../wishlist.mjs'
+import {parse} from '../../../things/building-classification/pages.mjs'
 
-const read=name=>JSON.parse(readFileSync('public/assets/things/building-classification/placements/footprints/'+name))
+const read=name=>parse(readFileSync('public/assets/things/building-classification/placements/footprints/'+name))
 const raw=read('manifest.json').cells.flatMap(c=>read(c.file).rows)
 const rows=[...new Map(raw.map(r=>[r.id,r])).values()]
 const layouts=new Map(plan.layouts.map(l=>[l.b.id,l]))
@@ -29,7 +30,7 @@ function show(k,rs){
  console.log(k,JSON.stringify({n:rs.length,layouts:count(rs,r=>r.layout),points:sum(rs,r=>r.entrances),
    withPoints:count(rs,r=>r.entrances),doors:sum(rs,r=>r.doors),visits:count(rs,r=>r.visit),
    fronts:sum(rs,r=>r.fronts.length),withFronts:count(rs,r=>r.fronts.length),both:count(rs,r=>r.doors&&r.fronts.length),
-   units:sum(rs,r=>r.units),max:Math.max(0,...rs.map(r=>r.units)),banks:sum(rs,r=>Math.ceil(r.units/24)),
+   units:sum(rs,r=>r.units),max:rs.reduce((n,r)=>Math.max(n,r.units),0),banks:sum(rs,r=>Math.ceil(r.units/24)),
    modules:sum(rs,r=>Math.ceil(r.units/48)),over50:count(rs,r=>r.units>50),small:count(rs,r=>r.units<=24),medium:count(rs,r=>r.units>24&&r.units<=48),large:count(rs,r=>r.units>48)}))
 }
 for(const [k,rs] of Object.entries(Object.groupBy(probes,r=>['apartment','student-residence'].includes(r.type)?

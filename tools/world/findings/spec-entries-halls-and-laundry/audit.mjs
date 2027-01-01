@@ -3,8 +3,9 @@ import {readFileSync,existsSync} from 'node:fs'
 import {plan} from '../../../../tests/world.mjs'
 import {homes,homeEntries} from '../../../../src/city-homes.ts'
 import {load} from '../../wishlist.mjs'
+import {parse} from '../../../things/building-classification/pages.mjs'
 
-const read=file=>JSON.parse(readFileSync('public/assets/'+file,'utf8'))
+const read=file=>parse(readFileSync('public/assets/'+file,'utf8'))
 const {households}=read('population.json')
 const facades=plan.layouts.filter(l=>homes.has(l.b.city?.style)).map(({b,edges})=>{
   const doors=edges.flatMap(edge=>homeEntries(b,edge))

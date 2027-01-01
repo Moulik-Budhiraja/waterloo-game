@@ -7,6 +7,7 @@ import {project} from '../../../things/placement-data/geometry.mjs'
 import {hash} from '../../../things/placement-data/records.mjs'
 import {inRing} from '../../../../src/geo.ts'
 import {Ground} from '../../../../src/height.ts'
+import {parse} from '../../../things/building-classification/pages.mjs'
 
 const root='public/assets/'
 const read=p=>readFileSync(root+p)
@@ -17,7 +18,7 @@ const ids=new Set(),types=new Map()
 for(const cell of manifest.cells){
  const bytes=read(files+cell.file)
  assert.equal(hash(bytes),cell.digest)
- for(const {id,attributes:a,city} of JSON.parse(bytes).rows){
+ for(const {id,attributes:a,city} of parse(bytes).rows){
   if(ids.has(id))continue
   ids.add(id)
   const key=city+' '+a.type

@@ -1,6 +1,6 @@
 // Run from the assigned source. Emit the per-key crosswalk outside it.
 import {strict as assert} from 'node:assert'
-import {readFileSync,writeFileSync} from 'node:fs'
+import {writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {MeshBasicMaterial} from 'three'
 import {plan,phys,venues,interior,data} from '../../../tests/world.mjs'
@@ -13,6 +13,7 @@ import {laneKey} from '../../../src/things/door-handling/lane.ts'
 import {mounts,shell,identity} from '../../../src/things/door-handling/mounts.ts'
 import {slideKey} from '../../../src/things/door-handling/telescope.ts'
 import {PhysicsService} from '../../../src/things/physics-and-ragdoll/service.ts'
+import {read} from '../building-classification/pages.mjs'
 const out=resolve(process.argv[2]??'')
 assert(!out.startsWith(process.cwd()+'/')&&out!==process.cwd())
 const rows=[],ids=new Set(),solver=new PhysicsService()
@@ -79,9 +80,7 @@ for(const l of venues)for(const level of storeys(l)){
 }
 for(const m of mounts(phys))bank(m)
 solver.dispose()
-const root='public/assets/things/building-classification/placements/footprints/'
-const load=name=>JSON.parse(readFileSync(root+name))
-const kit=new Set(load('manifest.json').cells.flatMap(c=>load(c.file).rows).filter(r=>r.city==='Kitchener').map(r=>r.id))
+const kit=new Set(read('manifest.json').cells.flatMap(c=>read(c.file).rows).filter(r=>r.city==='Kitchener').map(r=>r.id))
 const summary={date:data.date,layouts:plan.layouts.length,venues:venues.length,levels,panels,
   keys:rows.length,byStatus:counts(rows.map(r=>r.status)),byRole:counts(rows.map(r=>r.role)),
   byVariant:counts(rows.map(r=>r.variant)),byLevel:counts(rows.map(r=>r.level)),Kitchener:{cuts:0,missingHosts:[...kit]}}

@@ -22,7 +22,7 @@
     "inputs":{"type":"array","items":{
       "type":"object","required":["file","source","adapter","count","map"],
       "properties":{
-        "file":{"type":"string","pattern":"^(?!/)(?!.*(?:^|/)\\.\\.?(?:/|$)).+\\.json$"},
+        "file":{"type":"string","pattern":"^(?!/)(?!.*(?:^|/)\\.\\.?(?:/|$)).+\\.json(\\.gz)?$"},
         "source":{"$ref":"#/$defs/key"},
         "adapter":{"enum":["osm","arcgis","geojson","aerial","street-photo","survey"]},
         "count":{"type":"integer","minimum":0},
@@ -42,6 +42,9 @@
         "generated":{"type":"object","required":["rule","seed","fields"]}
       }
     }},
+    "packed":{"const":true,"description":"Write each repeated value of a cell once, and keep only history in the audit."},
+    "derive":{"type":"string","pattern":"^[a-z0-9-]+\\.mjs$","description":"Module in tools/things/<owner>/ whose derive(config,load) returns input=>rows for inputs that hold bare evidence."},
+    "links":{"type":"string","description":"Crosswalk file: [source, feature, disposition, [[id, part], ...]]."},
     "review":{"type":"array","items":{"type":"object","required":["id","sources","reason"]}}
   },
   "$defs":{

@@ -69,7 +69,7 @@ export const snapshot=(row,{decisions,sources})=>({row,decision:decisions[row.id
 // known() gives the status and aliases of every earlier record by ID, and
 // rows(ids) the full records that disappeared.
 export function resolve(config,observations,prior){
-  const {sources,owner,family,decisions={}}=config
+  const {sources,owner,family,decisions={},aliases}=config
   const old=prior?.known()??new Map()
   const rows=[],groups=new Map(),sites=new Map()
   const name=id=>owner+'/'+family+'/'+id
@@ -88,18 +88,19 @@ export function resolve(config,observations,prior){
     if(repeated.length)check(decisions[o.id]?.merged?.trim()&&!repeated.some(q=>q.feature===o.feature&&q.part===o.part),'duplicate id '+id)
     group.push(o)
   }
+  for(const [id,list] of aliases??[])check(groups.has(name(id))&&list.every(a=>Object.hasOwn(sources,a.source)),'link to '+id)
   for(const [id,group] of [...groups].sort(([a],[b])=>compare(a,b))){
     const previous=old.get(id),decision=decisions[group[0].id]??{}
     old.delete(id)
     const status=decision.retired?'retired':'active'
     check(previous?.status!=='retired'||status==='retired','retired id reuse '+id)
     if(decision.retired){dates(decision.retired.date);check(text(decision.retired.reason),'removal reason')}
-    const evidence=unique(group)
+    const evidence=group.length>1?unique(group):group
     const pick=f=>resolveField(f,evidence,decision,sources)
     const position=pick('geometry')
     if(group.length>1)check(decision.merged?.trim()||decision.fields?.geometry?.reason?.trim(),'duplicate id '+id+' requires a merge decision')
     const row={id,status,evidence,positionSource:position.source,confidence:position.confidence,geometry:position.fields.geometry,
-      anchor:position.fields.anchor,aliases:unique([...(previous?.aliases??[]),...group.map(({source,feature,part})=>({source,feature,part}))]),
+      anchor:position.fields.anchor,aliases:unique([...(previous?.aliases??[]),...group.map(({source,feature,part})=>({source,feature,part})),...aliases?.get(group[0].id)??[]]),
       attributes:{},yaw:null,fieldEvidence:{}}
     for(const f of ['city','variant','support','attributes','yaw']){
       if(['attributes','yaw'].includes(f)&&!group.some(o=>Object.hasOwn(o.fields,f)))continue

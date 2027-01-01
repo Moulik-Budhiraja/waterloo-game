@@ -7,6 +7,7 @@ import {createCanvas,loadImage} from '@napi-rs/canvas'
 import {apertures,through} from '../../../../src/things/night-light-rendering/occlusion.ts'
 import {registry} from '../../../../src/things/night-light-rendering/index.ts'
 import assert from 'node:assert/strict'
+import {parse} from '../../../things/building-classification/pages.mjs'
 
 const item='home-lighting-fixtures', rows=load()
 console.log('consumers',rows.filter(r=>r.deps.includes(item)).map(r=>r.id))
@@ -15,7 +16,7 @@ for(const id of [item,...rows.find(r=>r.id===item).deps,'interior-layout-generat
   console.log(id,existsSync('src/things/'+id+'/thing.ts'))
 }
 const root='public/assets/things/building-classification/placements/footprints/'
-const read=p=>JSON.parse(readFileSync(root+p))
+const read=p=>parse(readFileSync(root+p))
 const {revision,cells}=read('manifest.json'),byId=new Map()
 for(const c of cells)for(const row of read(c.file).rows)byId.set(row.id,row)
 const units=[...byId.values()].filter(r=>r.attributes.unitCount>0)

@@ -2,7 +2,8 @@
 import {readFileSync} from 'node:fs'
 import {inRing} from '../../../../src/geo.ts'
 import assert from 'node:assert/strict'
-const read=f=>JSON.parse(readFileSync(f))
+import {parse} from '../../../things/building-classification/pages.mjs'
+const read=f=>parse(readFileSync(f))
 async function get(name,url){
  if(process.argv[2])return read(process.argv[2]+'/'+name+'.json')
  const response=await fetch(url,{signal:AbortSignal.timeout(60000)})

@@ -5,7 +5,8 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {load} from '../../wishlist.mjs'
 import {createResidents} from '../../../../src/things/resident-model/index.ts'
 import {personalities} from '../../../../src/things/personality-traits/index.ts'
-const read=path=>JSON.parse(readFileSync('public/assets/'+path))
+import {parse} from '../../../things/building-classification/pages.mjs'
+const read=path=>parse(readFileSync('public/assets/'+path))
 const town=read('population.json')
 const {service}=personalities(createResidents(1023,town))
 const names=['shinny','fishing','chess','board game nights','garage band','tabletop campaigns']

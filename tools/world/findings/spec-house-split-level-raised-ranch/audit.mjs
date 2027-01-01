@@ -4,7 +4,8 @@ import {plan,data,phys} from '../../../../tests/world.mjs'
 import {homeEntries} from '../../../../src/city-homes.ts'
 import {local,insideWorld,inRing} from '../../../../src/geo.ts'
 import {load} from '../../wishlist.mjs'
-const read=f=>JSON.parse(readFileSync('public/assets/things/building-classification/placements/footprints/'+f))
+import {parse} from '../../../things/building-classification/pages.mjs'
+const read=f=>parse(readFileSync('public/assets/things/building-classification/placements/footprints/'+f))
 const rows=[...new Map(read('manifest.json').cells.flatMap(c=>read(c.file).rows.map(r=>[r.id,r]))).values()]
 const tally=(a,f)=>Object.fromEntries(Object.entries(Object.groupBy(a,f)).map(([k,v])=>[k,v.length]))
 const homes=rows.filter(r=>r.attributes.type==='detached')

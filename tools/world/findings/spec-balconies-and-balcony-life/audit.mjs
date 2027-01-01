@@ -5,6 +5,7 @@ import {Batch,STONE} from '../../../../src/mesh.ts'
 import {local} from '../../../../src/geo.ts'
 import {citySkin} from '../../../../src/city-skin.ts'
 import {load} from '../../wishlist.mjs'
+import {parse} from '../../../things/building-classification/pages.mjs'
 const decks=[]
 class Count extends Batch {
   box(x,y,z,w,h,d,col,kind,...args){
@@ -29,7 +30,7 @@ for(const id of [438272087,553423729]){
   console.log(id,l.b.base,l.b.h,l.b.levels,l.b.city.retail?.length,rows.length,count(rows,d=>d.depth.toFixed(3)),rows[0])
 }
 const dir='public/assets/things/building-classification/placements/footprints/'
-const read=f=>JSON.parse(readFileSync(dir+f,'utf8'))
+const read=f=>parse(readFileSync(dir+f,'utf8'))
 const manifest=read('manifest.json'),raw=manifest.cells.flatMap(c=>read(c.file).rows)
 const all=[...new Map(raw.map(r=>[r.id,r])).values()]
 const apt=all.filter(r=>r.attributes.type==='apartment')

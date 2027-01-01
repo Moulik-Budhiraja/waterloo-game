@@ -12,10 +12,11 @@ import {courtTenants} from '../../../../src/city-court-plan.ts'
 import {universityTenants} from '../../../../src/city-university-plan.ts'
 import {local,midpoint,insideWorld,winding,distSq,inRing,segments} from '../../../../src/geo.ts'
 import {point} from '../../../elevation.mjs'
+import {parse} from '../../../things/building-classification/pages.mjs'
 const rounded=x=>+x.toFixed(3), xy=p=>p.map(rounded)
 const classified=new Map()
 for(const path of globSync('public/assets/things/building-classification/placements/footprints/*_*.json')){
- for(const r of JSON.parse(readFileSync(path)).rows)classified.set(r.id,r.attributes)
+ for(const r of parse(readFileSync(path)).rows)classified.set(r.id,r.attributes)
 }
 const retail=[...classified.values()].filter(a=>a.type==='retail')
 const shops=plan.layouts.filter(l=>l.b.shop)

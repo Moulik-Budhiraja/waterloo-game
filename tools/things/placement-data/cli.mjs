@@ -3,11 +3,13 @@ import {join,resolve,dirname,isAbsolute} from 'node:path'
 import {Readable} from 'node:stream'
 import {pipeline} from 'node:stream/promises'
 import {fileURLToPath} from 'node:url'
+import {gunzipSync} from 'node:zlib'
 import {observations} from './adapters.mjs'
 import {requireValue as check,shape} from './geometry.mjs'
 import {validate,resolve as reconcile,key,json,hash,unique,compare} from './records.mjs'
 import {pack,reader,partFile,pieces,limit} from './audit.mjs'
 import {touched,bounds,intersects} from '../../../src/things/placement-data/spatial.ts'
+import {pack as shrink,unpack} from '../../../src/things/placement-data/packed.ts'
 
 // JSON.parse validates the syntax. Check decoded member names before accepting its last-key wins result.
 export function parse(raw){
@@ -46,7 +48,8 @@ function getPaths(root,owner,family){
 function read(file,digest){
   const bytes=fs.readFileSync(file)
   if(digest)check(hash(bytes)===digest,'digest '+file)
-  return parse(bytes.toString())
+  const value=parse((file.endsWith('.gz')?gunzipSync(bytes):bytes).toString())
+  return value?.packed===1?unpack(value):value
 }
 function current(paths,owner,family){
   if(!fs.existsSync(paths.manifest))return
@@ -57,10 +60,21 @@ function current(paths,owner,family){
     check(hash(fs.readFileSync(safe(paths.p,c.file)))===c.digest,'cell digest '+c.file)
   }
   const index=read(safe(paths.audit,revision+'.json'),m.auditDigest)
-  const audit=reader(index,p=>read(safe(paths.audit,partFile(p)),p.digest))
+  const audit=reader(index,p=>read(safe(paths.audit,partFile(p)),p.digest),function*(){for(const c of m.cells)yield read(safe(paths.p,c.file),c.digest).rows})
   return {revision,...m,audit,auditFiles:[revision+'.json',...(index.parts??[]).map(partFile)]}
 }
-function compile(paths,owner,family,previous,max){
+// A family may store bare evidence and name the module beside its tools that turns
+// it into placements. The code always comes from this checkout, never from the data.
+export async function deriver(owner,family,{root=process.cwd()}={}){
+  let config
+  // run() reports an unreadable family in full.
+  try{config=read(safe(getPaths(root,owner,family).t,'family.json'))}catch{}
+  const derive=config?.derive
+  if(!derive)return
+  check(/^[a-z0-9-]+\.mjs$/.test(derive),'derive module')
+  return (await import('../'+owner+'/'+derive)).derive
+}
+function compile(paths,owner,family,previous,max,derive){
   const config=read(safe(paths.t,'family.json'))
   check(config.owner===owner&&config.family===family,'family mismatch')
   validate(config)
@@ -68,16 +82,26 @@ function compile(paths,owner,family,previous,max){
     check(['Polygon','MultiPolygon'].includes(c.geometry.type),'coverage footprint')
     return {...c,geometry:shape(c.geometry,'game',null,c.geometry.type==='Polygon'?c.geometry.coordinates[0][0]:c.geometry.coordinates[0][0][0]).geometry}
   }))
+  check(!config.derive||derive,'pass the derive function of '+config.derive)
   const counts={total:0,city:{},variant:{},confidence:{},status:{},sources:{}}
-  const all=[]
+  const all=[],derived=config.derive&&derive(config,file=>read(safe(paths.t,file)))
   for(const input of config.inputs){
     try{
       check(Object.hasOwn(config.sources,input.source)&&input.map&&Number.isInteger(input.count)&&input.count>=0,'input declaration')
       check(input.file.split('/')[0]!=='audit','audit input')
-      const data=read(safe(paths.t,input.file))
+      const data=derived&&derived(input)||read(safe(paths.t,input.file))
       for(const observation of observations(data,input,config.sources[input.source]))all.push(observation)
       counts.sources[input.source]=(counts.sources[input.source]??0)+input.count
     }catch(e){throw Error(input.file+' row/input '+e.message)}
+  }
+  // A crosswalk names other registers' features for a footprint without a second
+  // copy of its outline: [source, feature, disposition, [[id, part], ...]].
+  if(config.links){
+    config.aliases=new Map()
+    for(const [source,feature,,homes] of read(safe(paths.t,config.links)))for(const [id,part] of homes??[]){
+      if(!config.aliases.has(id))config.aliases.set(id,[])
+      config.aliases.get(id).push({source,feature,part})
+    }
   }
   const audit=reconcile(config,all,previous?.audit)
   const cells=new Map()
@@ -98,11 +122,12 @@ function compile(paths,owner,family,previous,max){
   }
   // Keep digests here and write each file's text when it is staged. A city
   // family's files do not fit in memory together.
-  const files=new Map()
-  const {index,parts,full}=pack(audit,previous?.audit,max),auditText=json(index)
-  const m={version:1,owner,family,counts,coverage,auditDigest:hash(auditText),cells:[]}
+  // A packed family writes each repeated value once and is small enough to keep.
+  const files=new Map(),encode=config.packed&&(v=>JSON.stringify(shrink(v,owner+'/'+family))+'\n')
+  const {index,parts,full}=pack(audit,previous?.audit,max,encode),auditText=json(index)
+  const m={version:1,owner,family,counts,coverage,auditDigest:hash(auditText),...encode&&{packed:true},cells:[]}
   for(const c of [...cells.values()].sort((a,b)=>a.x-b.x||a.z-b.z)){
-    const {x,z}=c,text=()=>json(c),digest=hash(text()),file=x+'_'+z+'_'+digest+'.json'
+    const {x,z}=c,bytes=encode&&encode(c),text=()=>bytes||json(c),digest=hash(text()),file=x+'_'+z+'_'+digest+'.json'
     files.set(file,{digest,text})
     m.cells.push({x,z,file,digest})
   }
@@ -168,7 +193,7 @@ function recover(paths,live){
   }
   remove(stage)
 }
-export function run(action,owner,family,{root=process.cwd(),beforeSwitch,max=limit}={}){
+export function run(action,owner,family,{root=process.cwd(),beforeSwitch,max=limit,derive}={}){
   const paths=getPaths(root,owner,family)
   let locked=false
   try{
@@ -186,7 +211,7 @@ export function run(action,owner,family,{root=process.cwd(),beforeSwitch,max=lim
       try{fs.linkSync(claim,paths.lock);locked=true}finally{fs.unlinkSync(claim)}
     }
     const previous=current(paths,owner,family)
-    const result=compile(paths,owner,family,previous,max)
+    const result=compile(paths,owner,family,previous,max,derive)
     if(action==='check')check(result.revision===previous?.revision,'output differs')
     if(action==='build'&&result.revision!==previous?.revision)publish(paths,result,previous,beforeSwitch)
     return action==='inspect'?{counts:result.counts,...result.full()}:{revision:result.revision,counts:result.counts}
@@ -199,29 +224,34 @@ export function readFamily(owner,family,{root=process.cwd(),audit=false}={}){
   check(m,'missing manifest')
   const full=audit?m.audit.whole():undefined,records=[]
   const convert=p=>typeof p[0]==='number'?p.map(x=>x/100):p.map(convert)
-  for(const p of full?[full]:m.audit.each())for(const r of p.records)if(audit||r.status==='active')records.push(r)
+  for(const list of full?[full.records]:m.audit.lists())for(const r of list)if(audit||r.status==='active')records.push(r)
   const rows=records.sort((a,b)=>compare(a.id,b.id)).map(r=>({...r,
     anchor:convert(r.anchor),geometry:{...r.geometry,coordinates:convert(r.geometry.coordinates)},
     source:m.audit.sources[r.positionSource]}))
   const ids=new Map(rows.map(r=>[r.id,r])),aliases=new Map(rows.flatMap(r=>r.aliases.map(a=>[json(a),r])))
   const index=new Map()
-  for(const c of m.cells){
-    const data=read(safe(paths.p,c.file),c.digest)
-    index.set(c,data.rows.map(({id,geometry})=>({id,geometry})))
+  // current() has verified every cell. Decode one when a query first needs it.
+  const list=c=>{
+    if(!index.has(c))index.set(c,read(safe(paths.p,c.file),c.digest).rows.map(({id,geometry})=>({id,geometry})))
+    return index.get(c)
   }
+  if(!m.packed)m.cells.forEach(list)
   return {revision:m.revision,coverage:m.coverage,audit:full,
     rows:()=>rows,get:id=>ids.get(id)??ids.get(owner+'/'+family+'/'+id),
     byAlias:(source,feature,part='')=>aliases.get(json({source,feature:String(feature),part})),
     query(rect){
       const r=bounds(rect),found=new Set()
-      for(const [c,list] of index){
+      for(const c of m.cells){
         if(c.x*25600>=r[2]||c.z*25600>=r[3]||(c.x+1)*25600<=r[0]||(c.z+1)*25600<=r[1])continue
-        for(const row of list)if(intersects(row.geometry,r))found.add(row.id)
+        for(const row of list(c))if(intersects(row.geometry,r))found.add(row.id)
       }
       return [...found].sort().map(id=>ids.get(id))
     }}
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
-  try{await pipeline(Readable.from(pieces(run(...process.argv.slice(2,5)))),process.stdout,{end:false});console.log()}
+  try{
+    const [action,owner,family]=process.argv.slice(2),derive=await deriver(owner,family)
+    await pipeline(Readable.from(pieces(run(action,owner,family,{derive}))),process.stdout,{end:false});console.log()
+  }
   catch(error){console.error(error.message);process.exitCode=1}
 }

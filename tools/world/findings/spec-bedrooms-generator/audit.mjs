@@ -5,8 +5,9 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Box3} from 'three'
 import {furniture} from '../../../../src/things/furniture-asset-contract/index.ts'
 import {describe} from '../../../../src/things/furniture-interactions/support.ts'
+import {parse} from '../../../things/building-classification/pages.mjs'
 
-const read=file=>JSON.parse(readFileSync('public/assets/'+file))
+const read=file=>parse(readFileSync('public/assets/'+file))
 const {people,households}=read('population.json')
 const count=(rows,key)=>Object.fromEntries(Object.entries(Object.groupBy(rows,key)).map(([k,v])=>[k,v.length]))
 const age=p=>p.age<3?'cot':p.age<13?'child':p.age<18?'teen':p.age<65?'adult':'senior'

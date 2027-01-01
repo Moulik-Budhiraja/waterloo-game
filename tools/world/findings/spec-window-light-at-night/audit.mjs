@@ -7,8 +7,9 @@ import {Batch} from '../../../../src/mesh.ts'
 import {citySkin,cityOutline} from '../../../../src/city-skin.ts'
 import {bay} from '../../../../src/things/night-light-rendering/surfaces.ts'
 import {registry} from '../../../../src/things/night-light-rendering/index.ts'
+import {parse} from '../../../things/building-classification/pages.mjs'
 
-const read=f=>JSON.parse(readFileSync('public/assets/'+f))
+const read=f=>parse(readFileSync('public/assets/'+f))
 const root='things/building-classification/placements/footprints/'
 const manifest=read(root+'manifest.json'),all=manifest.cells.flatMap(c=>read(root+c.file).rows)
 const rows=[...new Map(all.map(r=>[r.id,r])).values()]

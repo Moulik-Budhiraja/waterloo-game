@@ -5,7 +5,8 @@ import {Ground} from '../../../../src/height.ts'
 import {inRing,insideWorld,midpoint,winding} from '../../../../src/geo.ts'
 import {regionKey} from '../../../city-region.mjs'
 import {point} from '../../../elevation.mjs'
-const read=f=>JSON.parse(readFileSync(f))
+import {parse} from '../../../things/building-classification/pages.mjs'
+const read=f=>parse(readFileSync(f))
 const d=read('public/assets/campus.json')
 const dir='public/assets/things/building-classification/placements/footprints/'
 const m=new Map()

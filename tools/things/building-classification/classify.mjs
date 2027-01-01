@@ -8,7 +8,7 @@ const census={
  Kitchener:[[47405,5420,12900,3185,30800,90,15],[19090,29425,12795,10355,7510,6865,6025,7755]]
 }
 const homes=['detached','semi','row','duplex','apartment','other-attached','mobile']
-const residential=t=>homes.includes(t)||['mixed','accessory-dwelling'].includes(t)
+export const residential=t=>homes.includes(t)||['mixed','accessory-dwelling'].includes(t)
 export const era=y=>Number.isSafeInteger(y)&&y>0?bands[ends.findIndex(n=>n>=y)]:undefined
 const count=n=>Number.isSafeInteger(n)&&n>=0
 function rounded(n){
@@ -17,6 +17,10 @@ function rounded(n){
  return v
 }
 export const floors=(h,home)=>Number.isFinite(h)&&h>0?rounded(h/(home?3:4)):undefined
+// A laser measures the tree over a small roof. One storey is right for 99% of 10,699
+// recorded sheds and 69% of 5,339 garages, and the measured eave for 82% and 65%.
+const outbuilding=t=>['shed','garage','shelter'].includes(t)
+export const storeysOf=r=>r.storeys??(outbuilding(r.type)?1:floors(r.eave,residential(r.type)))
 export const bays=cm=>Number.isSafeInteger(cm)&&cm>0?rounded(cm/770):undefined
 export const suites=m=>m===0?0:Number.isFinite(m)&&m>0?rounded(m/90):undefined
 export function dominant(faces){
@@ -101,6 +105,10 @@ export function choose(r,key,donors){
   }
  }
 }
+// Plant rooms and stepped tops read as slopes, so a laser pitch says nothing about a
+// tower. Nine of the ten towers whose roof a mapper recorded are flat.
+const tower=6
+export const misread=(r,storeys)=>storeys>=tower&&!!r.roof&&r.roof!=='flat'&&r.proof?.roof?.confidence==='interpreted'
 const date='2026-12-19'
 export function classify(r,observations){
  const basis={},homeSource='Census 2021 '+r.city
@@ -111,7 +119,8 @@ export function classify(r,observations){
    reason,alternatives:[],decision:value,rule:1,seed:12345,...extra}
  }
  function borrow(k){
-  const pick=choose(r,k,observations[k]??[])
+  const pool=observations[k]??[]
+  const pick=choose(r,k,typeof pool==='function'?pool():pool)
   if(!pick)return false
   set(k,pick.value,'Comparable survey observations',pick)
   return true
@@ -128,26 +137,47 @@ export function classify(r,observations){
  }
  const home=residential(r.type),business=r.business??['office','retail','mixed','hotel','industrial'].includes(r.type)
  const [absent,present]=r.interval??[0,2026]
- r.periods=bands.filter((_,i)=>ends[i]>absent&&(ends[i-1]??0)<present)
- assert(r.periods.length)
+ const possible=bands.filter((_,i)=>ends[i]>absent&&(ends[i-1]??0)<present)
+ assert(possible.length)
+ // Kitchener's register dates 59 buildings of six or more storeys, and only a hospital
+ // is from before 1961. It takes a date of its own to put a tower there.
+ const tall=storeysOf(r)>=tower&&possible.length>1&&possible[0]===bands[0]
+ r.periods=tall?possible.slice(1):possible
+ const periodIds=r.periods.map(p=>bands.indexOf(p))
  if(era(r.year)){
   direct('era',era(r.year))
   basis.era.originalYear=r.year
   if(r.priorEra)basis.era.alternatives.push(r.priorEra)
  }
- else if(r.interval&&r.periods.length===1)set('era',r.periods[0],'Dated presence interval',{confidence:'interpreted'})
- else if(!borrow('era')){
-  const age=census[r.city][1],ids=r.periods.map(p=>bands.indexOf(p))
-  set('era',home?bands[ranked(ids,age)]:r.periods[0],home?homeSource+' modal construction period':'Earliest compatible period')
+ else if(r.interval&&possible.length===1)set('era',possible[0],'Dated presence interval',{confidence:'interpreted'})
+ // A register's own estimate stays an estimate. It never dates a neighbour.
+ else if(possible.includes(era(r.estimate?.year)))set('era',era(r.estimate.year),r.estimate.reason,r.estimate.year>present?{}:{originalYear:r.estimate.year})
+ // The commonest period of the census area beats dated neighbours, which are mostly
+ // recent. Of 11,758 assessed Kitchener homes it is right for 67% and they for 42%.
+ else{
+  if(home&&Math.max(...periodIds.map(i=>r.census?.periods[i]??0))>0){
+   const i=ranked(periodIds,r.census.periods.map((n,i)=>ends[i]>2000?n*(r.unlisted??1):n))
+   set('era',bands[i],'Census 2021 dissemination area modal construction period',{area:r.census.area,frequency:r.census.periods[i],...r.unlisted&&{unlisted:r.unlisted}})
+  }else if(!borrow('era'))
+   set('era',home?bands[ranked(periodIds,census[r.city][1])]:r.periods[0],home?homeSource+' modal construction period':'Earliest compatible period')
+  if(tall)basis.era.alternatives.push({value:bands[0],rejected:'Six or more storeys without a date of its own'})
  }
  if(r.year!=null&&!era(r.year))basis.era.alternatives.push({year:r.year,rejected:'Invalid original year'})
- if(r.interval)basis.era.interval=r.interval
+ if(r.estimate&&basis.era.originalYear!==r.estimate.year)basis.era.alternatives.push({year:r.estimate.year,rejected:r.estimate.reason+'. '+(r.year?'A recorded year replaces it':'Dated surveys exclude it')})
+ if(r.interval)Object.assign(basis.era,{interval:r.interval},r.bounds&&{bounds:r.bounds})
  if(r.storeys!=null){assert(count(r.storeys));direct('storeys',r.storeys)}
  else if(r.noFloor)set('storeys',0,'No above-grade floor')
+ else if(outbuilding(r.type))set('storeys',1,'Usual height of a recorded outbuilding')
  else if(floors(r.eave,home))set('storeys',floors(r.eave,home),'Measured eave in metres',{eave:r.eave})
- else if(!borrow('storeys'))set('storeys',['shed','garage','shelter'].includes(r.type)?1:2,'Enclosure fallback')
+ else if(!borrow('storeys'))set('storeys',2,'Enclosure fallback')
+ if(typeof r.levels==='function')r.levels=r.levels(r.storeys)
  const area=r.levels?allocation(r.levels):r.area*r.storeys
  if(r.type==='mixed')assert(r.levels)
+ // Six permits leave 4 to 23 m² a home, so they count a whole site. The next leaves 61.
+ if(r.proof?.unitCount?.source==='waterloo-permits'&&r.area*r.storeys/r.unitCount<45){
+  r.propertyUnits=r.unitCount
+  delete r.unitCount
+ }
  const supplied=r.unitCount
  if(supplied!=null&&!count(supplied))throw Error('Invalid dwelling count')
  if(r.businessUnits!=null&&!count(r.businessUnits))throw Error('Invalid business count')
@@ -168,7 +198,10 @@ export function classify(r,observations){
   assert(count(r[k]))
  }
  for(const k of ['roof','cladding']){
-  if(r[k])direct(k,r[k])
+  const pitched=k==='roof'&&misread(r,r.storeys)
+  if(r[k]&&!pitched)direct(k,r[k])
+  else if(k==='roof'&&r.storeys>=tower)
+   set('roof','flat','Six or more storeys without a mapped roof',pitched?{alternatives:[{source:r.proof.roof.source,date:r.proof.roof.date,fit:r.roof,reason:r.proof.roof.reason}]}:{})
   else if(!borrow(k)){
    const analog=r.analog[k]
    set(k,analog[k],'No same-class survey. '+analog.reason,{donors:[analog.id],tier:'analogue'})

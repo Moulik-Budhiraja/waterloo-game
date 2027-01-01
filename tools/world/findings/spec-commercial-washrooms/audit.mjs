@@ -5,8 +5,9 @@ import {venues,interior,data} from '../../../../tests/world.mjs'
 import {storeys} from '../../../../src/levels.ts'
 import {stations} from '../../../../src/things/furniture-interactions/fronts.ts'
 import {load} from '../../wishlist.mjs'
+import {parse} from '../../../things/building-classification/pages.mjs'
 
-const read=name=>JSON.parse(readFileSync('public/assets/things/building-classification/placements/footprints/'+name))
+const read=name=>parse(readFileSync('public/assets/things/building-classification/placements/footprints/'+name))
 const {cells,revision,coverage}=read('manifest.json')
 const rows=cells.flatMap(c=>read(c.file).rows),byId=new Map()
 for(const row of rows){
@@ -35,9 +36,9 @@ function draw(key){
   return n%100
 }
 const rooms=[]
-for(const {attributes:a,id} of hosts){
-  assert.equal(a.businessUnits,1)
-  const bank=a.area>=500
+// Each business unit has its own room and an equal share of the floor.
+for(const {attributes:a,id:host} of hosts)for(let unit=0;unit<a.businessUnits;unit++){
+  const id=host+(unit?'/unit-'+unit:''),bank=a.area/a.businessUnits>=500
   const guest=visitors.has(a.legacy)||a.type==='hotel'||(a.type==='retail'&&bank)
   rooms.push({id,bank,guest})
   if(bank&&guest)rooms.push({id:id+'/staff',bank:false,guest:false})

@@ -1,6 +1,5 @@
 // Run from the game root. The output is regenerable and includes cold cells.
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {MeshBasicMaterial} from 'three'
 import {plan,data} from '../../../tests/world.mjs'
 import {Architecture} from '../../../src/buildings.ts'
@@ -15,6 +14,7 @@ import {fit,select,matrix} from '../../../src/things/exterior-door-family/fit.ts
 import {Mechanism} from '../../../src/things/exterior-door-family/mechanism.ts'
 import {load} from '../../world/wishlist.mjs'
 import {home,catalogue} from './audit.mjs'
+import {read} from '../building-classification/pages.mjs'
 
 const rows=[],keys=new Set(),arch=new Architecture(plan,{walls:new MeshBasicMaterial(),air:{},poster:{sign(){}}})
 function record(city,building,role,variant,status,owner,key,confidence='authored'){
@@ -22,8 +22,6 @@ function record(city,building,role,variant,status,owner,key,confidence='authored
   keys.add(key)
   rows.push({city,building,role,variant,status,owner,key,confidence})
 }
-const path='public/assets/things/building-classification/placements/footprints/'
-const read=name=>JSON.parse(readFileSync(path+name,'utf8'))
 const cells=read('manifest.json').cells.flatMap(c=>read(c.file).rows)
 const footprints=new Map(cells.map(r=>[r.id,r]))
 for(const [id,r] of footprints){

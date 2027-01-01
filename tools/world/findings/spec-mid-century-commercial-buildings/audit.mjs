@@ -4,9 +4,10 @@ import assert from 'node:assert/strict'
 import {plan,data,ground,phys} from '../../../../tests/world.mjs'
 import {lobbyDoor} from '../../../../src/city-entries.ts'
 import {load} from '../../wishlist.mjs'
+import {parse} from '../../../things/building-classification/pages.mjs'
 
 const root='public/assets/things/building-classification/placements/footprints/'
-const read=file=>JSON.parse(readFileSync(root+file,'utf8'))
+const read=file=>parse(readFileSync(root+file,'utf8'))
 const {cells,revision}=read('manifest.json')
 const raw=cells.flatMap(c=>read(c.file).rows),unique=new Map()
 for(const row of raw){

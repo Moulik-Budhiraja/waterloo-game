@@ -12,6 +12,7 @@ import type {Inventory} from '../inventory-and-ownership/index.ts'
 import {item,install,candidate,type Data} from './index.ts'
 import {model} from './render.ts'
 import {fixture} from './fixture.ts'
+import {unpack} from '../placement-data/packed.ts'
 
 export default {
   id:'hobby-and-sports-gear-home',scope:'world',version:1,accepts,
@@ -41,7 +42,8 @@ export default {
       async function read(file:string){
         const r=await fetch(root+file,{signal:ctx.signal})
         if(!r.ok)throw Error('Missing building page '+file)
-        return r.json()
+        const data=await r.json()
+        return data.packed===1?unpack(data):data
       }
       const cities:Record<number,string>={}
       const {cells}=await read('manifest.json')

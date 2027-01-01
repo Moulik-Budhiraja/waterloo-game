@@ -4,6 +4,7 @@ import {load} from '../../wishlist.mjs'
 import {available} from '../../../../src/things/furniture-interactions/water.ts'
 import {initial} from '../../../../src/things/furniture-interactions/fronts.ts'
 import assert from 'node:assert/strict'
+import {parse} from '../../../things/building-classification/pages.mjs'
 
 const id='home-utilities-and-hvac'
 console.log('consumers',load().filter(i=>i.deps.includes(id)).map(i=>i.id))
@@ -22,7 +23,7 @@ for(const [power,drain,refill,disposed,ok] of [[true,true,0,false,true],[false,t
 }
 console.log('sanitary gate passed')
 const root='public/assets/things/building-classification/placements/footprints/'
-const read=file=>JSON.parse(readFileSync(root+file))
+const read=file=>parse(readFileSync(root+file))
 const {revision,cells}=read('manifest.json'),map=new Map()
 for(const c of cells)for(const row of read(c.file).rows)map.set(row.id,row)
 console.log(revision,map.size)

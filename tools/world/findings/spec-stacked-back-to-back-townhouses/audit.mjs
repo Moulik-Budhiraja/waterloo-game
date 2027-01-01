@@ -5,7 +5,7 @@ import {insideWorld} from '../../../../src/geo.ts'
 import {passageFrame} from '../../../../src/city-passages.ts'
 import {load} from '../../wishlist.mjs'
 
-const read=file=>JSON.parse(readFileSync('public/assets/things/building-classification/placements/footprints/'+file))
+const read=file=>parse(readFileSync('public/assets/things/building-classification/placements/footprints/'+file))
 const refs=read('manifest.json').cells.flatMap(c=>read(c.file).rows)
 const rows=[...new Map(refs.map(r=>[r.id,r])).values()]
 const counts=(a,key)=>Object.fromEntries(Object.entries(Object.groupBy(a,key)).map(([k,v])=>[k,v.length]))
@@ -32,6 +32,7 @@ for(const id of [741767829,741767828,627465175]){
 }
 // Complement the door family's broader movement and panel reader audit.
 import {globSync} from 'node:fs'
+import {parse} from '../../../things/building-classification/pages.mjs'
 const files=globSync('{src,tools,tests}/**/*.{ts,mjs,js,py}').sort()
 for(const [group,pattern] of Object.entries({
   passages:/74176782[89]|city-passages|passageFrame|passageWall|\bportico\(/,

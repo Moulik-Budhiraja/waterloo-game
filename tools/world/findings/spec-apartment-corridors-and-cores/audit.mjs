@@ -4,7 +4,8 @@ import assert from 'node:assert/strict'
 import {data,plan,interior,where} from '../../../../tests/world.mjs'
 import {actions} from '../../../../tests/activity.mjs'
 import {garagePoint,loftStop,loftMin,loftMax,loftY,entranceY} from '../../../../src/west-heights-plan.ts'
-const read=f=>JSON.parse(readFileSync(f,'utf8'))
+import {parse} from '../../../things/building-classification/pages.mjs'
+const read=f=>parse(readFileSync(f,'utf8'))
 const path='public/assets/things/building-classification/placements/footprints/'
 const m=read(path+'manifest.json')
 const rows=m.cells.flatMap(c=>read(path+c.file).rows)

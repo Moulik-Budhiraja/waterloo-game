@@ -8,7 +8,8 @@ const forms={university:'education',school:'education',college:'education',apart
  sports_hall:'recreation',stadium:'recreation',clinic:'health',roof:'shelter',train_station:'transport',service:'utility',
  greenhouse:'farm',barn:'farm',garages:'garage',terrace:'row',semidetached_house:'semi',commercial:'retail',bicycle_parking:'parking'}
 const prefix='building-classification/footprints/'
-export function complete(files){
+// `places` gives the census area of each building, once the citywide survey knows it.
+export function complete(files,places={}){
  const {family,campus}=files
  const source=family.sources
  const photos=JSON.parse(readFileSync('tools/world/findings/porter-entry-marker-evidence/observations.json'))
@@ -16,6 +17,7 @@ export function complete(files){
   const {kind,city,entries=[],ref}=b
   const r={id:prefix+id,source:'campus',date:source.campus.date,city:'Waterloo',anchor,...measure(geometry.coordinates),
    type:forms[kind]??kind,roof:b.roof==='gabled'?'gable':b.roof,cladding:b.cladding,
+   census:places[id]?.[2]&&{area:places[id][2][0],periods:places[id][2][1]},
    attributes,proof:{type:{reason:'Campus structural tag '+kind}},unfinished:kind==='construction',
    collective:kind==='dormitory',noFloor:kind==='roof'}
   if(['yes','construction','residential','house'].includes(kind)){
@@ -92,7 +94,7 @@ export function complete(files){
   if(a.laser&&a.parts.length)Object.assign(a.parts[0],{profile:a.laser.profile})
   if(result.basis.era.reason.startsWith('Census')){
    Object.assign(result.basis.era,{source:'Statistics Canada 2021',date:'2022-09-21',meaning:'publication',
-    characteristic:'1427-1434',city:r.city,frequency:r.city==='Waterloo'?10955:29425})
+    characteristic:'1427-1434',city:r.city,frequency:result.basis.era.frequency??(r.city==='Waterloo'?10955:29425)})
   }
   Object.assign(a,result,{year:r.year??null,levels:result.storeys?[1,result.storeys]:[],gaps:['Unmeasured faces and floor divisions remain estimates']})
   for(const b of Object.values(a.basis))for(const id of b.donors??[])assert(raw.some(d=>d.id===id))
