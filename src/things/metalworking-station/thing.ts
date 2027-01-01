@@ -126,10 +126,18 @@ function setup(ctx:Context){
       }}))
     r.group.attach(scene)
     undo.push(()=>scene.removeFromParent())
-    let voice:ReturnType<AudioService['register']>|undefined
-    try{voice=audio.register(owner,id,{asset:recordings.loader(drill.asset,drill.revision),point,gain:drill.gain,r:2,R:32,send:1,priority:0,mix:{role:'player'}})}catch{}
-    // Without its recording the press works in silence.
-    voice?.ready.catch(()=>{})
+    // This room is also drawn from far outside. Fetch its recording on arrival
+    // and let it go on leaving.
+    let voice:ReturnType<AudioService['register']>|undefined,heard=false
+    function listen(){
+      const here=ctx.rooms.active===r
+      if(here===heard)return
+      heard=here;voice?.dispose();voice=undefined
+      if(!here)return
+      try{voice=audio.register(owner,id,{asset:recordings.loader(drill.asset,drill.revision),point,gain:drill.gain,r:2,R:32,send:1,priority:0,mix:{role:'player'}})}catch{}
+      // Without its recording the press works in silence.
+      voice?.ready.catch(()=>{})
+    }
     undo.push(()=>voice?.dispose())
     let mounted:string|undefined,travel=0,phase=0
     const selected=()=>{
@@ -218,7 +226,7 @@ function setup(ctx:Context){
     }))
     undo.push(()=>undoHands?.())
     draw();emit({type:'ready',id})
-    return {unit,base,point,voice,draw,scene,events,evidence,selected,output,get mounted(){return mounted}}
+    return {unit,base,point,listen,get voice(){return voice},draw,scene,events,evidence,selected,output,get mounted(){return mounted}}
   }
   function reset(){
     pending?.abort();pending=undefined;room=undefined;current=undefined;failed=false
@@ -306,6 +314,7 @@ function setup(ctx:Context){
   function update({dt,elapsed}:Frame){
     held(elapsed)
     if(ctx.rooms.active&&!room)mount(ctx.rooms.active)
+    current?.listen()
     if(current&&room===ctx.rooms.active)current.draw(dt)
   }
   return {service,update,save:()=>({...state})}

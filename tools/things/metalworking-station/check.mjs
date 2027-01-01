@@ -55,6 +55,7 @@ async function run(root){
         d.openPlan({owner:'web-browser-and-sites',id:product,revision:1})?.advance(0);remove()
         if(d.read('player',product)!=='known')throw Error('Unread plan')
       }
+      station.listen()
       // The speaker is off after a reload, so nothing has been fetched to wait for.
       if(!reload&&await station.voice?.ready.then(()=>true,()=>false)!==true)throw Error('Press recording')
       s.cues=[];s.effects=[]

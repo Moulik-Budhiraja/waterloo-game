@@ -160,7 +160,8 @@ await withViewBuild(out,async root=>{
       await run('O',game=>shortMove(game,save))
       await run('P',async game=>{
         await views(game.page,'P')
-        await analysis(game,root,release.manifest.deliveries,out,save,enable)
+        // A reviewed recording loads with its item, which measures it.
+        await analysis(game,root,release.manifest.deliveries.filter(d=>core.includes(d.path)),out,save,enable)
       })
       await run('P',game=>contacts(game,save))
       return
