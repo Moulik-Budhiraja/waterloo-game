@@ -96,8 +96,10 @@ export class Ledger{
     for(const r of journal){
       integer(r.sequence,this.sequence+1)
       this.sequence=r.sequence-1
-      const result=this.post(r.request,()=>true)
-      requireValid(!result.duplicate&&canonical(result.receipt)===canonical(r))
+      const result=this.post(r.request,()=>true),{date}=result.receipt
+      // The instant decides the date. Some browsers wrote it month first, and
+      // that must not cost anybody their wallet.
+      requireValid(!result.duplicate&&typeof r.date==='string'&&canonical(result.receipt)===canonical({...r,date}))
       if(r.request.kind==='open'){
         const {id,cents}=r.request.input,p=checkpoints.get(id)
         if(p){

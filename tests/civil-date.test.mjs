@@ -39,3 +39,17 @@ test('a wallet and a bank day still hold in a browser that writes Canadian dates
     assert.equal(nextDay(dateOf(instant)),next)
   }finally{Object.defineProperty(prototype,'format',plain)}
 })
+
+test('a wallet whose dates were written month first loads, with its dates put right',()=>{
+  const instant=at('2026-12-31T23:30:00-05:00'),ledger=new Ledger()
+  for(const [i,[id,cents]] of [[capital,0],[account('player','cash','purse'),4000]].entries())
+    ledger.post({kind:'open',input:{producer:'start',serial:i+1,actor:'player',reason:'opening',place:'home',instant,id,cents}},()=>true)
+  const saved=ledger.save(),old=structuredClone(saved)
+  for(const r of old.journal)r.date='12/31/2026'
+  assert.deepEqual(new Ledger(old).save(),saved)
+  // Everything else about a receipt still has to match.
+  for(const spoil of [r=>delete r.date,r=>r.entries[0].after++,r=>r.request.input.cents++]){
+    const bad=structuredClone(old);spoil(bad.journal.at(-1))
+    assert.throws(()=>new Ledger(bad),/invalid/,String(spoil))
+  }
+})
