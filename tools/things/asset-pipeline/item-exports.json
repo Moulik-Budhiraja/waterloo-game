@@ -26,6 +26,7 @@
   "kitchenware-and-pantry/support.py": {"single":"support"},
   "laser-cutting-and-cnc/acrylic.py": {"single":"acrylic"},
   "laser-cutting-and-cnc/routers.py": {"single":"chip"},
+  "lawn-grass-system/blade.py": {"single":"blade"},
   "makerspace-equipment/bench.py": {"sedra":"bench"},
   "melee-punching/hands.py": {"single":"fists"},
   "metalworking-station/press.py": {"pse":"press"},

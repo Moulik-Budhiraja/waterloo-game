@@ -125,6 +125,7 @@ import {probes as bicycleProbes} from './things/bicycle-riding/thing.ts'
 import {installCycles} from './cycles.ts'
 import {neighbours} from './neighbours.ts'
 import {meadow} from './grass.ts'
+import {grassQA} from './things/lawn-grass-system/thing.ts'
 import {lake} from './things/wind-field/water.ts'
 import {mapWalls} from './things/wind-field/walls.ts'
 import {advanceWind} from './things/wind-field/motion.ts'
@@ -1750,6 +1751,7 @@ async function start(){
     get groundQA(){return groundQA.get(ground)},
     get terrainQA(){return terrainQA.get(ground)},
     get groundFeel(){return groundFeelQA(city)},
+    get grassQA(){return grassQA(city)},
     get moonQA(){return moonQA.get(gfx)},
     get skyQA(){return skyQA(gfx)},
     get fogQA(){return fogQA(gfx)},
