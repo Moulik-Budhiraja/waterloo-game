@@ -15,11 +15,11 @@ export const read=file=>parse(fs.readFileSync(join(base,file)))
 export function pages(root,version,keys,check=false){
  return packPages(join(root,'public'),version,keys,check)
 }
-export function packPages(out,version,keys,check=false){
- const dir=join(out,directory),manifest=JSON.parse(fs.readFileSync(join(dir,'manifest.json')))
+export function packPages(out,version,keys,check=false,from=out){
+ const dir=join(from,directory),manifest=JSON.parse(fs.readFileSync(join(dir,'manifest.json')))
  assert(/^[a-f0-9]{64}$/.test(version))
  const refs=new Map(manifest.cells.map(c=>[c.x+'_'+c.z,c]))
- const path=join(dir,'pages')
+ const path=join(out,directory,'pages')
  if(!check)fs.mkdirSync(path,{recursive:true})
  for(const key of new Set([...keys,...refs.keys()])){
   assert(/^-?\d+_-?\d+$/.test(key))

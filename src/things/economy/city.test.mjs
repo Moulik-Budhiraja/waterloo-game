@@ -173,13 +173,26 @@ test('the last pack slot buys one car-share key and full-pack access reuses it',
   assert.deepEqual(card.place,{parent:pack,slot:'main'})
   assert.ok(inv.access('player',card.id,member,'drive',{minute:10}).physical)
 
-  assert.equal(city.access(other,true,[]),false)
-  assert.equal(city.data.cash,33)
-  assert.deepEqual(inv.keysFor(other),[])
   assert.ok(city.access(member,true,[]))
   assert.equal(city.data.cash,33)
   assert.deepEqual(city.data.keys,[member])
   assert.deepEqual(inv.keysFor(member).map(k=>k.id),[card.id])
+  // Another car goes on the same card, so it needs no more room.
+  assert.ok(city.access(other,true,[]))
+  assert.equal(city.data.cash,21)
+  assert.equal(inv.get(pack).loads.main.slots,0)
+  const [both]=inv.keysFor(other)
+  assert.deepEqual(inv.keysFor(member).map(k=>k.id),[both.id])
+  for(const lock of [member,other])assert.ok(inv.access('player',both.id,lock,'drive',{minute:10}).physical)
+})
+test('a pack full of other things refuses a first car-share card without a charge',()=>{
+  const {city,inv}=world(),pack=itemId('city-property','pack')
+  inv.register('supplies',1,{units:Array.from({length:12},(_,i)=>({
+    key:String(i),owner:'player',place:{parent:pack,slot:'main'},def:{kind:'notebook',mass:100,size:[150,100,10]}
+  }))})
+  for(const pay of [true,false])assert.equal(city.access('lot/5',pay,[]),false)
+  assert.equal(city.data.cash,45)
+  assert.deepEqual([city.data.keys,city.data.taken,inv.keysFor('lot/5')],[[],[],[]])
 })
 for(const fine of [10,50])test(`first restitution checkpoint restores reports for a $${fine} fine`,()=>{
   const {city,db}=world()
