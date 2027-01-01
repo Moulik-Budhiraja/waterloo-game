@@ -71,6 +71,9 @@ test('an old compressed copy beside a new original is never kept for good',async
   put(root,name+'.gz',gzipSync('new'))
   const fixed=await ask(name,{encoding:'gzip',tag:reply.tag})
   assert.deepEqual([fixed.status,fixed.text,fixed.cache],[200,'new',forever])
+  put(root,name+'.br','damaged')
+  const damaged=await ask(name,{encoding:'br'})
+  assert.deepEqual([damaged.status,damaged.text,damaged.cache],[200,'damaged','no-cache'])
 })
 
 test('a deploy under the running server resends only what changed, and a rollback is exact',async t=>{

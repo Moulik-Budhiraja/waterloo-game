@@ -16,6 +16,7 @@ const host=process.argv.includes('--tailnet')
   :process.env.HOST||'127.0.0.1'
 if(!host)throw Error('No Tailscale interface')
 const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.woff2':'font/woff2','.txt':'text/plain','.glb':'model/gltf-binary','.bin':'application/octet-stream','.ogg':'audio/ogg','.mp3':'audio/mpeg'}
+const accepts=(req,name)=>new RegExp('\\b'+name+'\\b(?!\\s*;\\s*q=0(?:\\.0*)?\\s*(?:,|$))').test(req.headers['accept-encoding']||'')
 const decode={br:promisify(brotliDecompress),gzip:promisify(gunzip)}
 // The digest of what a browser ends up with once it has decoded a file. Taken
 // from the very bytes being sent, so a stale .gz beside a new original cannot
@@ -27,7 +28,9 @@ async function inspect(file,handle,s,encoding){
   const known=digests.get(file)
   if(known?.id===id)return {digest:known.digest}
   const bytes=await handle.readFile()
-  const digest=createHash('sha256').update(encoding?await decode[encoding](bytes):bytes).digest('hex')
+  // A copy that does not decode is sent as it is, under a digest no URL will name.
+  const plain=encoding?await decode[encoding](bytes).catch(()=>bytes):bytes
+  const digest=createHash('sha256').update(plain).digest('hex')
   // Two writes within one clock tick look alike. Only trust a file that has settled.
   if(Date.now()-Number(s.ctimeNs/1000000n)>2000)digests.set(file,{id,digest})
   return {digest,bytes}
@@ -47,8 +50,8 @@ const server=http.createServer(async(req,res)=>{
     if(path==='/')path='/index.html'
     const file=resolve(root,'.'+path),ext=extname(file)
     if(!file.startsWith(root)||path.includes('..')||!types[ext])return fail(404)
-    const br=/\bbr\b/.test(req.headers['accept-encoding']||'')&&statSync(file+'.br',{throwIfNoEntry:false})?.isFile()
-    const gzip=/\bgzip\b/.test(req.headers['accept-encoding']||'')&&statSync(file+'.gz',{throwIfNoEntry:false})?.isFile()
+    const br=accepts(req,'br')&&statSync(file+'.br',{throwIfNoEntry:false})?.isFile()
+    const gzip=accepts(req,'gzip')&&statSync(file+'.gz',{throwIfNoEntry:false})?.isFile()
     const encoding=br?'br':gzip?'gzip':'',use=br?file+'.br':gzip?file+'.gz':file
     // One handle for the whole reply: what is measured is what is sent, even if a deploy lands halfway.
     const handle=await open(use).catch(()=>null)
@@ -68,7 +71,7 @@ const server=http.createServer(async(req,res)=>{
       res.setHeader('Referrer-Policy','no-referrer')
       res.setHeader('Vary','Accept-Encoding')
       res.setHeader('ETag',etag)
-      if(req.headers['if-none-match']===etag)return fail(304)
+      if(req.headers['if-none-match']?.split(',').some(tag=>tag.trim().replace('W/','')===etag))return fail(304)
       if(encoding)res.setHeader('Content-Encoding',encoding)
       res.setHeader('Content-Length',bytes?.length??Number(s.size))
       res.setHeader('Content-Type',types[ext])
