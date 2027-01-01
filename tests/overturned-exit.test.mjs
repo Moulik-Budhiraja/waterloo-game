@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {Euler} from 'three'
 import {driver} from './overturned.mjs'
 import {lengths,widths} from '../src/road-contact.ts'
 
@@ -70,6 +71,11 @@ test('an overturned car on a narrow deck never puts the driver on the road below
   s.tip(180)
   assert(s.climbOut())
   free(s,6)
+  // Nor down a drop of one metre beside it.
+  const ledge=driver(0,x=>Math.abs(x)<1.35?1:0)
+  ledge.tip(180)
+  assert(ledge.climbOut())
+  free(ledge,1)
   // The same car resting on a surface the walking map does not know.
   const lost=driver(0)
   lost.tip(180)
@@ -150,6 +156,73 @@ test('leaving wins over a held A or D',()=>{
   sliding.frame()
   assert.equal(sliding.drive.brakeBeforeExit,true)
   assert.equal(sliding.climbOut(),false)
+})
+
+// How far the shell reaches to one side of the car, in the world.
+function reach(s,side){
+  const {half,len,top}=s.car.parking,e=s.car.matrix.elements;let most=-Infinity
+  for(const i of [-half,half])for(const j of [0,top])for(const k of [-len,len])
+    most=Math.max(most,side*(e[0]*i+e[4]*j+e[8]*k+e[12]))
+  return most
+}
+for(const body of [0,1,2,3])test(`the driver of car ${body} never comes out through a wall beside or under its shell`,()=>{
+  for(const roll of [0,90,-90,180])for(const side of [-1,1])for(const gap of [.05,.6]){
+    const s=driver(body),name=[roll,side,gap]+''
+    s.tip(roll)
+    const at=reach(s,side)+gap
+    s.physics.outdoor.box(side*(at+.025),0,.05,14,0,0,3)
+    assert(s.climbOut(),name+': exit refused')
+    free(s)
+    assert(s.player.x*side<at,name+': came out through the wall')
+  }
+  // Held against a wall, then against one low enough for the roof to lean over it.
+  for(const [gap,height,roll] of [[.3,3,90],[.15,1.1,90],[.3,1.1,180]]){
+    const s=lean(body,gap,height,roll),name=[gap,height,roll]+''
+    const wall=Math.min(...[...s.physics.outdoor.grid.cells.values()].flat().map(w=>Math.min(w.a[0],w.b[0])))
+    assert(s.up()>.02&&s.up()<.98,name+': does not lean, '+s.up())
+    if(height<2)assert(reach(s,1)>wall,name+': the roof is not over the wall')
+    assert(s.climbOut(),name+': exit refused')
+    assert(s.player.x<wall,name+': came out through the wall')
+  }
+})
+
+// The ground tips up under a braked car, toward `from` degrees off its nose.
+function slope(body,degrees,from){
+  const x=Math.sin(from*Math.PI/180),z=Math.cos(from*Math.PI/180),most=Math.tan(degrees*Math.PI/180)
+  let k=0
+  const s=driver(body,(u,v)=>(u*x+v*z)*k)
+  for(let i=0;i<120;i++){k=Math.min(most,most*i/100);s.frame({jump:true})}
+  return s
+}
+// One that still slides has to stop first. Its driver brakes and presses E again.
+function leaves(s,name){
+  for(let i=0;i<4;i++){
+    if(s.climbOut()){
+      const {x,y,z}=s.player
+      assert(Math.abs(y-s.physics.height(x,z))<.02,name+': feet off the ground')
+      assert(s.gap()>-.04,name+': inside the shell')
+      assert(s.walkOff()>1,name+': cannot walk')
+      return
+    }
+    for(let j=0;j<60;j++)s.frame({jump:true})
+  }
+  assert.fail(name+': exit refused')
+}
+for(const body of [0,1,2,3])test(`the driver of car ${body} can leave it on a steep slope, whichever way it points or lies`,()=>{
+  for(const from of [0,45,90,180,270])for(const degrees of [12,24,34]){
+    const s=slope(body,degrees,from),tilt=Math.acos(s.up())*180/Math.PI
+    assert(tilt>degrees-4,'tilt '+tilt)
+    // It is on its wheels, so the door comes first.
+    if(!from){const l=s.drive.landing();assert.equal(l.climb,false);assert.equal(l.v,.16)}
+    leaves(s,degrees+' degrees from '+from)
+  }
+  for(const from of [0,90])for(const [roll,pitch] of [[90,30],[-90,-30],[180,0],[60,45]]){
+    const s=slope(body,20,from),b=s.solid()
+    b.q.setFromEuler(new Euler(pitch*Math.PI/180,0,roll*Math.PI/180,'YXZ'));b.p.y+=2.4
+    s.bodies.wake(b.handle)
+    for(let i=0;i<200;i++)s.frame({jump:true})
+    leaves(s,[from,roll,pitch]+'')
+  }
 })
 
 test('no foothold is behind a thin wall, over missing ground or on another storey',()=>{

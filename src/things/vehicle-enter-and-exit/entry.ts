@@ -9,7 +9,7 @@ import {exitClock,clearSweep} from './exit.ts'
 import {residents} from './residents.ts'
 import {ref,literal} from '../localized-text-system/index.ts'
 import {widths,roofs} from '../../road-contact.ts'
-import {overturned,upperDoor} from '../../driving.ts'
+import {upperDoor} from '../../driving.ts'
 import {Vector3} from 'three'
 import {local,smooth,wrap} from '../../geo.ts'
 import {reach} from '../../gestures.ts'
@@ -57,7 +57,7 @@ export class Entry{
   presentExit(){
     this.doorFrame++
     const e=this.door
-    if(!e||!this.exit&&!e.fit||e.fraction<=0||overturned(e.car,this.ctx.physics)||this.exit?.landing.climb)return
+    if(!e||!this.exit&&!e.fit||e.fraction<=0||this.exit?.landing.climb)return
     const {car:c,sign}=e,{physics}=this.ctx,a=1.14*e.fraction
     const x=sign*widths[e.fit?.body??c.body],z=e.rear?.18:-.92,slide=e.slide?e.fraction:0
     this.leaf=physics.vehicles.line(local(c.x,c.z,c.a,x+sign*(e.slide?.14:0),z+slide),
@@ -90,12 +90,12 @@ export class Entry{
     const rear=seat.passage.startsWith('rear-'),fit=this.fixture?.car===car?this.fixture.f:this.installed.get(car)?.fit
     const near=seat.passage.endsWith('-left')?-1:1,generation=unit.generation
     // Climb out of the door that faces the sky when the near one is on the ground.
-    for(const sign of upperDoor(car)===-near?[-near,near]:[near,-near]){
+    for(const climb of city.drive.ways(car))for(const sign of upperDoor(car)===-near?[-near,near]:[near,-near]){
       const across=sign!==near,passage=(rear?'rear-':'front-')+(sign<0?'left':'right')
       const free=()=>!across||!this.service.manifest(id).occupants.some(o=>o.passage===passage)
       const slide=!!(rear&&fit?.slide&&sign<0)
       const landing=city.drive.landing(sign,car,rear?.86:0,slide,p.standY,undefined,
-        l=>!cabins.stepOccupied(city,car,l,rear?.86:0))
+        l=>!cabins.stepOccupied(city,car,l,rear?.86:0),[climb])
       const grip=this.socket(car,handle,'handle-'+passage),root=this.socket(car,handle,'actor-'+seat.passage)
       if(!landing||!grip||!root)continue
       const valid=()=>{
@@ -342,7 +342,7 @@ export class Entry{
     const place=(fixture?.layout??binding?.layout??row).places.find(s=>s.passage===passage),door=row.passages.find(d=>d.key===passage.replace('rear-','front-'))
     if(!place||!door)return
     const slide=!!(rear&&sign<0&&fit?.slide)
-    const landing=city.drive.landing(sign,car,rear?.86:0,slide,p.standY)
+    const landing=city.drive.landing(sign,car,rear?.86:0,slide,p.standY,undefined,undefined,[false])
     if(!landing||!clearSweep(physics,car,sign,landing.v,rear,slide))return
     const socket=this.socket(car,handle,'handle-'+passage),seat=this.socket(car,handle,'actor-'+passage)
     if(!socket||!seat)return
