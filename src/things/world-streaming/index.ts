@@ -76,7 +76,7 @@ function pool(limit:number){
 function safely(fn:()=>void){try{fn()}catch(e){console.error(e)}}
 function dispose(e:Entry){for(const b of [...e.batches.values()].reverse())safely(()=>b.dispose());e.batches.clear()}
 async function read(url:string,signal:AbortSignal){
-  const r=await fetch(root+url,{cache:'no-cache',signal:AbortSignal.any([signal,AbortSignal.timeout(45000)])})
+  const r=await fetch(root+url,{signal:AbortSignal.any([signal,AbortSignal.timeout(45000)])})
   if(!r.ok)throw Error(url+' HTTP '+r.status)
   return r.arrayBuffer()
 }
