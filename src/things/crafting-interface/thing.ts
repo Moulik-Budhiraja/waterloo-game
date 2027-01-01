@@ -6,7 +6,7 @@ import type {Materials} from '../crafting-materials/index.ts'
 import type {Residents} from '../resident-model/index.ts'
 import type {Ui,Item} from '../ui-framework/index.ts'
 import {catalogue,publications,type Change,type Snapshot,type Subpage} from './index.ts'
-import {bill,reason,type Words} from './bill.ts'
+import {bill,reason,tally,type Words} from './bill.ts'
 import {graphics} from '../material-library/bridge.ts'
 import {modelKey} from './model.ts'
 import {inspection} from './preview.ts'
@@ -167,7 +167,7 @@ function setup(ctx:Context){
         section=r.section
         items.push({id:'section-'+section,type:'heading',label:section==='Seen'?copy('crafting-interface.menu.seen'):section==='Ready'?copy('crafting-interface.menu.ready'):copy('crafting-interface.menu.missing')})
       }
-      items.push({id:rowId(r.key),label:r.name+(r.methods.length?'\n'+r.ready+' / '+r.methods.length+copy(r.ready===1?'crafting-interface.menu.single':'crafting-interface.menu.count'):''),
+      items.push({id:rowId(r.key),label:r.name+(r.methods.length?'\n'+tally(r.ready,r.methods.length,t):''),
         command:()=>{choose(r.key);paint('selection',r.methods.length?methodId(r.methods.find(p=>p.route===method)?.route??r.methods[0].route):rowId(r.key))}})
     }
     if(!rows.length)items.push({id:'empty',type:'text',label:copy('crafting-interface.menu.empty')})

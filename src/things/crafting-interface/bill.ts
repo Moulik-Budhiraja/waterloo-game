@@ -36,6 +36,9 @@ export function reason(code:string|undefined,t:Words){
   if(!code)return words('crafting-interface.menu.ready')
   return Object.hasOwn(reasons,code)?words(reasons[code]):code.replaceAll('-',' ')
 }
+// French counts nought in the singular: « 0 / 2 prêt ».
+export const tally=(ready:number,total:number,t:Words)=>
+  ready+' / '+total+wordsFor(t)(ready<2?'crafting-interface.menu.single':'crafting-interface.menu.count')
 
 function limits(slot:Slot,t:Words){
   return Object.entries(slot.require).map(([k,v])=>{
