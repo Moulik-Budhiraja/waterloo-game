@@ -200,6 +200,33 @@ test('a sky, pin or report chosen after an accepted preview leaves the night as 
   }
 })
 
+test('a second preview leaves the night before it as it fell',t=>{
+  const [from,to]=night('2027-04-28'),next=to+hour/6
+  const clear=w=>{w.w.choice={sky:'Clear'}},dry=w=>w.env.replacePins('test',{precipitation:'none'})
+  const plain=world(t,23,from)
+  plain.skip(to)
+  const fell=plain.read().snowDepthM
+  assert.ok(fell>.03)
+  for(const change of [clear,dry])for(const taken of [true,false]){
+    // Nothing is published between accepting the night and the next preview.
+    const s=world(t,23,from),played=world(t,23,from)
+    s.project(to);s.skip(to);s.project(next)
+    change(s);s.env.refresh()
+    if(taken)s.skip(next)
+    else s.project()
+    s.clock.step(.05);s.env.refresh();s.frozen.update()
+    played.skip(to);change(played);played.env.refresh()
+    if(taken)played.skip(next)
+    played.clock.step(.05);played.env.refresh();played.frozen.update()
+    const label=(change===clear?'clear':'dry')+(taken?', accepted':', back to now')
+    assert.ok(played.read().snowDepthM>.02,label)
+    const snow=s.read().snowDepthM,real=played.read().snowDepthM
+    // A sky picked during a preview acts from the previewed time, so the ten
+    // minutes before it may still thaw less. The night itself must stay.
+    assert.ok(taken?snow>real-.002&&snow<fell+.002:Math.abs(snow-real)<.002,label+': '+snow+', fell '+real)
+  }
+})
+
 test('a shift that grows by a frame at a time keeps only its finished hours',async()=>{
   setFlagsFromString('--expose-gc')
   const collect=runInNewContext('gc'),snowing=instant=>({precipitation:'snow',celsius:-3,wetness:0,snowDepthM:0,instant})

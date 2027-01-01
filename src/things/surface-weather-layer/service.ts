@@ -234,8 +234,9 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:((p:Point)=>I
     }
     const live=city.instant===committed()
     // The clock has reached a previewed instant. Its night already fell, under
-    // the sky and pins of that moment. A later choice must not rewrite it.
-    if(live&&active!==history&&prior.instant>history.instant&&prior.instant<=city.instant){
+    // the sky and pins of that moment. A later choice must not rewrite it, even
+    // one made while another preview is already showing.
+    if(active!==history&&prior.instant>history.instant&&prior.instant<=committed()){
       history=active;solids=snow
     }
     const from=history.instant
