@@ -5,6 +5,7 @@ import {create,recipe,definition,decode} from './state.ts'
 import {retail,type Front} from './retail.ts'
 import {action,adapter} from '../interaction-arbitration/live.ts'
 import type {createResolver} from '../interaction-arbitration/index.ts'
+import {fixed} from '../localized-text-system/screen.ts'
 
 // Loopback contract insert. There is no live Stock, ColdCases or Checkout
 // owner yet. Use an independent Inventory and Economy sharing one test store.
@@ -118,7 +119,7 @@ export function branchLab(ctx:Context){
    if(!test||ctx.rooms.active?.l.b.id!==39606058)return []
    const room=ctx.rooms.active,[x,z]=room.world(5.118,7.911),p=ctx.player
    const distance=Math.hypot(p.x-x,p.y+1.374-room.y-1.06,p.z-z)
-   return [action('insert-6','pickup','Pick up pop',245,()=>test?.pick('player',distance),{continuation:true})]
+   return [action('insert-6','pickup',fixed('interaction.prompt.pick-up-pop'),245,()=>test?.pick('player',distance),{continuation:true})]
   },()=>{}))
   return test.read()
  },stop,get current(){return test}}

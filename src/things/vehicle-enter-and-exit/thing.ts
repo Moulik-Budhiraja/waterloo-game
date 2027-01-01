@@ -1,4 +1,5 @@
-import {ref,literal} from '../localized-text-system/index.ts'
+import {ref} from '../localized-text-system/index.ts'
+import {fixed} from '../localized-text-system/screen.ts'
 import type {Thing} from '../feature-modules/index.ts'
 import type {createResolver,Handle} from '../interaction-arbitration/index.ts'
 import {action,space,type Action} from '../interaction-arbitration/live.ts'
@@ -30,8 +31,8 @@ export default {
         city.drive.nearby(player,undefined,car=>{
           const rear=service.preview(car,true),front=service.preview(car),q=front??rear
           if(!q)return
-          const label=q.unsupported?service.words('Missing step','Marche manquante'):q.sign<0?service.words('Get in as driver','Prendre le volant'):service.words('Get in as passenger','Monter côté passager')
-          const offer:Branch=action(q.key,'enter',ref('interaction.action.original',{action:literal(rear?label+service.words(' · Hold for rear',' · Maintenir pour l’arrière'):label)}),180,()=>front&&!front.unsupported?city.vehicle(car,front):city.notify(ref('cabins.notice.stop-where-there-is-room-by-a-door',{})),{
+          const label=ref(q.unsupported?'interaction.prompt.no-step':q.sign<0?'interaction.prompt.drive':'interaction.prompt.ride',{rear:rear?'hold':'none'})
+          const offer:Branch=action(q.key,'enter',label,180,()=>front&&!front.unsupported?city.vehicle(car,front):city.notify(ref('cabins.notice.stop-where-there-is-room-by-a-door',{})),{
             generation:q.generation,revision:[q.revision,q.sign,q.locked,rear?.id,rear?.locked].join('/'),intent:'enter',context:{owner:'transport',target:q.key},
             policy:{duration:.35,on:'crossing',tap:true},space:{...space(car,2.41,.54,1,.484,q.grip),path:[{...q.landing,y:q.landing.y+1.374}]}})
           if(rear)offer.rear=()=>city.vehicle(car,rear)
@@ -45,7 +46,7 @@ export default {
         const rear=selected?.rear
         selected=undefined
         if(rear){h.report('finish');rear();controls.afterAction?.();return}
-        city.notify(ref('interaction.action.original',{action:literal(service.words('No rear seat','Aucune place arrière'))}))
+        city.notify(fixed('interaction.prompt.no-rear-seat'))
         h.report('miss','no rear seat');h.report('finish')
       },
       release(h:Handle,_,tap){

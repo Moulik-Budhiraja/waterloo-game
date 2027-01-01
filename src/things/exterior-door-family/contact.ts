@@ -7,9 +7,8 @@ import type {DoorHandling} from '../door-handling/thing.ts'
 import type {Layer} from '../character-animation/layers.ts'
 import type {PlayerActivity} from '../player-activity-state/index.ts'
 import {project,type Handle,type InteractionArbitration,type Offer,type View} from '../interaction-arbitration/index.ts'
-import {ref} from '../localized-text-system/index.ts'
+import {action} from '../localized-text-system/controls.ts'
 import {clamp} from '../../geo.ts'
-import {verbatim} from '../localized-text-system/city.ts'
 import {id,point,type Socket} from './fit.ts'
 import type {Mechanism,Pose} from './mechanism.ts'
 import type {Bodies} from './bodies.ts'
@@ -146,10 +145,12 @@ export function contacts(ctx:Context,live:()=>Live[],note:Note){
           const fit=choose(reachContext(ctx,leaf,socket),leaf,v,plate)
           if(!fit)continue
           const {choice,aim}=fit
-          const label=lock||socket.part==='key'?'Turn lock':reader?'Tap card':socket.part==='release'?'Release':
-            socket.part==='grip'?'Lift':socket.part==='handle'?'Pull':fixed?'Press':p.m.track?'Slide':choice.pull?'Pull':'Push'
-          const offer:Offer={id:p.m.key+'/'+socket.id,slot:'interact',intent:'interact',verb:label,label,
-            text:ref('interaction.action.original',{action:verbatim(label)}),kind:lock?'lock':'grip',
+          const words=action(lock||socket.part==='key'?'interaction.prompt.turn-lock':reader?'interaction.prompt.tap-card':
+            socket.part==='release'?'interaction.prompt.unlatch':socket.part==='grip'?'interaction.prompt.lift':
+            socket.part==='handle'?'interaction.prompt.pull':fixed?'interaction.prompt.press':p.m.track?'interaction.prompt.slide':
+            choice.pull?'interaction.prompt.pull':'interaction.prompt.push')
+          const offer:Offer={id:p.m.key+'/'+socket.id,slot:'interact',intent:'interact',verb:words.label,...words,
+            kind:lock?'lock':'grip',
             priority:160,revision:p.revision,generation:bank.generation,layer:v.layer,
             context:{owner:id,target:p.m.key,hands:1,movement:'free'},directOnly:lock||reader||socket.part==='key',
             space:{aim,base:{x:aim.x,y:bank.frame.y,z:aim.z},reach:1.2,allowance:.30,radius:lock?.02:plate?.076:reader?.045:fixed?.04:.055},

@@ -5,6 +5,7 @@ import type {Context} from '../feature-modules/index.ts'
 import {action,space} from '../interaction-arbitration/live.ts'
 import type {Handle} from '../interaction-arbitration/index.ts'
 import {clear} from '../interaction-arbitration/geometry.ts'
+import {fixed} from '../localized-text-system/screen.ts'
 import {occupied} from '../door-handling/hand.ts'
 import {route13} from '../../terminal-plan.ts'
 import {local} from '../../geo.ts'
@@ -63,8 +64,9 @@ export function bindCabin(ctx:Context,get:()=>Coach|undefined){
         const dir=aim.clone().sub(new Vector3(v.lens.x,v.lens.y,v.lens.z)).normalize()
         if(!v.touch&&dir.dot(new Vector3(v.ray.x,v.ray.y,v.ray.z))<Math.cos(.2)||!reachable(c,t))return []
         const sensor=t.key==='sensor'
-        const label=sensor?'Hold hand at sensor':t.key==='exit'?'Press exit strip':t.key==='grip'?
-          c.passengers.read().grips.includes(player)?'Release rail':'Hold rail':t.key==='cord'?'Pull cord':t.key==='strip'?'Press strip':'Press stop button'
+        const label=fixed(sensor?'interaction.prompt.bus-sensor':t.key==='exit'?'interaction.prompt.bus-exit':t.key==='grip'?
+          c.passengers.read().grips.includes(player)?'interaction.prompt.bus-release':'interaction.prompt.bus-hold':
+          t.key==='cord'?'interaction.prompt.bus-cord':t.key==='strip'?'interaction.prompt.bus-strip':'interaction.prompt.bus-stop')
         return [action(String(i),t.key,label,241,()=>false,{intent:'use',context:{owner:'life'},space:space({...aim,y:p.y},1.25,.3,0,.09,aim),
           continuation:!!ctx.city.life.seat,policy:sensor?{duration:2.2,on:'crossing'}:undefined})]
       })

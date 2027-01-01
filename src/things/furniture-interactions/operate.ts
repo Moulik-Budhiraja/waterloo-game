@@ -1,5 +1,5 @@
 import {available,sanitary,wash,waiting,stains} from './water.ts'
-import {original as labelText} from '../localized-text-system/controls.ts'
+import {fixed,type StaticKey} from '../localized-text-system/screen.ts'
 import type {Residents} from '../resident-model/index.ts'
 import type {FoodItems} from '../food-and-drink-items/index.ts'
 import {appliance} from './appliances.ts'
@@ -414,12 +414,11 @@ export function operations(ctx:Context,api:Furniture,activity:PlayerActivity,arb
       close:()=>current?.close(),cancel:()=>current?.stop('cancel'),dropVisual,busy:()=>current?.s}
   }
   const player=actor('player',ctx.player,city.life,ctx.avatar)
-  const labels=new Map<string,ReturnType<typeof labelText>>()
   const anchors=new WeakMap<Station,{fraction:number,base:ReturnType<typeof stance>}>()
   function query(v:View){
     const list:Action[]=[],r=rooms.active
     const active=player.busy()
-    if(active&&wash(active)&&active.state.on)return [action(active.key,'stop','Turn off',240,()=>player.close(),{intent:'cancel',context:{owner:'life',token:activity.read().action?.token}})]
+    if(active&&wash(active)&&active.state.on)return [action(active.key,'stop',fixed('interaction.prompt.turn-off-water'),240,()=>player.close(),{intent:'cancel',context:{owner:'life',token:activity.read().action?.token}})]
     if(!r||!city.life.permits()||city.life.seat||city.life.motion||player.busy())return list
     for(const s of stations.get(r)??[]){
       if(s.point||s.disposed||Math.hypot(s.x-v.feet.x,s.z-v.feet.z)>2.6)continue
@@ -433,11 +432,9 @@ export function operations(ctx:Context,api:Furniture,activity:PlayerActivity,arb
       const {base}=anchor
       if((base.x-v.feet.x)**2+(base.z-v.feet.z)**2>1.77**2||Math.abs(base.y-v.feet.y)>.79)continue
       const food=s.kind==='stove'||state.fraction===1?stock.food(s):undefined
-      function add(verb:string,label:string,aim=grip(s),primary=false){
+      function add(verb:string,label:StaticKey,aim=grip(s),primary=false){
         if(s.allowed&&!s.allowed('player',verb))return
-        let text=labels.get(label)
-        if(!text){text=labelText(label);labels.set(label,text)}
-        const offer=action(s.key,verb,label,160,h=>player.begin(s,verb,h),{text,intent:'use',context:{owner:'life',target:s.key,hands:wash(s)?2:1},
+        const offer=action(s.key,verb,fixed(label),160,h=>player.begin(s,verb,h),{intent:'use',context:{owner:'life',target:s.key,hands:wash(s)?2:1},
           revision:state.revision,directOnly:verb==='pickup'||!!dishes&&s.kind==='cupboard',space:{...space(base,1.77,.79,0,(verb==='pickup'||primary)?.105:.092,aim),terminal:s.wall},
           ...(primary?{slot:'primary',item:v.item}:{})})
         // A spatial primary is a target for equipment. A held bowl owns the
@@ -449,15 +446,16 @@ export function operations(ctx:Context,api:Furniture,activity:PlayerActivity,arb
         list.push(offer)
       }
       if(sanitary(s)){
-        if(available(s))add('use',s.kind==='toilet'?'Use toilet':state.on?'Turn off':s.kind==='sink'?'Wash hands':'Shower')
-      }else if(storage(s))add(state.closing?'close':'open',state.closing?'Close':'Open')
-      else add('toggle',state.on?'Turn off':'Turn on')
+        if(available(s))add('use',s.kind==='toilet'?'interaction.prompt.toilet':state.on?'interaction.prompt.turn-off-water':
+          s.kind==='sink'?'interaction.prompt.wash':'interaction.prompt.shower')
+      }else if(storage(s))add(state.closing?'close':'open',state.closing?'interaction.prompt.close':'interaction.prompt.open')
+      else add('toggle',state.on?'interaction.prompt.turn-off':'interaction.prompt.turn-on')
       if(s.kind==='stove'||state.fraction===1){
         const centre=point(s,0,1.15,s.kind==='drawer'?.26:-.035)
         if(food){
-          if(s.kind==='stove'&&state.on&&food.def.kind==='ingredient')add('cook','Cook',centre)
-          else if(food.def.kind==='meal'||s.kind!=='stove')add('pickup',food.def.kind==='meal'?'Take meal':'Take bowl',centre)
-        }else if(stock.held('player'))add('place','Place bowl',centre,true)
+          if(s.kind==='stove'&&state.on&&food.def.kind==='ingredient')add('cook','interaction.prompt.cook',centre)
+          else if(food.def.kind==='meal'||s.kind!=='stove')add('pickup',food.def.kind==='meal'?'interaction.prompt.take-meal':'interaction.prompt.take-bowl',centre)
+        }else if(stock.held('player'))add('place','interaction.prompt.place-bowl',centre,true)
       }
     }
     return list

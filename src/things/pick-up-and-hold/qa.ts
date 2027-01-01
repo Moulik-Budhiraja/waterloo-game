@@ -8,6 +8,7 @@ import {Box3,BoxGeometry,Mesh,MeshStandardMaterial,Ray,Vector3 as V} from 'three
 import type {Context} from '../feature-modules/index.ts'
 import {pairedProfile} from './carry.ts'
 import {createInventory,itemId,profiles,type Batch} from '../inventory-and-ownership/index.ts'
+import {fixed} from '../localized-text-system/screen.ts'
 import {defaults,both,type Point,type Profile} from '../held-props-and-grips/profiles.ts'
 import {space} from '../held-props-and-grips/impact.ts'
 import type {Pickup} from './index.ts'
@@ -115,7 +116,7 @@ export function fixture(ctx:Context,service:Pickup){
     }
     graph.bindUse(issuer,unit=>{if(unit===id)uses++})
     start=p.elapsed
-    remove=service.register(issuer,++gen,[{id,generation:gen,inventory:graph,issuer,profile,root,promptText:'Pick up '+kind,
+    remove=service.register(issuer,++gen,[{id,generation:gen,inventory:graph,issuer,profile,root,promptText:fixed('interaction.prompt.pick-up'),
       support:{top,kind:ground?'ground':shelf?'shelf':'table'},available:()=>allowed,revision:()=>revision,residual:side=>left&&side==="R"?0:fault,
       blocked:b=>!!panel?.intersectsBox(b),arm:(a,b,r)=>{
         if(!panel)return false
@@ -231,7 +232,7 @@ export function fixture(ctx:Context,service:Pickup){
     const mesh=ctx.city.life.hands.model('coffee').clone()
     mesh.position.set(p.x+120,p.y,p.z)
     remove=service.register(issuer,++gen,rows.map(({key})=>({id:itemId(issuer,key),root:mesh,inventory:graph,generation:gen,
-      profile:defaults[1],promptText:'Remote',support:{kind:'table',top:p.y-.072},available:()=>{throw Error('remote visit')},
+      profile:defaults[1],promptText:fixed('interaction.prompt.pick-up'),support:{kind:'table',top:p.y-.072},available:()=>{throw Error('remote visit')},
       revision:()=>1,blocked:()=>false,arm:()=>false})))
   }
   function bag(stage:boolean,calibrate=true){

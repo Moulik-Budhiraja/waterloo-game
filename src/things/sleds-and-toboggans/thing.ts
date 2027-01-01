@@ -16,6 +16,7 @@ import type {MaterialImpacts} from '../material-impact-sounds/index.ts'
 import type {AudioService} from '../audio-system/index.ts'
 import {Box3,BoxGeometry,Mesh,MeshStandardMaterial,Ray,Vector3} from 'three'
 import type {Thing,Context} from '../feature-modules/index.ts'
+import {ref} from '../localized-text-system/index.ts'
 import {obstructed} from '../pick-up-and-hold/carry.ts'
 import {registerCapture} from '../capture-harness/thing.ts'
 import {itemId,freeze,type Inventory} from '../inventory-and-ownership/index.ts'
@@ -329,7 +330,7 @@ function setup(ctx:Context){
         const gen=++generation
         remove.get(id)?.()
         const off=pickup.register(issuer,gen,[{id,generation:gen,issuer,profile:info.profile,root,
-          promptText:'Pick up '+r.form,support:{get top(){return root.position.y},kind:'ground'},revision:()=>inv.get(id)?.revision??-1,
+          promptText:ref('interaction.prompt.pick-up-sled',{form:r.form}),support:{get top(){return root.position.y},kind:'ground'},revision:()=>inv.get(id)?.revision??-1,
           available:()=>{const k=stock.get(id)?.storage;return (!k||!!sites.get(k)?.site.open())&&live.has(id)&&!drop.has(id)&&!!moving.get(id)?.canLift()},residual:()=>fault,
           blocked:b=>!!panel()?.intersectsBox(b)||obstructed(ctx,b),arm:(a,b,radius)=>{
             const box=panel()?.expandByScalar(radius)

@@ -15,6 +15,8 @@ import {traitMessages} from '../personality-traits/messages.ts'
 import {moodMessages} from '../moods-and-emotions/messages.ts'
 import {datingMessages} from '../dating-and-romance/messages.ts'
 import {gameMessages} from '../tabletop-minigames/messages.ts'
+import {classifiedsMessages} from '../classifieds-and-marketplace/messages.ts'
+import {promptMessages} from '../interaction-arbitration/messages.ts'
 import type {Profile} from './formats.ts'
 
 export type Channel='interface'|'speech'|'sound'|'display'|'help'
@@ -103,6 +105,8 @@ export const planned=(line:string)=>listed.find(k=>ridePlans[k][0]===line)??'non
 function planLine(prefix:string,locale:0|1):Pattern{
   return {select:'plan',branches:{none:prefix,...Object.fromEntries(listed.map(k=>[k,prefix+' · '+ridePlans[k][locale]]))}}
 }
+const causes=['fall','slip','injury'] as const
+const hurt=(names:string[],then:string):Pattern=>({select:'cause',branches:Object.fromEntries(causes.map((k,i)=>[k,names[i]+' · '+then]))})
 // In the order of a car's body number.
 export const carBodies=['sedan','utility','hatch','sport'] as const
 const carNames={'en-CA':['Sedan','SUV','Hatchback','Sports car'],'fr-CA':['Berline','VUS','Voiture à hayon','Voiture sport']}
@@ -136,6 +140,8 @@ export const messages=[
   ...athleticsMessages,
   ...gameMessages,
   ...emailMessages,
+  ...promptMessages,
+  ...classifiedsMessages,
   message('crafting-system.printer.quote','Printer material, inserts, cost and supports',
     {name:'literal',grams:'count',price:'cents',polymer:['pla','petg','reclaimed'],inserts:['with','without'],support:['one','none']},
     printerQuote('reclaimed',' + 20 g inserts','no supports'),printerQuote('recyclé',' + inserts 20 g','sans support')),
@@ -462,7 +468,11 @@ export const messages=[
   message("connections.line.member-car","connections · line",{value:carBodies,direction:'literal'},parkedCar('en-CA','Member'),parkedCar('fr-CA','Membre')),
   message("connections.line.car-access","connections · line",{value:carBodies,direction:'literal',amount:'price'},parkedCar('en-CA','{amount} access'),parkedCar('fr-CA','Accès à {amount}')),
   message("connections.line.value-direction-value2","connections · line",{"value":"literal","direction":"literal","value2":"literal"},"{value} · {direction} · {value2}",null),
-  message("connections.line.value-one-attempt","connections · line",{"value":"literal"},"{value} One attempt.",null),
+  message("connections.line.value-one-attempt","connections · line",{value:['stamp','none']},
+    {select:'value',branches:{stamp:'Courier stamp available. Leaving forfeits the job. One attempt.',none:'No courier stamp. Trying adds 5s. One attempt.'}},
+    {select:'value',branches:{stamp:'Timbre de messagerie disponible. Partir vous fait perdre le travail. Un seul essai.',none:'Aucun timbre de messagerie. Essayer ajoute 5 s. Un seul essai.'}}),
+  message('connections.notice.dog-bite','A dog hurt the player',{},'Dog bite','Morsure de chien'),
+  message('connections.notice.hit','Someone hurt the player',{},'Hit','Coup reçu'),
   message("connections.reply.all-right-give-me-a-minute","connections · reply",{},"All right. Give me a minute.",null),
   message("connections.reply.i-don-t-trust-you-with-this","connections · reply",{},"I don’t trust you with this.",null),
   message("connections.reply.i-need-an-untouched-order-with-a-receipt","connections · reply",{},"I need an untouched order with a receipt.",null),
@@ -491,6 +501,12 @@ export const messages=[
   message("connections.speech.frozen-cases","connections · speech · frozen cases",{},"The recovery driver needs our sealed frozen case.",null,"speech"),
   message("connections.speech.lab-report","connections · speech · lab report",{},"Trying to finish a lab report. I keep getting distracted.",null,"speech"),
   message("connections.speech.waiting","connections · speech · waiting",{},"Waiting for a friend. They should be here any minute.",null,"speech"),
+  message('custody.event.property-returned','End of a stop, and the courier job the player held',{work:['none','kept']},
+    {select:'work',branches:{none:'Property returned',kept:'Property returned · Job kept'}},
+    {select:'work',branches:{none:'Effets rendus',kept:'Effets rendus · Travail conservé'}}),
+  message('custody.event.message-reassigned','End of a stop that lost the courier job',{fee:'price'},
+    'Property returned · {fee} message reassigned','Effets rendus · Message de {fee} confié à quelqu’un d’autre'),
+  // Saved by older versions.
   message("custody.event.property-returned-amount","custody · event",{"amount":"literal"},"Property returned{amount}",null),
   message("device-market.event.bought-item","device-market · event",{"item":"literal"},"Bought {item}",null),
   message("device-market.inbox.item-amount-meet-at-place","device-market · inbox",{"item":"literal","amount":"price","place":"literal"},"{item} · {amount} · Meet at {place}",null),
@@ -606,7 +622,9 @@ export const messages=[
   message("recovery.event.health-services-ticket-next","recovery · event",{"next":"literal"},"Health Services · Ticket {next}",null),
   message("recovery.event.name-called-for-help-for-name1","recovery · event",{"name":"literal","name1":"literal"},"{name} called for help for {name1}",null),
   message("recovery.hint.cause-walk-slowly-phone-recovery","recovery · hint",{"cause":"literal"},"{cause} · Walk slowly · Phone → Recovery",null),
-  message("recovery.hint.next-value-phone-recovery","recovery · hint",{"next":"literal","value":"literal"},"{next}{value} · Phone → Recovery",null),
+  message("recovery.hint.next-value-phone-recovery","recovery · hint",{next:"literal",value:["ahead","turn"]},
+    {select:'value',branches:{ahead:'{next} · One ahead · Phone → Recovery',turn:'{next} · Your turn · Phone → Recovery'}},
+    {select:'value',branches:{ahead:'{next} · Une personne avant vous · Téléphone → Rétablissement',turn:'{next} · À votre tour · Téléphone → Rétablissement'}}),
   message("recovery.hint.rested-value-min-left","recovery · hint",{"value":"literal"},"Rested · {value} min left",null),
   message("recovery.line.resume-biryani-shift","recovery · line",{},"Sign back in at the biryani till to resume your shift.","Pointez de nouveau à la caisse du biryani pour reprendre votre quart de travail."),
   message("recovery.line.biryani-shift-sign-in-before-14-15","recovery · line",{},"Biryani shift · Sign in before 14:15",null),
@@ -620,7 +638,12 @@ export const messages=[
   message("recovery.line.phone-unavailable","recovery · line",{},"Phone unavailable",null),
   message("recovery.line.return-to-reception","recovery · line",{},"Return to reception",null),
   message("recovery.line.slow-pace-value-min-of-rest-left","recovery · line",{"value":"literal"},"Slow pace · {value} min of rest left",null),
-  message("recovery.line.ticket-ticket-value-time","recovery · line",{"ticket":"literal","value":"literal","time":"literal"},"Ticket {ticket} · {value} · {time}",null),
+  message("recovery.line.ticket-ticket-value-time","recovery · line",{ticket:"literal",value:["ahead","turn"],time:"literal"},
+    {select:'value',branches:{ahead:'Ticket {ticket} · One ahead · {time}',turn:'Ticket {ticket} · Your turn · {time}'}},null),
+  message('recovery.line.rest-left','Rest that the player can skip',{count:'count'},'{count} min of optional rest left','Encore {count} min de repos facultatif'),
+  message('recovery.event.available','History after an injury',{cause:causes},hurt(['Fall','Slip','Injury'],'Recovery available'),hurt(['Chute','Glissade','Blessure'],'Soins disponibles')),
+  message('recovery.notice.available','Notice after an injury',{cause:causes},hurt(['Fall','Slip','Injury'],'Phone → Recovery'),hurt(['Chute','Glissade','Blessure'],'Téléphone → Rétablissement')),
+  message('recovery.event.complete','History and notice',{},'Care complete','Soins terminés'),
   message("recovery.line.walk-or-pause-for-count-seconds","recovery · line",{"count":"count"},{select:'count',branches:{one:'Walk or pause for {count} second.',other:'Walk or pause for {count} seconds.'}},null),
   message("shifts.button.accept-lead-position","shifts · button",{},"Accept lead position",null),
   message("shifts.button.accept-shift","shifts · button",{},"Accept shift",null),
@@ -687,6 +710,10 @@ export const messages=[
   message("shifts.response.welcome-back","shifts · response",{},"Welcome back. Your finished lessons still count.","Bon retour parmi nous. Vos leçons terminées comptent toujours."),
   message("shifts.panel.wages-late","shifts · panel",{},"Wage payment failed. It will be tried again.","Le versement du salaire a échoué. Il sera tenté de nouveau."),
   message("shifts.response.dismissed","shifts · response · dismissed",{},"Two missed shifts. Your job ended. Reapply in a week.",null),
+  message('shifts.response.order','What a customer asks for',{name:'literal',dish:['chicken','vegetable']},
+    {select:'dish',branches:{chicken:'{name} · Chicken biryani, please.',vegetable:'{name} · Vegetable biryani, please.'}},
+    {select:'dish',branches:{chicken:'{name} · Un biryani au poulet, s’il vous plaît.',vegetable:'{name} · Un biryani aux légumes, s’il vous plaît.'}}),
+  // Saved by older versions.
   message("shifts.response.value-biryani-please","shifts · response",{"value":"literal"},"{value} biryani, please.",null),
   message("shifts.response.we-need-someone-through-closing-handoff","shifts · response",{},"We need someone through closing handoff.",null),
   message("shifts.response.unattended","shifts · response · unattended",{},"You left the till. Sign back in before relief arrives.",null),
@@ -703,7 +730,9 @@ export const messages=[
   message("shifts.screen.shift-ended","shifts · screen",{},"Shift ended.",null),
   message("shifts.screen.to-22-00-amount-hour","shifts · screen",{"amount":"price"},"14:00 to 22:00 · {amount}/hour",null),
   message("shifts.screen.value-1-hour-18","shifts · screen",{"value":"literal"},"{value} · 1 hour · $18",null),
-  message("shifts.screen.training","shifts · screen · training",{"value":"literal"},"We train at 11:00. Can you stay until 22:00?{value}",null),
+  message("shifts.screen.training","shifts · screen · training",{value:['asked','available']},
+    {select:'value',branches:{asked:'We train at 11:00. Can you stay until 22:00?',available:'We train at 11:00. Can you stay until 22:00? · Available until 22:00'}},
+    {select:'value',branches:{asked:'La formation est à 11 h. Pouvez-vous rester jusqu’à 22 h?',available:'La formation est à 11 h. Pouvez-vous rester jusqu’à 22 h? · Disponible jusqu’à 22 h'}}),
   message("shifts.wage.biryani-till","shifts · wage",{},"Biryani till",null),
   message("device-services.inbox.empty","device-services · inbox",{},"No messages yet","Aucun message"),
   message("messaging-backend.thread.cancel","messaging-backend · thread",{"body":"literal"},"Cancel · {body}","Annuler · {body}"),
@@ -1443,8 +1472,14 @@ export const messages=[
   message("west-jerome-library.counter.order-a-coffee","west-jerome-library · counter",{},"Order a coffee","Commander un café"),
   message("west-jerome-library.counter.order-tea","west-jerome-library · counter",{},"Order tea",null),
   message("west-laundry.action.start-the-dryer","west-laundry · action",{},"Start the dryer",null),
-  message("west-lawn-game.action.play-shuffleboard","west-lawn-game · action",{},"Play shuffleboard",null),
-  message("west-lawn-game.action.roll-a-bocce-ball","west-lawn-game · action",{},"Roll a bocce ball",null),
+  message('west-lawn-game.action.replay','Finished game',{result:['won','lost','draw'],own:'count',rival:'count'},
+    {select:'result',branches:{won:'Won {own}–{rival} · Replay',lost:'Lost {own}–{rival} · Replay',draw:'Draw {own}–{rival} · Replay'}},
+    {select:'result',branches:{won:'Victoire {own}–{rival} · Rejouer',lost:'Défaite {own}–{rival} · Rejouer',draw:'Égalité {own}–{rival} · Rejouer'}}),
+  message('west-lawn-game.action.turn','Game under way',{game:['bocce','shuffleboard'],turn:'count',own:'count',rival:'count'},
+    {select:'game',branches:{bocce:'Bocce {turn}/4 · {own}–{rival}',shuffleboard:'Shuffleboard {turn}/4 · {own}–{rival}'}},
+    {select:'game',branches:{bocce:'Bocce {turn}/4 · {own}–{rival}',shuffleboard:'Jeu de palets {turn}/4 · {own}–{rival}'}}),
+  message("west-lawn-game.action.play-shuffleboard","west-lawn-game · action",{},"Play shuffleboard","Jouer au jeu de palets"),
+  message("west-lawn-game.action.roll-a-bocce-ball","west-lawn-game · action",{},"Roll a bocce ball","Lancer une boule de bocce"),
   message("west-music.action.play-keyboard","west-music · action",{},"Play keyboard",null),
   message("west-music.action.play-piano","west-music · action",{},"Play piano","Jouer du piano"),
   message("west-office-screen.action.check-the-weather","west-office-screen · action",{},"Check the weather","Consulter la météo"),

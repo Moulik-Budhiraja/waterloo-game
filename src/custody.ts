@@ -1,5 +1,5 @@
 import {ref} from './things/localized-text-system/index.ts'
-import {label as words,verbatim} from './things/localized-text-system/city.ts'
+import {label as words} from './things/localized-text-system/city.ts'
 import type {CityState} from './city-state.ts'
 
 type Point={x:number,z:number}
@@ -74,7 +74,7 @@ export class Custody {
     if(lost)delete this.city.data.work
     if(r.bag)this.city.data.pendingReturn=r
     delete this.city.data.custody
-    this.city.record(ref('custody.event.property-returned-amount',{amount:verbatim(lost?' · $'+w.fee+' message reassigned':w?' · Job kept':'')}))
+    this.city.record(lost?ref('custody.event.message-reassigned',{fee:Math.round(w.fee*100)}):ref('custody.event.property-returned',{work:w?'kept':'none'}))
   }
 }
 

@@ -178,7 +178,12 @@
     "src/things/dating-and-romance/thing.ts | body | lines",
     "src/things/dating-and-romance/thing.ts | choice | label(`dating-and-romance.choice.${key}`)",
     "src/things/dating-and-romance/thing.ts | choice | label(key)",
-    "src/things/dating-and-romance/thing.ts | show | original(r.get(b)?.name??'Neighbour')",
+    "src/things/dating-and-romance/thing.ts | bindLines | text",
+    "src/things/dating-and-romance/thing.ts | body | label(key)",
+    "src/things/dating-and-romance/thing.ts | body | text",
+    "src/things/dating-and-romance/thing.ts | show | person(actor)",
+    "src/things/dating-and-romance/thing.ts | show | person(b)",
+    "src/things/dating-and-romance/thing.ts | show | person(b)",
     "src/things/recipe-discovery/menu.ts | label | offer.status==='ready'?summary(offer.terms):reason",
     "src/things/crafting-interface/preview.ts | textContent | label",
     "src/things/crafting-interface/preview.ts | aria-label | label",
@@ -190,6 +195,7 @@
     "src/things/laser-cutting-and-cnc/editor.ts | aria-label | title",
     "src/things/laser-cutting-and-cnc/view.ts | textContent | name(id,p.product)",
     "src/things/crafting-interface/thing.ts | label | (confirmed&&p.route===method?'✓ ':'')+p.method+'\\n'+reason(p.reason,t)",
+    "src/things/crafting-interface/thing.ts | label | r.name+(r.methods.length?'\\n'+tally(r.ready,r.methods.length,t):'')",
     "src/things/crafting-interface/thing.ts | label | confirmed||detail.problem?current.verb:current.verb+' · '+hint",
     "src/things/crafting-interface/thing.ts | label | message",
     "src/things/crafting-system/thing.ts | label | menu.inspect()",
@@ -271,7 +277,6 @@
     "src/life.ts | label | cam.detail.dismiss",
     "src/life.ts | label | counter",
     "src/life.ts | label | q.label",
-    "src/life.ts | label | q.lawn.target(cam.yaw,cam.pitch)",
     "src/life.ts | label | volley",
     "src/lift.ts | ariaLabel | hint?label+' '+hint.textContent:label",
     "src/lift.ts | ariaLabel | phrase(name)",
@@ -451,7 +456,17 @@
     "src/things/email-and-notices/panel.ts | body | [header(view.fact)]",
     "src/things/email-and-notices/panel.ts | body | lines",
     "src/things/email-and-notices/panel.ts | choice | rowText(r)",
-    "src/things/email-and-notices/panel.ts | show | subject"
+    "src/things/email-and-notices/panel.ts | show | subject",
+    "src/things/classifieds-and-marketplace/exchange.ts | body | lines",
+    "src/things/classifieds-and-marketplace/exchange.ts | notify | reason",
+    "src/things/classifieds-and-marketplace/panel.ts | body | lines",
+    "src/things/classifieds-and-marketplace/panel.ts | choice | text",
+    "src/things/classifieds-and-marketplace/panel.ts | notify | refused(e)",
+    "src/things/classifieds-and-marketplace/panel.ts | show | heading",
+    "src/things/classifieds-and-marketplace/thing.ts | notify | text",
+    "src/things/door-handling/admission.ts | notify | fixed(refusals[reason])",
+    "src/things/pick-up-and-hold/index.ts | notify | explain(this.refusal,this.graph(r).get(id))",
+    "src/west-lawn-game.ts | interact | start"
   ],
   "decorative-svg": [
     "src/conditions.ts | innerHTML | symbol(sky)",
@@ -493,7 +508,8 @@
     "src/things/recipe-discovery/live.ts | show | name",
     "src/things/recipe-discovery/live.ts | show | name",
     "src/things/recipe-discovery/live.ts | show | name",
-    "src/things/recipe-discovery/meetings.ts | show | r.get(id)!.name"
+    "src/things/recipe-discovery/meetings.ts | show | r.get(id)!.name",
+    "src/things/classifieds-and-marketplace/exchange.ts | show | original(firstName(n))"
   ],
   "scene-lettering": [
     "tools/things/tabletop-and-bar-games-equipment/print.mjs | generator | c.fillText(text,x,y)",

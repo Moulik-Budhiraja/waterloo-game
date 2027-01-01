@@ -4,7 +4,7 @@ import {createCrafting} from '../crafting-system/index.ts'
 import {createInventory,itemId,key} from '../inventory-and-ownership/index.ts'
 import {bin} from '../inventory-and-ownership/graph.ts'
 import {catalogue,publications} from './index.ts'
-import {bill,reason} from './bill.ts'
+import {bill,reason,tally} from './bill.ts'
 import {createMaterials} from '../crafting-materials/index.ts'
 
 const actor='player',id='work',unit=itemId(id,id),place={anchor:id,city:'waterloo',room:'E5',level:1}
@@ -68,6 +68,8 @@ test('French workbench labels preserve the same bill, stock controls and selecte
     assert.doesNotMatch(text,/player|CAD|LED strip|battery pack/)
     assert.equal(reason('stale',fr),'Vérifiez les changements.')
     assert.equal(reason(undefined,fr),'Prêt')
+    assert.deepEqual([0,1,2].map(n=>tally(n,2,fr)),['0 / 2 prêt','1 / 2 prêt','2 / 2 prêts'])
+    assert.equal(tally(0,2,en=>en),'0 / 2 ready')
     assert.equal(reason('provider-status',fr),'provider status')
     assert.deepEqual(translated.items.map(i=>i.id),en.items.map(i=>i.id))
     assert.deepEqual([...translated.actions.keys()],[...en.actions.keys()])

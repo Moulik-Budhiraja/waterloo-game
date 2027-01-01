@@ -1,5 +1,6 @@
 import {Vector3,type Object3D} from 'three'
-import {original} from '../localized-text-system/controls.ts'
+import {action} from '../localized-text-system/controls.ts'
+import type {StaticKey} from '../localized-text-system/screen.ts'
 import type {Provider,Offer} from '../interaction-arbitration/index.ts'
 import type {Portable} from './index.ts'
 type Request=Parameters<Portable['reserve']>[0]
@@ -15,18 +16,18 @@ export function controls(kit:Portable,root:Object3D,generation:number,aim:()=>Ve
   query(v){
    const s=kit.state,offers:Offer[]=[]
    if(v.item!=='fists')return offers
-   const make=(id:string,label:string):Offer=>({id,label,text:original(label),slot:'interact',verb:'use',kind:'equipment',
+   const make=(id:string,label:StaticKey):Offer=>({id,...action(label),slot:'interact',verb:'use',kind:'equipment',
     priority:120,generation,revision:s.revision,intent:'interact',context:{owner:'walker'}})
    if(selected){
-    offers.push({...make('exit','Release'),self:s.id,continuation:true})
-    if(ready)offers.push({...make(selected.key,'Move'),slot:'primary',self:s.id,continuation:true,
+    offers.push({...make('exit','interaction.prompt.let-go'),self:s.id,continuation:true})
+    if(ready)offers.push({...make(selected.key,'interaction.prompt.move'),slot:'primary',self:s.id,continuation:true,
      item:v.item,policy:{duration:.30,on:'release',tap:true}})
     return offers
    }
    function add(key:string,position:Vec,radius:number){
     const aim=root.localToWorld(new Vector3(...position).multiplyScalar(.001))
     const base=root.localToWorld(new Vector3(0,-.76,0))
-    offers.push({...make(key,key==='lid'?'Open':'Pick up'),space:{aim,base,reach:1.1,allowance:.25,radius},directOnly:true})
+    offers.push({...make(key,key==='lid'?'interaction.prompt.open':'interaction.prompt.pick-up'),space:{aim,base,reach:1.1,allowance:.25,radius},directOnly:true})
    }
    if(!s.open)add('lid',[0,55,0],.12)
    else for(const p of s.pieces){

@@ -2,7 +2,7 @@ import {families} from './families.ts'
 import {furnish,type EquipmentSlot} from './kit.ts'
 import {operations,accepts} from './operate.ts'
 import {televisions} from './fronts.ts'
-import {caption,original} from '../localized-text-system/controls.ts'
+import {action} from '../localized-text-system/controls.ts'
 import type {Action} from '../interaction-arbitration/live.ts'
 import {fixture} from './qa.ts'
 import type {Context,Thing} from '../feature-modules/index.ts'
@@ -275,7 +275,7 @@ export function setup(ctx:Context){
     offers:free,
     decorate(o:Action,q?:ActionPoint){
       const placement=q&&places.get(q)
-      if(o.verb==='stand'&&player.read()?.target==='lie')Object.assign(o,caption(original('Get up')))
+      if(o.verb==='stand'&&player.read()?.target==='lie')Object.assign(o,action('interaction.prompt.get-up'))
       if(placement?.target!=='lie'||!o.space)return
       o.context.hands=2
       if(placement.kind==='sofa'){

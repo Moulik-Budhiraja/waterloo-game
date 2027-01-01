@@ -5,6 +5,7 @@ import {space} from '../held-props-and-grips/impact.ts'
 import type {Context} from '../feature-modules/index.ts'
 import type {transfers} from './transfer.ts'
 import {unit} from './index.ts'
+import {fixed} from '../localized-text-system/screen.ts'
 
 export function reach(ctx:Context,api:ReturnType<typeof transfers>,root:Object3D,mode:string,generation:number){
  const pickup=pickups.get(ctx.city)!,issuer='pantry-lab',key='tin-1',id=itemId(issuer,key)
@@ -20,7 +21,7 @@ export function reach(ctx:Context,api:ReturnType<typeof transfers>,root:Object3D
  graph.register(issuer,1,{units})
  const events:unknown[]=[]
  const off=pickup.subscribe({id},e=>events.push({...e,time:Math.round((e.time-start)*1000)}))
- const bind=()=>api.bind(pickup,{issuer,id,key,root,generation,inventory:graph,promptText:'Pick up tin',
+ const bind=()=>api.bind(pickup,{issuer,id,key,root,generation,inventory:graph,promptText:fixed('interaction.prompt.pick-up-tin'),
   minute:()=>720,mayTake:()=>mode==='take',available:()=>!ctx.signal.aborted&&mode!=='pane',
   support:{kind:'shelf',top:pos.y},revision:()=>1,residual:()=>fault,
   blocked:box=>mode==='pane'&&box.intersectsBox(pane),

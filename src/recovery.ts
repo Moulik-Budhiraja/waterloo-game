@@ -9,6 +9,7 @@ import {calendarBook,officesClosed} from './things/game-clock/calendar.ts'
 import {signedIn} from './shifts.ts'
 
 type Cause='Fall'|'Slip'|'Injury'
+const causes={Fall:'fall',Slip:'slip',Injury:'injury'} as const
 export type Episode={
   cause:Cause,rest:number,walk:number,lightAt?:number,latest:number,
   slot?:number,ticket?:number,seen?:boolean,home?:boolean,helper?:number
@@ -89,11 +90,11 @@ export class Recovery{
     this.turns=[]
     d.health={cause,rest:0,walk:0,latest:Math.max(this.now,d.health?.latest??0)}
     this.limit()
-    c.state.record(ref('city.dialog.original',{value:verbatim(cause+' · Recovery available')}))
+    c.state.record(ref('recovery.event.available',{cause:causes[cause]}))
     const r=c.crowd.selected.filter(r=>r.action==='walk'&&r.actor?.person.group.visible&&!c.crowd.encounters.active.has(r.id)&&
       (d.people[r.id]?.trust??0)>=0&&c.near(r,6)).sort((a,b)=>Math.hypot(a.x-c.p.x,a.z-c.p.z)-Math.hypot(b.x-c.p.x,b.z-c.p.z)||a.id-b.id)[0]
     this.nearby=r?.id
-    c.notify(ref('city.dialog.original',{value:verbatim(cause+' · Phone → Recovery')}))
+    c.notify(ref('recovery.notice.available',{cause:causes[cause]}))
   }
   private offer(r:import('./crowd.ts').Resident){
     const c=this.city,h=this.current
@@ -144,9 +145,9 @@ export class Recovery{
     this.turns=[];this.limit()
     // The rest can end before the wound has healed, and Recovery still offers to treat it.
     const hurt=c.damage?.needsCare
-    c.state.record(hurt?words('recovery.notice.rest-complete-not-healed'):ref('city.dialog.original',{value:verbatim('Care complete')}))
+    c.state.record(words(hurt?'recovery.notice.rest-complete-not-healed':'recovery.event.complete'))
     c.close()
-    c.notify(hurt?words('recovery.notice.rest-complete-not-healed'):ref('city.dialog.original',{value:verbatim('Care complete')}))
+    c.notify(words(hurt?'recovery.notice.rest-complete-not-healed':'recovery.event.complete'))
   }
   private syncAppointment(h:Episode,now:number){
     if(now>h.latest){h.latest=now;this.city.state.save()}
@@ -195,7 +196,7 @@ export class Recovery{
         !c.life.visible(p,c.crowd.phys,q.x,q.y,q.z))return false
       h.ticket=next
       c.state.record(ref('recovery.event.health-services-ticket-next',{next:verbatim(next)}))
-      c.notify(ref('recovery.hint.next-value-phone-recovery',{next:verbatim(next),value:verbatim(this.now<slot+5?' · One ahead':' · Your turn')}))
+      c.notify(ref('recovery.hint.next-value-phone-recovery',{next:verbatim(next),value:this.now<slot+5?'ahead':'turn'}))
       return h.ticket
     }
     return true
@@ -276,7 +277,7 @@ export class Recovery{
       lines.push(ref('recovery.line.ticket-ticket-value-time',
         {
           ticket:verbatim(h.ticket),
-          value:verbatim(now<call?'One ahead':'Your turn'),time:verbatim(time(call))}))
+          value:now<call?'ahead':'turn',time:verbatim(time(call))}))
       if(!atClinic())lines.push(fixed('recovery.line.return-to-reception'))
       else if(now<call){
         const until=m<854&&call>day*1440+854&&c.state.data.employment?.phase==='booked'?day*1440+854:call
@@ -299,7 +300,7 @@ export class Recovery{
     if(h.slot&&!h.seen)add(fixed('recovery.button.cancel-appointment'),()=>{
       delete h.slot;delete h.ticket;c.state.save();c.close()
     })
-    if(h.lightAt===undefined)lines.push(ref('city.dialog.original',{value:verbatim((30-h.rest)+' min of optional rest left')}))
+    if(h.lightAt===undefined)lines.push(ref('recovery.line.rest-left',{count:30-h.rest}))
     else{
       lines.push(ref('recovery.line.light-activity-value-10-m-value1-min-left',
         {

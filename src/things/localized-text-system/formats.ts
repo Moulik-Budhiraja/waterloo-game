@@ -2,7 +2,7 @@ import {formatTime} from '../../weather.ts'
 
 export type Locale='en-CA'|'fr-CA'
 export const profiles=['count','ordinal','decimal','fixed0','fixed1','fixed2','fixed3','percent','litres','gigabytes',
-  'cents','price','instant','civil','minute','phone'] as const
+  'cents','price','instant','day','civil','minute','phone'] as const
 export type Profile=typeof profiles[number]
 export type Value<P>=P extends 'civil'?string:number
 
@@ -42,7 +42,7 @@ export function formats(locale:Locale){
   }
   function format<P extends Profile>(p:P,value:Value<P>):string{
     if(!profiles.includes(p))throw Error('Unknown format')
-    if(p==='civil'||p==='instant'){
+    if(p==='civil'||p==='instant'||p==='day'){
       let t:number
       if(p==='civil'){
         if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value)||value<'2000-01-01')throw RangeError('Invalid date')
@@ -54,7 +54,8 @@ export function formats(locale:Locale){
       }
       let f=dates.get(p)
       if(!f){
-        f=new Intl.DateTimeFormat(locale,{dateStyle:'long',timeZone:p==='civil'?'UTC':'America/Toronto',calendar:'gregory',numberingSystem:'latn'})
+        f=new Intl.DateTimeFormat(locale,{...p==='day'?{month:'short',day:'numeric'}:{dateStyle:'long'},
+          timeZone:p==='civil'?'UTC':'America/Toronto',calendar:'gregory',numberingSystem:'latn'})
         dates.set(p,f)
       }
       // French writes only the first of the month as an ordinal: « 1er janvier ».

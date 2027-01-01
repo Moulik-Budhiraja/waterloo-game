@@ -28,7 +28,7 @@ export type ActionPoint={text?:import('./things/localized-text-system/index.ts')
   slide?:Slide,
   inspect?:Inspection,
   hotSauce?:boolean,
-  lawn?:{view:LawnView,ready:()=>boolean,target:(yaw:number,pitch:number)=>string},
+  lawn?:{view:LawnView,ready:()=>boolean,target:(yaw:number,pitch:number)=>import('./things/localized-text-system/index.ts').Reference},
   volley?:{table:{x:number,y:number,z:number},text?:()=>import('./things/localized-text-system/index.ts').Reference|undefined,hint:()=>string|undefined,offset:()=>number},
   left?:ActionPoint,right?:ActionPoint,
   aisle?:()=>{x:number,y:number,z:number,heading:number}}

@@ -338,7 +338,7 @@ export class Life{
             if(course===false)continue // An unavailable loan must not become a generic book.
             record=course??record
           }
-          if(q.lawn)record={label:q.lawn.target(cam.yaw,cam.pitch)}
+          if(q.lawn)record=caption(q.lawn.target(cam.yaw,cam.pitch))
         }
         if(q.volley&&cam.table?.x===q.x&&cam.table.z===q.z)record.rally=q.volley.table
         result.push({...record,point:q,scope})

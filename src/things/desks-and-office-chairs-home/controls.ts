@@ -6,6 +6,7 @@ import type {Handle,InteractionArbitration} from '../interaction-arbitration/ind
 import {clear} from '../interaction-arbitration/geometry.ts'
 import type {Station,Joint} from './station.ts'
 import {control,hands} from './motion.ts'
+import {fixed} from '../localized-text-system/screen.ts'
 import type {Room} from '../../room.ts'
 
 export function controller(ctx:Context,arb:InteractionArbitration){
@@ -55,7 +56,8 @@ export function controller(ctx:Context,arb:InteractionArbitration){
           !clear(physics,{x:p.x,y:p.y+1.18,z:p.z},aim))return []
         const to=work.s.target[j]
         const closing=to===undefined?work.s[j]===(j==='height'?1080:j==='drawer'?195:90):to<work.s[j]
-        const label=j==='height'?(closing?'Lower desk':'Raise desk'):closing?'Close':'Open'
+        const label=fixed(j==='height'?(closing?'interaction.prompt.lower-desk':'interaction.prompt.raise-desk'):
+          closing?'interaction.prompt.close':'interaction.prompt.open')
         return [action(id+'/'+j,'use',label,160,h=>begin(entry,j,h),{intent:'use',context:{owner:'life',target:id,hands:1},
           space:space(base,1.77,.79,0,.1,aim)})]
       })

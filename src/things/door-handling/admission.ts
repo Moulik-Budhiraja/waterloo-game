@@ -1,7 +1,7 @@
 import {local,clamp} from '../../geo.ts'
 import type {Handle,Offer,View} from '../interaction-arbitration/index.ts'
-import {ref} from '../localized-text-system/index.ts'
-import {verbatim} from '../localized-text-system/city.ts'
+import {action} from '../localized-text-system/controls.ts'
+import {fixed} from '../localized-text-system/screen.ts'
 import {stopLayer,type Layer} from '../character-animation/layers.ts'
 import type {Access,Credential} from './lane.ts'
 import type {DoorWorld} from './world.ts'
@@ -9,6 +9,8 @@ import type {Pad} from './desk.ts'
 import {cardArm,cardFit,clearCard,inRange,reachCard,withdraw,type Reach,type Visitor} from './card.ts'
 import {owner} from './hinge.ts'
 import {occupied} from './hand.ts'
+
+const refusals={'Offline':'interaction.prompt.offline','No WatCard':'interaction.prompt.no-card','Access denied':'interaction.prompt.denied'} as const
 
 type Tap=Reach&{start:number,serial:number,handle?:Handle,result?:'granted'|'refused'|'miss',returning?:Layer}
 export class Admissions {
@@ -43,7 +45,7 @@ export class Admissions {
       if(a?(a.pad!==pad||a.result):this.busy(pad))continue
       const arm=a?.arm??cardArm(w.ctx,p,pad)
       if(!arm)continue
-      const {aim,key}=pad,verb='Tap card',label=verb
+      const {aim,key}=pad,words=action('interaction.prompt.tap-card')
       // Fit the 45 mm direct-hit circle along the 109 mm lamp. The
       // camera can settle sideways but the physical tap stays centred.
       const point={x:aim.x,y:aim.y+.00054,z:aim.z}
@@ -52,7 +54,7 @@ export class Admissions {
       const lateral=Number.isFinite(u)&&t>0?clamp(u,-.0095,.0095):0
       const [x,z]=local(aim.x,aim.z,pad.at.yaw,lateral,0)
       result.push({id:key+'/reader',slot:'interact',kind:'reader',generation:w.generation,revision:w.generation,
-        verb,label,text:ref('interaction.action.original',{action:verbatim(verb)}),intent:'interact',priority:160,
+        verb:words.label,...words,intent:'interact',priority:160,
         layer:w.room.l.b.name,directOnly:true,context:{owner,target:key,hands:1,movement:'free'},
         space:{aim:{x,y:point.y,z},contact:point,base:{...point,y:pad.at.y},reach:1.2,allowance:.30,radius:.045},
         metadata:{key,part:'reader',actor:p.id,arm,side:1,normal:[0,1,0],stance:[p.x,p.y,p.z],availability:w.generation}})
@@ -130,7 +132,7 @@ export class Admissions {
             const reason=apply()!
             a.result='refused'
             if(h){
-              w.ctx.city.notify(ref('city.dialog.original',{value:verbatim(reason)}))
+              w.ctx.city.notify(fixed(refusals[reason]))
               w.ctx.city.until=t+1.5
               h.report('refusal',reason);w.activity.cancel(token,reason)
             }

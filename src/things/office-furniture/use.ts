@@ -1,4 +1,4 @@
-import {caption,original} from '../localized-text-system/controls.ts'
+import {action as words} from '../localized-text-system/controls.ts'
 import {Matrix4,PerspectiveCamera,Vector3} from 'three'
 import {createResolver,type Handle,type Offer} from '../interaction-arbitration/index.ts'
 import {createActivity} from '../player-activity-state/index.ts'
@@ -70,7 +70,7 @@ export function operate(service:Station,t:Ticket,fit:(lift:boolean)=>boolean,sou
  function offer():Offer{
   const point=aim()
   return {id:'station',generation:t.generation,verb:intent(),revision:serial,slot:'interact',intent:intent(),context:{owner:'life',target:id},priority:90,
-   ...caption(original(occupant?'Stand':lift?'Adjust desk':'Sit')),kind:'office',space:{aim:point,base:new Vector3(point.x,0,point.z),reach:1.77,allowance:.79,radius:lift?.04:.317}}
+   ...words(occupant?'interaction.prompt.stand':lift?'interaction.prompt.adjust-desk':'interaction.prompt.sit'),kind:'office',space:{aim:point,base:new Vector3(point.x,0,point.z),reach:1.77,allowance:.79,radius:lift?.04:.317}}
  }
  resolver.register({id:'office',query:()=>[offer()],begin:h=>begin('player',h)?'pending':false})
  function input(key='E',who='player'){

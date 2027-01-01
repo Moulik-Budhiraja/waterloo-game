@@ -12,7 +12,9 @@ import type {Furniture,Room as Site,Evidence} from '../furniture-asset-contract/
 import type {Inventory} from '../inventory-and-ownership/index.ts'
 import type {AudioService,Instrument} from '../audio-system/index.ts'
 import {runtimes,type Crafting} from '../crafting-system/thing.ts'
-import {caption,original} from '../localized-text-system/controls.ts'
+import {caption} from '../localized-text-system/controls.ts'
+import {ref} from '../localized-text-system/index.ts'
+import {verbName} from '../crafting-interface/names.ts'
 import type {InteractionArbitration} from '../interaction-arbitration/index.ts'
 import {clear,intersects} from '../interaction-arbitration/geometry.ts'
 import {municipality} from '../held-props-and-grips/municipality.ts'
@@ -84,7 +86,7 @@ function setup(ctx:Context){
       const item=inv.get(id)
       if(!item||!Object.hasOwn(verbs,item.def.kind)||item.holder!==v.actor||!item.grip)return []
       return [{id,generation:1,verb:verbs[item.def.kind].toLowerCase(),revision:item.revision,slot:'primary',intent:'use',kind:'use',
-        item:v.item,self:id,priority:160,context:{owner:'crafting',target:id},...caption(original(verbs[item.def.kind]))}]
+        item:v.item,self:id,priority:160,context:{owner:'crafting',target:id},...caption(ref('interaction.prompt.use',{use:verbName(verbs[item.def.kind])}))}]
     },
     begin(h,o){
       if(inv.selection(h.view.actor)!==o.id)return false

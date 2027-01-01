@@ -314,7 +314,8 @@ test('reviewed writer paths, catalogue branches and negative controls',()=>{
   }
   assert(records.every(row=>row.key||row.keys?.length||row.classification))
   assert.equal(coverage.length,locales['en-CA'].leaves+locales['fr-CA'].leaves)
-  assert.deepEqual(Object.keys(injections()),['label','cue','canvas','composed','html','lookup'])
+  assert.deepEqual(Object.keys(injections()),['label','cue','canvas','composed','html','lookup',
+    'dialog','prompt','offer','handed','bilingual','notice','loose'])
 })
 
 test('mixed history survives eviction, duplicate prose, damaged sidecar and a non-Latin name',()=>{

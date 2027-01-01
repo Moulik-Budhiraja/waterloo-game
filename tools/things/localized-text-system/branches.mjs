@@ -2,7 +2,7 @@ import {compile} from '../../../src/things/localized-text-system/catalogue.ts'
 import {messages} from '../../../src/things/localized-text-system/messages.ts'
 import {literal,resolver} from '../../../src/things/localized-text-system/index.ts'
 
-const samples={instant:1797706800000,civil:'2026-12-19',percent:.5,price:4500,cents:-123456,phone:720,minute:721,
+const samples={instant:1797706800000,day:1797706800000,civil:'2026-12-19',percent:.5,price:4500,cents:-123456,phone:720,minute:721,
   literal:literal('Éloïse <b>{count}</b>','en-CA')}
 const categories={one:1,other:4,few:3,two:2,many:1000000}
 
