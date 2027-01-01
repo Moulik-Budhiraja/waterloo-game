@@ -10,6 +10,7 @@ import * as esbuild from 'esbuild'
 import {execFileSync} from 'node:child_process'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 import {renameSync,lstatSync,realpathSync,mkdtempSync,rmSync,mkdirSync,cpSync,copyFileSync,writeFileSync, readFileSync, readdirSync, statSync, existsSync} from 'node:fs'
+import {copyFile,mkdir,readdir} from 'node:fs/promises'
 import {join,sep} from 'node:path'
 import {brotliCompressSync,constants,gzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
@@ -30,7 +31,7 @@ export async function withViewBuild(parent,capture,{compressed=false,slot=true,c
   let cache
   try{
     cache=await stageCache()
-    copyPublic(out,clone)
+    await copyPublic(out,clone)
     // The copy must hold the same bytes the cache has just hashed.
     await build(out,{view:true,compressed,cache:cache?.unchanged()?cache:undefined})
     cache?.commit()
@@ -52,7 +53,7 @@ async function stageCache(){
   catch(error){console.error('Building without the stage cache: '+error.message)}
 }
 
-function copyPublic(out,clone){
+async function copyPublic(out,clone){
   if(clone){
     try{
       clone(out)
@@ -62,7 +63,34 @@ function copyPublic(out,clone){
       rmSync(out,{recursive:true,force:true})
     }
   }
-  cpSync('public',out,{recursive:true})
+  await copyTree('public',out)
+}
+
+// Node's default thread pool runs four file operations at once.
+export async function copyTree(from,to,workers=4){
+  const files=[]
+  async function folder(path){
+    await mkdir(join(to,path),{recursive:true})
+    for(const entry of await readdir(join(from,path),{withFileTypes:true})){
+      const name=join(path,entry.name)
+      if(entry.isDirectory())await folder(name)
+      else if(entry.isFile())files.push(name)
+      else cpSync(join(from,name),join(to,name),{recursive:true})
+    }
+  }
+  await folder('')
+  let next=0,failed=false
+  async function work(){
+    while(!failed&&next<files.length){
+      const name=files[next++]
+      try{await copyFile(join(from,name),join(to,name))}
+      catch(error){failed=true;throw error}
+    }
+  }
+  // Let every copy settle before a caller removes the folder.
+  const results=await Promise.allSettled(Array.from({length:workers},work))
+  const failure=results.find(r=>r.status==='rejected')
+  if(failure)throw failure.reason
 }
 
 function clonePublic(out){
@@ -108,7 +136,7 @@ function assetVersions(out){
 }
 
 async function build(out,{view=false,compressed=true,cache}={}){
-  if(!view)copyPublic(out,process.platform==='darwin'?clonePublic:null)
+  if(!view)await copyPublic(out,process.platform==='darwin'?clonePublic:null)
   const {applies,stages}=await import('./build-stages.mjs'),scratch=join(out,'..')
   async function stage(name){
     if(cache)await cache.run(name,{out,scratch})
