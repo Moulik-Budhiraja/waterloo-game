@@ -24,13 +24,13 @@ export class Cabins {
   returning?:{car:Car,driver:Driver,start:number,actor:Reaction}
   exiting?:{car:Car,start:number,sign:number,x:number,y:number,z:number,v:number}
   exit(city:Connections){
-    if(city.activity&&!city.activity.can('exit',{owner:'transport',speed:city.drive.exitSpeed}).allowed)return
+    if(city.activity&&!city.activity.can('exit',{owner:'transport',speed:city.drive.brakeBeforeExit?city.drive.exitSpeed:0}).allowed)return
     const car=city.drive.car
     const landing=car&&city.drive.landing(undefined,car,0,false,city.p.standY,undefined,exit=>
       this.clearExit(city,car,exit)&&!this.stepOccupied(city,car,exit))
     if(!car||!landing){city.notify(words('cabins.notice.stop-where-there-is-room-by-a-door'));return}
     if(city.transfers&&!city.transfers.exit(car,landing.sign))return
-    city.drive.speed=0
+    city.drive.halt()
     this.exiting={car,start:city.p.elapsed,...landing}
   }
   // Choose a foothold whose whole step from the sill avoids people, so a

@@ -1,4 +1,4 @@
-import {solve,crash,frameAt,type Policy} from './things/bicycle-riding/road.ts'
+import {solve,crash,spill,frameAt,type Policy} from './things/bicycle-riding/road.ts'
 import type {GroundMaterials} from './things/ground-material-behaviour/thing.ts'
 import {BicycleService} from './things/bicycle-riding/index.ts'
 import {fork,grip} from './things/bicycle-riding/frame.ts'
@@ -12,6 +12,7 @@ import type {Chase} from './camera.ts'
 import type {Life} from './life.ts'
 import {paths} from './cycle-paths.ts'
 import {batchCycleTrim} from './cycle-trim.ts'
+import {distSq,type Pt} from './geo.ts'
 
 // Tangent fillets in metres. Preserve the pump stop as a separate leg.
 function round(path:number[][],r:number){
@@ -39,6 +40,9 @@ const emergencyFuel={litres:.1,amount:16}
 import type {CityState} from './city-state.ts'
 type Journey={delivered?:number,inventory:Cycles['resident']['inventory'],licensed:boolean,lease:boolean,elapsed:number,debt:number,
   fuel:number,charge:number,leg:number,guest:number,met:boolean,hasHelmet:boolean}
+// Parked cycles that keep cars out. Not saved, so a reload checks each again.
+const solid=new WeakSet<object>()
+
 export class Cycles {
  saddle=(exit:boolean,forced=false)=>true
  groundMaterials?:GroundMaterials
@@ -295,8 +299,11 @@ export class Cycles {
   if(!i&&!this.saddle(false))return
   this.active=i;this.mounted=true
   this.segment=this.offset=this.distance=this.steering=this.lateral=0
-  if(i)this.face(v,this.leg,0)
-  else {this.bike.carry=0;this.lastYaw=v.yaw;this.manualUntil=0}
+  if(i){
+   if(this.stopped)Object.assign(this,this.stopped)
+   else this.face(v,this.leg,0)
+   this.stopped=undefined
+  }else {this.bike.carry=0;this.lastYaw=v.yaw;this.manualUntil=0}
   this.sync();this.chase.place(v.yaw,.19)
  }
  get arrived(){return this.active===0?this.distance>.25&&!this.speed&&this.vehicles[0].at.distanceTo(bay(0))<=.25:this.active>=0&&this.segment===routes[this.active?this.leg:0].length-1}
@@ -338,6 +345,21 @@ export class Cycles {
  }
  private dismount(){
   this.active=-1;this.transition=0;this.offered=this.passenger=this.mounted=this.helmet=false;this.changed()
+ }
+ // Where a motorcycle knocked from under its rider waits along its route.
+ private stopped?:Pick<Cycles,'segment'|'offset'|'lateral'|'distance'>
+ // The solver has the rider. Leave the vehicle here, ready to ride again.
+ thrown(){
+  if(this.active===0)return spill(this)
+  if(this.active<0)return
+  this.cancel()
+  const {segment,offset,lateral,distance}=this
+  if(this.arrived){
+   if(this.passenger)this.guest=3-this.leg
+   this.leg=3-this.leg
+  }else this.stopped={segment,offset,lateral,distance}
+  this.segment=this.offset=this.lateral=this.distance=this.steering=this.speed=0
+  this.dismount();this.save()
  }
  private payFuel(due:number,fuel:number,delivered:number){
   if(!due)return true
@@ -676,13 +698,27 @@ export class Cycles {
    b['Hand'+side].rotateX(angle)
   }
  }
+ // A cycle nobody rides keeps walkers and cars out. While the player is down
+ // it only keeps them from standing up inside it. After a fall or a reload a
+ // car can be on top of it, and people can walk into it until it is solid. It
+ // lets them all clear first, or it would shut them in.
+ outline(v:Cycles['vehicles'][number],i:number){
+  if(Math.hypot(this.p.x-v.at.x,this.p.z-v.at.y)>=25){solid.delete(v);return}
+  const d=i?.70:.58,x=Math.sin(v.yaw)*d,z=Math.cos(v.yaw)*d,y=this.phys.height(v.at.x,v.at.y)
+  const r=i?.405:.34,bodies=this.phys.bodies,a:Pt=[v.at.x-x,v.at.y-z],b:Pt=[v.at.x+x,v.at.y+z]
+  if(bodies?.falls?.player)solid.delete(v)
+  else if(!solid.has(v)&&
+   ![this.p,...this.people()].some(q=>Math.abs(q.y-y)<1.7&&distSq(q.x,q.z,a,b)<(r+.33)**2)&&
+   !bodies?.sweep({kind:'capsule',radius:r-.03,halfLength:.58-r},
+   {position:[a[0],y+.6,a[1]]},{position:[b[0],y+.6,b[1]]},
+   {owner:'cars',accepts:['car'],actors:false}).length)solid.add(v)
+  this.phys.vehicles.line(a,b,r,y,y+1.15,false).loose=!solid.has(v)
+ }
  draw(deferPlayer=false){
   this.vehicles.forEach((v,i)=>{
    const k=i?'moto':'bike',model=this.root.getObjectByName(k)!,on=i===this.active
-   if(!on&&Math.hypot(this.p.x-v.at.x,this.p.z-v.at.y)<25){
-    const d=i?.70:.58,x=Math.sin(v.yaw)*d,z=Math.cos(v.yaw)*d,y=this.phys.height(v.at.x,v.at.y)
-    this.phys.vehicles.line([v.at.x-x,v.at.y-z],[v.at.x+x,v.at.y+z],i?.405:.34,y,y+1.15,false)
-   }
+   if(on)solid.delete(v)
+   else this.outline(v,i)
 
    const part=(s:string)=>model.getObjectByName(k+s)!
    part('Stand').visible=!on&&(!!i||!this.bike.fallen)

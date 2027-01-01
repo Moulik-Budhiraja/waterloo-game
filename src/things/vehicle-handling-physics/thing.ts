@@ -1,5 +1,5 @@
 import {steering,driverInput} from './steering.ts'
-import {family} from '../../road-contact.ts'
+import {family,widths} from '../../road-contact.ts'
 import {Vector3} from 'three'
 import type {Thing} from '../feature-modules/index.ts'
 import {setupLab} from './lab.ts'
@@ -7,7 +7,7 @@ import {rows,register,rowFor,lookup,properties} from './rows.ts'
 import {centre} from '../physics-and-ragdoll/wheels.ts'
 import type {WheelModel} from '../physics-and-ragdoll/cars.ts'
 import type {Car} from '../../stalls.ts'
-import {roads,type RoadReader,attitude,initial,requested,solve} from './model.ts'
+import {roads,type RoadReader,attitude,initial,requested,righting,solve} from './model.ts'
 
 const slips=new WeakMap<object,ReturnType<typeof initial>>()
 export function playerWheels(current:()=>Car|undefined,braking=()=>false,demand?:()=>number,physics?:object):WheelModel{
@@ -29,9 +29,12 @@ export function playerWheels(current:()=>Car|undefined,braking=()=>false,demand?
     const speed=b.v.dot(new Vector3(0,0,-1).applyQuaternion(b.q))
     const right=driverInput.get(car)??(speed?-request.yaw*(1+.0045*speed**2)/(speed*family(car).steer):0)
     // Cars still owns pedal direction and the exit latch until the input milestone.
-    if(car===current()&&(braking()||demand))return solve(r,props.centre,state,b,sample,
-      {brake:Number(braking()),throttle:demand?.()??0,steer:right},undefined,undefined,undefined,road)
-    return requested(r,props.centre,state,b,sample,request,undefined,car===current()?right:0,road)
+    const driven=car===current()
+    const wheels=driven&&(braking()||demand)?solve(r,props.centre,state,b,sample,
+      {brake:Number(braking()),throttle:demand?.()??0,steer:right},undefined,undefined,undefined,road):
+      requested(r,props.centre,state,b,sample,request,undefined,driven?right:0,road)
+    const roll=righting(state,b,driven?driverInput.get(car)??0:0,widths[car.body])
+    return roll?{...wheels,torque:roll.add(new Vector3(...wheels.torque??[0,0,0])).toArray()}:wheels
   }
 }
 

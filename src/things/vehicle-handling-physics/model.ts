@@ -25,7 +25,7 @@ export function initial(r:HandlingRow,speed:number){
   let gear=1
   while(gear<r.gears.length&&Math.abs(speed)*r.final*r.gears[gear-1]*30/(Math.PI*r.R)>.97*r.redline)gear++
   return {gear,driveTorque:0,rpm:Math.max(r.idle,Math.abs(speed)*r.final*r.gears[gear-1]*30/(Math.PI*r.R)),shifting:0,
-    steerAngle:0,rack:0,still:0,held:false,airborne:false,slideAngle:0,throttle:0,brake:1,hand:0,speed,
+    steerAngle:0,rack:0,still:0,held:false,righting:false,airborne:false,slideAngle:0,throttle:0,brake:1,hand:0,speed,
     wheels:Array.from({length:4},()=>({load:0,z:0,landing:false,slip:0,slipAlong:0,slipAcross:0,omega:speed/r.R,
       surface:1,target:1,point:[0,0,0] as Vec,locked:false}))}
 }
@@ -155,6 +155,13 @@ export function requested(r:HandlingRow,cg:Vec,s:State,b:Body,sample:Sample,requ
       normal:normal.toArray(),force:tyre.toArray(),compression:.2+w.z}
   })
   return {samples,...aeroLoad(r,b,speed)}
+}
+// Past 60 degrees a held A or D rolls a stopped car that way, until 45.
+// Without a limit on the roll rate it would carry on over its wheels.
+export function righting(s:State,b:Body,right:number,half:number){
+  const up=new V(0,1,0).applyQuaternion(b.q).y,axis=new V(0,0,-1).applyQuaternion(b.q)
+  s.righting=!!right&&(s.righting?up<Math.SQRT1_2:up<.5&&b.v.length()<2)
+  return s.righting&&b.w.dot(axis)*Math.sign(right)<1.5?axis.multiplyScalar(1.3*b.mass*g*half*right):undefined
 }
 // Same four contact queries on the analytic pad and the QA chassis.
 export function solve(r:HandlingRow,cg:Vec,s:ReturnType<typeof initial>,b:Body,sample:Parameters<WheelModel>[1],

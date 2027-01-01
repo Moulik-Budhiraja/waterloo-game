@@ -42,7 +42,7 @@ function replay(t){
     finally{delete globalThis.window;delete globalThis.location}
   })
   const ctx={onCleanup:fn=>cleanup.push(fn),city:{},get:()=>({}),controls:{},rooms:{live:new Map()},
-    physics:{bodies:{afterStep:()=>()=>{}}},sound:{},signal:new AbortController().signal}
+    physics:{bodies:{afterStep:()=>()=>{},on:()=>()=>{}}},sound:{},signal:new AbortController().signal}
   harness.setup(ctx)
   const read=id=>window.capture.observe(0).observations[id]
   return {ctx,read}

@@ -211,6 +211,9 @@ export default {
     else c.ride(1/120,input)
    }
   }))
+  // A car or a blow can take the rider without the bike hitting anything.
+  // A crash has already left the saddle by the time it is reported here.
+  ctx.onCleanup(physics.on('down',e=>{if(e.a.id==='player')c.thrown()}))
   const previous=ctx.controls.onClear
   ctx.controls.onClear=()=>{previous?.();c.bike.lifting=0;if(c.active===0)c.bike.stop()}
   ctx.onCleanup(()=>{ctx.controls.onClear=previous})
