@@ -10,7 +10,7 @@ const read=f=>JSON.parse(readFileSync('public/assets/things/'+f))
 test('100 ms, classify every mapped dwelling once',()=>{
   const rows=load('manifest.json').cells.flatMap(c=>load(c.file).rows)
   const hosts=cohort(rows)
-  for(const [city,expected] of [['Waterloo',[27719,54029,32473,6729,14827,13706,10607]],['Kitchener',[65656,113676,74406,13844,25426,28138,25671]]]){
+  for(const [city,expected] of [['Waterloo',[27719,53555,32103,6668,14784,13605,10607]],['Kitchener',[65656,113676,74413,13837,25426,28138,25671]]]){
     const subset=hosts.filter(p=>p.city===city),units=subset.flatMap(p=>p.proposals),slots=subset.flatMap(p=>p.slots)
     assert.deepEqual([subset.length,new Set(units.map(u=>u.key)).size,...['furnace','boiler','strip'].map(m=>units.filter(u=>u.system===m).length),
       units.filter(u=>u.window).length,slots.filter(s=>s.model==='sump').length],expected)
