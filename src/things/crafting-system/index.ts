@@ -709,7 +709,8 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
     complete(m)
   }
   function advance(dt:number){
-    if(signal.aborted||!(dt>0)||!Number.isFinite(dt))return
+    // Machines look empty while the inventory can't be read.
+    if(signal.aborted||inventory.paused||!(dt>0)||!Number.isFinite(dt))return
     const idle=new Set(state.machines.map(m=>m.id)),carry=new Map<string,number>()
     for(const j of [...jobs.values()].sort((a,b)=>a.plan.actor<b.plan.actor?-1:1)){
       const until=j.elapsed+dt

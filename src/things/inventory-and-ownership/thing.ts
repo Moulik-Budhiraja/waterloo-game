@@ -8,6 +8,11 @@ import {links} from '../game-clock/live.ts'
 import {accepts,createInventory,profiles,key,itemId,check,type Data,type Inventory,type Request} from './index.ts'
 
 const id='inventory-and-ownership',source='resident-model'
+// Each of these keeps a record about things in this one, and lets go of what it
+// can't find here: a print in progress, a queue for the printer, a bank card,
+// an advertised bike, something in the hands, in the air or out on the snow.
+const paired=['3d-printing','banking-and-cards','classifieds-and-marketplace','crafting-system','held-props-and-grips',
+  'physics-and-ragdoll','sleds-and-toboggans','smoking-and-vaping']
 const services=new WeakMap<object,Inventory>()
 export function primary(city:object,punch:()=>void){
   const inv=services.get(city)
@@ -161,7 +166,7 @@ export default {
       probes.set(ctx.city,probe(ctx,inv,r,store))
       ctx.onCleanup(()=>probes.delete(ctx.city))
     }
-    return {service:inv,save:inv.save,update(){
+    return {service:inv,save:inv.save,...(readable?{}:{holds:paired}),update(){
       // A damaged record, or one from a newer game, stays as it is in storage.
       // Nothing changes hands until a game that can read it is back. Pausing any
       // earlier stops features that set up their own things, and with them the game.

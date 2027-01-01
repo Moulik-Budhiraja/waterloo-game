@@ -34,6 +34,9 @@ export interface Instance {
   update?(frame:Frame):void
   save?():unknown
   teardown?():void
+  // Features whose records only make sense beside this one's. While this one
+  // can't read its own record, theirs stay in storage as they are too.
+  holds?:readonly string[]
 }
 export interface Thing {
   id:string
@@ -83,7 +86,7 @@ export function createHost(entries:readonly Thing[],world:World,store?:Store,tra
 
   function session(){
     const number=++generation
-    const slots=new Map<string,Slot>()
+    const slots=new Map<string,Slot>(),held=new Set<string>()
     let updates:Slot[]=[],tick=0,ready=false,paused=false,closing=false
     let read=()=>world.clock.current()
     let resolve!:()=>void,reject!:(error:unknown)=>void
@@ -108,7 +111,7 @@ export function createHost(entries:readonly Thing[],world:World,store?:Store,tra
     }
     function save(slot:Slot){
       const instance=slot.instance
-      if(!slot.closed&&instance?.save)attempt(slot,'save',()=>slot.write!(instance.save!()))
+      if(!slot.closed&&instance?.save&&!held.has(slot.item.id))attempt(slot,'save',()=>slot.write!(instance.save!()))
     }
     function flush(){
       if(ready&&!closing)for(const slot of slots.values())save(slot)
@@ -164,7 +167,10 @@ export function createHost(entries:readonly Thing[],world:World,store?:Store,tra
           }
         })
         if(slot.closed)attempt(slot,'teardown',()=>instance.teardown?.())
-        else slot.instance=instance
+        else{
+          slot.instance=instance
+          for(const other of instance.holds??[])held.add(other)
+        }
       }catch(error){
         if(!closing){
           log('setup',id,error)
