@@ -236,7 +236,11 @@ const trials={
     const close=rows[i?120:0],wide=rows[i?0:120]
     if(name==='lawn')check('blades show close up',close.pixels>500&&close.pixels<300000,close.pixels)
     check(name+': the reference submits its whole window',close.full>=Math.max(close.automatic,300)&&close.full<=625,close)
-    check(name+': fewer squares in automatic at Wide',wide.automatic<wide.full||!wide.full,wide)
+    // Wide looks down from above the pitch, which has no blades before the
+    // second milestone. Its own counts are both zero, so judge the whole path.
+    const turf=rows.filter(r=>r.full),idle=turf.filter(r=>!r.automatic)
+    check(name+': fewer squares in automatic wherever the window holds turf',turf.length>20&&idle.length>0&&turf.every(r=>r.automatic<r.full),
+     {poses:turf.length,drawingNone:idle.length,wide:[wide.full,wide.automatic]})
    }
    await page.close()
   }
