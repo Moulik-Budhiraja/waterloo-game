@@ -32,13 +32,15 @@ export default {
     function question(actor:string,matter?:Matter){
       if(matter)return raised(actor,matter)
       if(city.open||city.out||!ctx.player.grounded){service.cancel();return}
-      const answer=(yes:boolean)=>{if(yes)meet(actor);service.answer(yes);city.close()}
+      const answer=(yes:boolean)=>{if(yes)meet(actor);answered(yes);city.close()}
       city.show(ref('city.dialog.original',{value:verbatim(r.get(actor)?.name??'Neighbour')}),
         ref('city.dialog.original',{value:verbatim('Would you like to go out sometime?')}),
         [button('Yes, I’d like that',()=>answer(true)),button('Let’s stay friends',()=>answer(false))])
       incoming=panel.querySelector('p')
     }
     let incoming:Element|null=null
+    // Once it is answered, its page going away must not cancel the next question.
+    function answered(yes:boolean){incoming=null;service.answer(yes)}
     const service=dating(r,social,msg,phone,clock,link.homes.town,accepts(ctx.saved)?ctx.saved:undefined,ctx.checkpoint,locked,available,question,(x,y,instant)=>{
       for(const [who,cause] of [[x,y],[y,x]])if(who!==a)moods.feel(who,'breakup',{instant,cause})
     })
@@ -214,7 +216,7 @@ export default {
     // They have said it. The player can take as long as they like to answer.
     function raised(b:string,matter:Matter){
       if(listening?.b!==b||!still()){service.cancel();return}
-      const reply=(key:'accept'|'decline'|'understood',yes:boolean)=>choice(label(`dating-and-romance.choice.${key}`),()=>{accepted=yes;service.answer(yes)})
+      const reply=(key:'accept'|'decline'|'understood',yes:boolean)=>choice(label(`dating-and-romance.choice.${key}`),()=>{accepted=yes;answered(yes)})
       const both=[reply('accept',true),reply('decline',false)]
       switch(matter.kind){
         case 'invite':tell(b,invitation(matter.terms),both);break
