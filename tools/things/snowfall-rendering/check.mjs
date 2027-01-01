@@ -236,14 +236,7 @@ async function run(root,name){
     console.log(name,'ready')
     const result=await check(page,name,c)
     await page.evaluate(()=>{__take.close();capture.dispose()})
-    // The streaming service reports missing classification tiles to the
-    // console separately. Preserve that diagnostic with the raw evidence.
-    const streaming=errors.filter(e=>/^Error: Missing buildings -?\d+_-?\d+\n/.test(e))
-    if(streaming.length){
-      writeFileSync(join(out,name+'-streaming-errors.json'),JSON.stringify(streaming))
-      console.warn(name,'building-classification errors',streaming.map(e=>e.split('\n')[0]))
-    }
-    assert.deepEqual(errors.filter(e=>!streaming.includes(e)),[])
+    assert.deepEqual(errors,[])
     console.log(name,'snowfall checks passed')
     return result
   }catch(e){

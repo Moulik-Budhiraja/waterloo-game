@@ -13,6 +13,8 @@ node tools/world/findings/weather-tree-clearance/frames.mjs ../proof
 
 The tests record the current defect. They fail if the shader changes, the bound loses wind, the three reproduced excursions change or any wall loses positive separation. A passing reproduction still leaves the original radius claim false.
 
+The pinned shader is the one used without the wind field. It includes the ice coating, which reads the resting normal and leaves the vertex position alone. With the wind field, `crownMotion` in [foliage.ts](../../../../src/things/wind-field/foliage.ts) stops each leaf at the crown radius.
+
 ## Vertex extent
 
 At (-876, 456), species 0 variant 1, vertex 251 reaches 8.266083 m at 90 km/h from 210° and 16479/60 seconds. The ten-minute maxima at 60 Hz are 7.636856 m in calm air and 8.055986 m at 60 km/h from the same direction.
