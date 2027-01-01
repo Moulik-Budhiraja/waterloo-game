@@ -4,7 +4,6 @@ import {Readable} from 'node:stream'
 import {pipeline} from 'node:stream/promises'
 import {fileURLToPath} from 'node:url'
 import {gunzipSync} from 'node:zlib'
-import {createRequire} from 'node:module'
 import {observations} from './adapters.mjs'
 import {requireValue as check,shape} from './geometry.mjs'
 import {validate,resolve as reconcile,key,json,hash,unique,compare} from './records.mjs'
@@ -66,12 +65,16 @@ function current(paths,owner,family){
 }
 // A family may store bare evidence and name the module beside its tools that turns
 // it into placements. The code always comes from this checkout, never from the data.
-function deriver(paths,owner,config){
-  if(!config.derive)return
-  check(key(owner)&&/^[a-z0-9-]+\.mjs$/.test(config.derive),'derive module')
-  return createRequire(import.meta.url)('../'+owner+'/'+config.derive).derive(config,file=>read(safe(paths.t,file)))
+export async function deriver(owner,family,{root=process.cwd()}={}){
+  let config
+  // run() reports an unreadable family in full.
+  try{config=read(safe(getPaths(root,owner,family).t,'family.json'))}catch{}
+  const derive=config?.derive
+  if(!derive)return
+  check(/^[a-z0-9-]+\.mjs$/.test(derive),'derive module')
+  return (await import('../'+owner+'/'+derive)).derive
 }
-function compile(paths,owner,family,previous,max){
+function compile(paths,owner,family,previous,max,derive){
   const config=read(safe(paths.t,'family.json'))
   check(config.owner===owner&&config.family===family,'family mismatch')
   validate(config)
@@ -79,13 +82,14 @@ function compile(paths,owner,family,previous,max){
     check(['Polygon','MultiPolygon'].includes(c.geometry.type),'coverage footprint')
     return {...c,geometry:shape(c.geometry,'game',null,c.geometry.type==='Polygon'?c.geometry.coordinates[0][0]:c.geometry.coordinates[0][0][0]).geometry}
   }))
+  check(!config.derive||derive,'pass the derive function of '+config.derive)
   const counts={total:0,city:{},variant:{},confidence:{},status:{},sources:{}}
-  const all=[],derived=deriver(paths,owner,config)
+  const all=[],derived=config.derive&&derive(config,file=>read(safe(paths.t,file)))
   for(const input of config.inputs){
     try{
       check(Object.hasOwn(config.sources,input.source)&&input.map&&Number.isInteger(input.count)&&input.count>=0,'input declaration')
       check(input.file.split('/')[0]!=='audit','audit input')
-      const data=derived?.(input)??read(safe(paths.t,input.file))
+      const data=derived&&derived(input)||read(safe(paths.t,input.file))
       for(const observation of observations(data,input,config.sources[input.source]))all.push(observation)
       counts.sources[input.source]=(counts.sources[input.source]??0)+input.count
     }catch(e){throw Error(input.file+' row/input '+e.message)}
@@ -189,7 +193,7 @@ function recover(paths,live){
   }
   remove(stage)
 }
-export function run(action,owner,family,{root=process.cwd(),beforeSwitch,max=limit}={}){
+export function run(action,owner,family,{root=process.cwd(),beforeSwitch,max=limit,derive}={}){
   const paths=getPaths(root,owner,family)
   let locked=false
   try{
@@ -207,7 +211,7 @@ export function run(action,owner,family,{root=process.cwd(),beforeSwitch,max=lim
       try{fs.linkSync(claim,paths.lock);locked=true}finally{fs.unlinkSync(claim)}
     }
     const previous=current(paths,owner,family)
-    const result=compile(paths,owner,family,previous,max)
+    const result=compile(paths,owner,family,previous,max,derive)
     if(action==='check')check(result.revision===previous?.revision,'output differs')
     if(action==='build'&&result.revision!==previous?.revision)publish(paths,result,previous,beforeSwitch)
     return action==='inspect'?{counts:result.counts,...result.full()}:{revision:result.revision,counts:result.counts}
@@ -245,6 +249,9 @@ export function readFamily(owner,family,{root=process.cwd(),audit=false}={}){
     }}
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
-  try{await pipeline(Readable.from(pieces(run(...process.argv.slice(2,5)))),process.stdout,{end:false});console.log()}
+  try{
+    const [action,owner,family]=process.argv.slice(2),derive=await deriver(owner,family)
+    await pipeline(Readable.from(pieces(run(action,owner,family,{derive}))),process.stdout,{end:false});console.log()
+  }
   catch(error){console.error(error.message);process.exitCode=1}
 }

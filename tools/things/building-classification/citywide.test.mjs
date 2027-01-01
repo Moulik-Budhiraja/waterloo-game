@@ -1,13 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import {join} from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {spawnSync} from 'node:child_process'
 import {prepare,link,relate,inverse,Index,shared,displacement} from './crosswalk.mjs'
 import {reconcile} from './ledger.mjs'
 import {area,loops,wall,material,civic} from './evidence.mjs'
 import {city,describe,shared as repeated} from './city.mjs'
 import {comparables,similar,suits} from './comparables.mjs'
 import {choose,classify,bands} from './classify.mjs'
-import {open,packed} from './citywide.mjs'
+import {derive,freeze,open,packed} from './citywide.mjs'
 import {layerSource} from './gather.mjs'
+import {run,readFamily} from '../placement-data/cli.mjs'
 
 // Integer centimetres, as every frozen outline is stored.
 const box=(x,y,w=1000,h=1000)=>[[[[x,y],[x+w,y],[x+w,y+h],[x,y+h],[x,y]]]]
@@ -244,4 +249,23 @@ test('the short donor lists lead choose() to the same decision as the full ones'
 test('a compressed input opens to the same rows',()=>{
   const rows=[{id:'1',geometry:{type:'Polygon',coordinates:[[[1.25,0],[2,0],[2,3.5],[1.25,0]]]},evidence:{tags:[['osm/way/1',{building:'yes'}]],run:null}}]
   assert.deepEqual(open(packed(rows)),rows)
+})
+test('the inputs hold evidence alone, and every way to check them derives the rest',t=>{
+  const root=fs.mkdtempSync('../derive-'),names=['building-classification','footprints'],dir=join(root,'tools/things',names[0],'placements',names[1])
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}))
+  const tags={building:'detached','roof:shape':'gabled','building:material':'brick'},census=['2021S051235300027',[0,20,140,35,0,0,0,0]]
+  const rows=[0,1].map(i=>evidence({id:'osm-way-'+i,source:'osm',feature:'way/'+i,parts:box(i*2000,0),anchor:[i*2000+500,500],census,tags:[['self','way/'+i,tags,'2025-01-01']]}))
+  const meta={publisher:'Map',kind:'osm',url:'https://example.org',locator:'homes',credit:'Map',date:'2026',meaning:'edit',retrieved:'2026-05-01'}
+  const files={...freeze(rows,[['osm','way/0','active'],['osm','way/1','active']]),'campus.json':'[]','city.json':'{"places":{}}','family.json':JSON.stringify({version:1,owner:names[0],family:names[1],
+    packed:true,derive:'citywide.mjs',links:'links.json.gz',sources:{osm:meta},decisions:{},coverage:[],review:[],inputs:[{source:'osm',file:'osm-0.json.gz',adapter:'survey',count:2,
+      map:{id:'id',city:'city',attributes:'attributes'},defaults:{support:{kind:'ground',offset:0},variant:'footprint',confidence:'interpreted'}}]})}
+  fs.mkdirSync(dir,{recursive:true})
+  for(const [name,bytes] of Object.entries(files))fs.writeFileSync(join(dir,name),bytes)
+  assert.deepEqual(open(files['osm-0.json.gz']).map(r=>Object.keys(r.properties)),[['id'],['id']])
+  assert.throws(()=>run('build',...names,{root}),/derive function of citywide.mjs/)
+  const {revision}=run('build',...names,{root,derive}),[home]=readFamily(...names,{root}).rows()
+  assert.deepEqual([home.attributes.type,home.attributes.era,home.attributes.roof],['detached','1981-1990','gable'])
+  const cli=spawnSync(process.execPath,[fileURLToPath(new URL('../placement-data/cli.mjs',import.meta.url)),'check',...names],{cwd:root,encoding:'utf8'})
+  assert.equal(cli.stderr,'')
+  assert.equal(JSON.parse(cli.stdout).revision,revision)
 })

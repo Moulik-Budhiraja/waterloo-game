@@ -1,5 +1,5 @@
 import {complete} from './first.mjs'
-import {extend,places} from './citywide.mjs'
+import {derive,extend,places} from './citywide.mjs'
 import {gunzipSync} from 'node:zlib'
 import {pages,base} from './pages.mjs'
 import {ShapeUtils,Vector2} from 'three'
@@ -136,7 +136,7 @@ export function survey(action,root,files=inventory(),beforeSwitch){
     if(action==='check')matches(path,bytes)
     else fs.writeFileSync(path,bytes)
   }
-  return run(action,owner,family,{root,beforeSwitch})
+  return run(action,owner,family,{root,beforeSwitch,derive})
 }
 export function readBuildings(root,audit=false){
   const reader=readFamily(owner,family,{root,audit})
@@ -163,7 +163,7 @@ export function release(action,root,packed){
   const tiles=read('public/assets/campus.json').tiles
   if(action==='check'){
     for(const pair of stored(files,directory(root)))matches(...pair)
-    const result=run('check',owner,family,{root})
+    const result=run('check',owner,family,{root,derive})
     pages(root,version,tiles,true)
     return result
   }
