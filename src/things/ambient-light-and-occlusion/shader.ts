@@ -118,9 +118,10 @@ export function bindMaterial(m:T.Material,values:Uniforms,qa:boolean,air?:Graphi
 // Keep the functions for reuse while the underlying hooks stay the same.
 export function materialBinding(m:T.Material,values:Uniforms,qa:boolean,air?:Graphics["air"]){
   const compile=m.onBeforeCompile,key=m.customProgramCacheKey
-  let original:string
+  let original:string,live=false
   const wrapped:typeof compile=function(s,r){
     compile.call(m,s,r)
+    if(!live)return
     const ground=s.fragmentShader.includes('vec4 groundMask=')
     const rail=roles.get(m)==='rail'
     if(!rail&&!s.fragmentShader.includes('#include <lights_fragment_begin>'))return
@@ -173,8 +174,12 @@ export function materialBinding(m:T.Material,values:Uniforms,qa:boolean,air?:Gra
       }
       #include <opaque_fragment>`)
   }
-  const cache=()=>(key===T.Material.prototype.customProgramCacheKey?original:key.call(m))+'-ambient-v3-'+(tracked.get(m)?.kind??roles.get(m)??m.type)+(qa?'-qa':'')
+  const cache=()=>(key===T.Material.prototype.customProgramCacheKey?original:key.call(m))+
+    (live?'-ambient-v3-'+(tracked.get(m)?.kind??roles.get(m)??m.type)+(qa?'-qa':''):'')
   function restore(){
+    // Weather may have been hooked on top since. This hook then stays in
+    // the chain and must add nothing, or the next binding declares it all twice.
+    live=false
     if(m.onBeforeCompile===wrapped)m.onBeforeCompile=compile
     if(m.customProgramCacheKey===cache)m.customProgramCacheKey=key
     m.needsUpdate=true
@@ -184,7 +189,7 @@ export function materialBinding(m:T.Material,values:Uniforms,qa:boolean,air?:Gra
       return air===current&&compile===m.onBeforeCompile&&key===m.customProgramCacheKey
     },
     attach(){
-      original=key.call(m)
+      original=key.call(m);live=true
       m.customProgramCacheKey=cache;m.onBeforeCompile=wrapped;m.needsUpdate=true
       return restore
     }
