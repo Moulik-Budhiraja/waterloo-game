@@ -96,6 +96,7 @@ await withGame(out,async root=>{
         return {x,y,z,yaw,pitch,keys:[...keys],stickX,stickY,jump:!!input.jump||!!input.jumpHeld,
           forward:input.forward,right:input.right,lock:!!document.pointerLockElement,level:walk.rooms.active?.level}
       })
+      let ran=0
       const capture=async(name,compare=false)=>{
         const file=resolve(out,width+'-'+name)
         const render=()=>page.evaluate(()=>{
@@ -117,7 +118,7 @@ await withGame(out,async root=>{
           counters=next
         }
         assert.equal(stable,3)
-        assert.equal(await page.evaluate(()=>window.capture.observe(0).updates),0)
+        assert.equal(await page.evaluate(()=>window.capture.observe(0).updates),ran)
         if(compare){
           await page.evaluate(()=>fixture.hide(true))
           assert.equal(await render(),counters)
@@ -197,13 +198,34 @@ await withGame(out,async root=>{
             p.teleport(r.lift.x,r.y,r.lift.z,r.lift.angle);w.chase.place(r.lift.angle,.063)
             await r.ready;w.update(0,true)
           }
-          if(wide){
+          window.widen=()=>{
+            if(!wide)return
             c.position.lerp({x:p.x,y:p.y+1.4,z:p.z},.2);c.position.y+=.35
             c.fov=76;c.updateProjectionMatrix();c.lookAt(p.x,p.y+1.2,p.z);c.updateMatrixWorld()
           }
+          widen()
           w.render()
           w.ui.resetTrace()
         },[library,wide])
+        // The player presses the elevator's call button by hand, so its picker
+        // opens once the world has run through the reach. Offer it again first.
+        // Nothing else may run the world, so count only these steps.
+        const advance=async frames=>{
+          const [before,after,open]=await page.evaluate(frames=>{
+            const count=()=>window.capture.observe(0).updates,before=count()
+            for(let i=0;i<frames&&!walk.lift.visible;i++)walk.update(1/60)
+            // The steps put the camera back behind the player.
+            widen()
+            walk.render()
+            return [before,count(),walk.lift.visible]
+          },frames)
+          assert.equal(before,ran)
+          ran=after
+          return open
+        }
+        const offer=()=>advance(1)
+        const reach=async()=>assert(await advance(66),'The elevator picker did not open')
+        const call=async()=>{await offer();await press('e');await reach()}
         const hud=async library=>{
           const {occupied:o}=await read()
           assert.equal(await page.locator('h1').textContent(),library?'Dana Porter Library':'Arts Quad')
@@ -222,7 +244,7 @@ await withGame(out,async root=>{
         }
         await at(0)
         if(test>6){
-          await checkPanels({test,width,height,touch,page,at,view,read,state,capture,centre,press,pose,rows})
+          await checkPanels({test,width,height,touch,page,at,view,read,state,capture,centre,press,pose,call,rows})
           continue
         }
         if(test>3){
@@ -233,6 +255,10 @@ await withGame(out,async root=>{
           await pose(false);await hud(false);await capture('Q-'+view,true)
         }
         await pose(true)
+        await hud(true)
+        // The first reach steps up to the button. Later ones start from there.
+        await call();await press('Escape');await offer()
+        await page.evaluate(()=>walk.ui.resetTrace())
         const before=await state()
         assert.equal(before.level,2)
         await hud(true)
@@ -248,37 +274,38 @@ await withGame(out,async root=>{
             await at(80)
             if(tap)await finger('touchEnd',point)
             else await mouse.up()
-            await page.waitForFunction(()=>walk.lift.visible)
+            await reach()
             await at(120)
             await page.locator('#closeLift').click()
+            await offer()
             assert.deepEqual((await read()).occupied.act,bounds)
             assert.deepEqual(await state(),before)
           }
         }
         if(test===2){
           await page.keyboard.down('e');await at(40);await page.keyboard.down('e')
-          await at(80);await page.keyboard.up('e')
+          await at(80);await page.keyboard.up('e');await reach()
           assert.equal((await read()).focus,'2')
           assert.deepEqual(await page.locator('#stops button').evaluateAll(bs=>bs.map(b=>+b.dataset.stop)),[1,2,3,6,7,8,9,10])
           await capture('picker-'+view,true)
-          await at(120);await press('Escape')
+          await at(120);await press('Escape');await offer()
           await capture('restored-'+view)
           assert.deepEqual((await read()).occupied.act,bounds)
-          await press('e');await press('ArrowRight');assert.equal((await read()).focus,'3')
+          await call();await press('ArrowRight');assert.equal((await read()).focus,'3')
           await press('ArrowLeft');assert.equal((await read()).focus,'2')
           await press('m');assert.equal((await read()).owner,'play')
-          await press('e')
+          await call()
           await mouse.move(width-5,10);await mouse.down();await mouse.up()
           assert.equal((await read()).owner,'play')
-          await press('e')
+          await call()
           await mouse.move(...await centre('[data-stop="3"]'));await mouse.down()
           await page.evaluate(()=>document.activeElement.dispatchEvent(new PointerEvent('pointercancel',{bubbles:true,pointerId:1})))
           await mouse.up()
           assert.equal((await read()).owner,'lift')
           await press('Escape')
           await page.keyboard.down('w')
-          await page.evaluate(()=>window.dispatchEvent(new Event('blur')))
-          await press('e');await press('Escape');await page.keyboard.up('w')
+          await page.evaluate(()=>{for(const type of ['blur','focus'])window.dispatchEvent(new Event(type))})
+          await call();await press('Escape');await page.keyboard.up('w')
           assert.deepEqual(await state(),before)
         }
         if(test===3){
@@ -300,10 +327,10 @@ await withGame(out,async root=>{
         assert.equal(count('open'),count('close'))
         if(test===2&&wide){
           // Confirm actual callbacks, including a real change of floor after the cancellation cases.
-          await press('e');await press('Tab');assert.equal((await read()).focus,'3')
+          await call();await press('Tab');assert.equal((await read()).focus,'3')
           await press('Shift+Tab');assert.equal((await read()).focus,'2')
           await press('Space');assert.equal((await read()).owner,'play')
-          await press('e')
+          await call()
           if(width===320)await page.tap('[data-stop="3"]')
           else if(width===480)await page.click('[data-stop="3"]')
           else {await press('ArrowRight');await press('Enter')}
@@ -324,7 +351,7 @@ await withGame(out,async root=>{
           }
         }
       }
-      assert.deepEqual(await page.evaluate(()=>[walk.hud.atlas.width,walk.hud.atlas.height,document.querySelector('#mini').width]),[4096,4096,384])
+      assert.deepEqual(await page.evaluate(()=>[walk.hud.atlas.width,walk.hud.atlas.height,document.querySelector('#mini').width]),touch?[2048,2048,384]:[4096,4096,384])
       assert([...fonts].every(f=>/^\/assets\/(inter-[67]00|barlow-condensed-700)\.woff2$/.test(f)))
       writeFileSync(resolve(out,width+'-'+test+'.json'),JSON.stringify({rows,fonts:[...fonts]}))
       assert.deepEqual(errors,[])

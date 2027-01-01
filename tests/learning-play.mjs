@@ -33,6 +33,8 @@ await page.route('**/*',r=>{
  return existsSync('public'+path)?r.fulfill({path:'public'+path}):r.abort()
 })
 page.setDefaultTimeout(4000)
+// Start on bare ground, whatever fell in this world's forecast.
+await page.addInitScript(()=>{localStorage['waterloo.atmosphere.v1']??='{"sky":"Clear"}'})
 await page.goto('http://127.0.0.1/?qa')
 await page.waitForSelector('body.ready',{timeout:125000})
 await page.evaluate(()=>{walk.freeze();walk.waterloo.set({minute:660,sky:'Clear'})})

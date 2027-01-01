@@ -157,6 +157,11 @@ export class Mechanism {
       let q=from
       for(let n=0;q!==end;n++){
         const d=gap(body,this.frame,m,q)
+        // Someone up against the push bar does not stop it moving away.
+        if(d<=.00001&&n<64){
+          const next=q+Math.sign(end-q)*Math.min(.01,Math.abs(end-q))
+          if(gap(body,this.frame,m,next)>d+.000001){q=next;continue}
+        }
         if(d<=.00001||n===64){end=q;hit=body.id;break}
         q=Math.abs(end-q)<=d/speed?end:q+Math.sign(end-q)*d/speed
       }

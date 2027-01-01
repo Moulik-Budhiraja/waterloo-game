@@ -17,7 +17,9 @@ export type Driver=Car&{
   stunned?:number,offset?:number,pass?:{car:Car,side:number},id:number,lane:Lane,s:number,forward:number,rx:number,rz:number,ratio:number,
   velocity:number,desired:number,limit:number,braking:boolean,brake:number,
   turn?:Turn,blinker:number,lastStop:number,wait:number,wheel:number,half:number,gap:number,
-  segment:number,priority:number,acceleration:number
+  segment:number,priority:number,acceleration:number,
+  // How far the lights have come up since it arrived on the loaded streets.
+  lamps?:number
 }
 const bodyRadius=[.337,.375,.323,.349],bodyHalf=[2.368,2.412,2.145,2.313]
 const colors=[0xf3f4f1,0x181b20,0x1d242e,0xc5c5c7,0x797e83,0x0c1420,0xa5a4a1,0xe9e3da,0x2f3539,0x8c151d,0x255180,0x13464b,0x616369,0xf9f9f7,0x090b10,0x550e11,0x995c43,0x3c4743,0xcebd9e,0x283f59,0x909695]
@@ -100,6 +102,7 @@ export class Lane{
 
 const pose=new T.Euler()
 type Closure={closed:(index:number)=>boolean}
+type Border={lane:Lane,s:number,from:string,to:string,due:number}
 export class Traffic{
   guidance=new Map<Driver,{before(time:number):number,after(time:number):void}>()
   signals?:{
@@ -116,13 +119,20 @@ export class Traffic{
   cars:Driver[]=[]
   private covered?:Set<string>
   private away=new Map<string,Driver[]>()
+  // Drivers in away who left the loaded streets or had no room to come back,
+  // longest wait first. Each later arrives where a lane enters those streets.
+  private spare=new Set<Driver>()
+  private arriving:{d:Driver,lane:Lane,s:number}[]=[]
+  private borders?:Border[]
+  private entrances:Border[]=[]
   private area(x:number,z:number){return Math.floor(x/256)+'_'+Math.floor(z/256)}
   *vehicles(){
     yield* this.cars
     for(const group of this.away.values())yield* group
+    for(const {d} of this.arriving)yield d
   }
   isDistant(d:Driver){return !!this.away.get(this.area(d.x,d.z))?.includes(d)}
-  private parkDistant(){
+  private parkDistant(leaving=false){
     if(!this.covered)return
     let keep=0
     for(const d of this.cars){
@@ -130,26 +140,65 @@ export class Traffic{
       if(this.covered.has(k)||d===this.handoff||d.change||d.pass){this.cars[keep++]=d;continue}
       const out=this.away.get(k)??[]
       out.push(d);this.away.set(k,out)
+      if(leaving)this.spare.add(d)
     }
     this.cars.length=keep
   }
   transfer(keys:readonly string[]){
     const covered=this.covered=new Set(keys)
     this.parkDistant()
+    this.cells.cells.clear()
+    for(const d of this.cars)this.cells.add(d,d.x,d.z,10)
     for(const k of covered){
       const incoming=this.away.get(k)
       if(!incoming)continue
       this.away.delete(k)
-      for(const d of incoming){
+      const waiting=incoming.filter(d=>{
+        // Drivers who left by the same lane all stopped on the same spot.
+        if(this.touching(d)){this.spare.add(d);return true}
+        this.spare.delete(d)
         this.residentSpawn?.(d)
-        this.cars.push(d)
-      }
+        this.cars.push(d);this.cells.add(d,d.x,d.z,10)
+      })
+      if(waiting.length)this.away.set(k,waiting)
     }
     this.cars.sort((a,b)=>a.id-b.id)
-    this.cells.cells.clear()
     this.visible.length=0
     for(const lane of this.lanes)lane.ordered.length=0
-    for(const d of this.cars)this.cells.add(d,d.x,d.z,10)
+    this.borders??=this.survey()
+    this.entrances=this.borders.filter(b=>covered.has(b.to)&&!covered.has(b.from)&&covered.has(this.area(...b.lane.at(b.s))))
+  }
+  private touching(d:Driver){
+    for(const o of this.obstacles)if(overlap(d,o).depth>-.4)return true
+    return !!this.cells.at(d.x,d.z)?.some(o=>overlap(d,o).depth>-.4)
+  }
+  // Every place where a lane passes from one square to another. Squares are
+  // convex, so an edge with both ends in one square never leaves it.
+  private survey(){
+    const borders:Border[]=[]
+    for(const lane of this.lanes){
+      const p=lane.line.p
+      for(let i=1;i<p.length;i++){
+        let from=this.area(...p[i-1])
+        if(from===this.area(...p[i]))continue
+        for(let at=lane.dist[i-1];at<lane.dist[i]+1;at++){
+          const to=this.area(...lane.at(Math.min(at,lane.dist[i])))
+          if(to===from)continue
+          const s=this.opening(lane,at)
+          if(s!==undefined)borders.push({lane,s,from,to,due:this.rng()*lane.volume/lane.line.speed})
+          from=to
+        }
+      }
+    }
+    return borders
+  }
+  // Arrivals start at full speed. Keep them out of junctions, and far enough
+  // back to stop for one.
+  private opening(lane:Lane,s:number){
+    const busy=lane.line.stops.map(([at])=>[at,at])
+    for(const {arms} of this.junctions.hubs)for(const arm of arms)if(arm.road===lane)busy.push([arm.min,arm.max])
+    for(let q;q=busy.find(([a,b])=>s>a-30&&s<b+5);)s=q[1]+5
+    return s+12<lane.length?s:undefined
   }
   visible:Driver[]=[]
   id=0
@@ -209,6 +258,31 @@ export class Traffic{
     const [x,z]=lane.at(s)
     for(const c of this.obstacles)if(Math.hypot(c.x-x,c.z-z)<gap)return false
     return !this.cells.at(x,z)?.some(o=>Math.abs((o.x-x)*o.rz-(o.z-z)*o.rx)<2.164&&Math.hypot(x-o.x,z-o.z)<gap)
+  }
+  private arrive(lane:Lane,s:number){
+    for(const d of this.spare){
+      // Someone is steering it, or its chassis is still at the old place.
+      if(this.guidance.has(d)||this.physics.bodies?.cars?.owns(d))continue
+      const group=this.away.get(this.area(d.x,d.z))!
+      group.splice(group.indexOf(d),1)
+      this.spare.delete(d)
+      // Signals must see it gone before it turns up somewhere else.
+      this.arriving.push({d,lane,s})
+      return
+    }
+    this.spawn(lane,s).lamps=0
+  }
+  private enter(d:Driver,lane:Lane,s:number){
+    const segment=lane.find(s)
+    Object.assign(d,{lane,s,segment,velocity:lane.speeds[segment]*d.ratio,turn:this.choose(lane,s),
+      lastStop:-1,wait:0,offset:0,stunned:0,brake:0,braking:false,blinker:0,lamps:0})
+    lane.pose(d)
+    this.residentSpawn?.(d)
+    this.cars.push(d);this.cells.add(d,d.x,d.z,10)
+  }
+  // Time to the next arrival on a lane, in seconds of full demand.
+  private headway(lane:Lane){
+    return lane.volume/lane.line.speed*(this.rng()<.45?.39+this.rng()*.46:1.31+this.rng()*.976)
   }
   spawn(lane:Lane,s:number){
     const body=[0,0,1,1,1,2,2,3,0][Math.floor(this.rng()*9)],ratio=.822+this.rng()*.22
@@ -428,13 +502,30 @@ export class Traffic{
       if(lane.entering>0||!this.share)continue
       const start=lane.line.p[0]
       if(Math.hypot(p.x-start[0],p.z-start[1])<93||!this.clear(lane,0,16))continue
-      this.spawn(lane,0)
-      lane.entering=lane.volume/lane.line.speed*(this.rng()<.45?.39+this.rng()*.46:1.31+this.rng()*.976)
+      this.arrive(lane,0)
+      lane.entering=this.headway(lane)
+    }
+    for(const e of this.entrances){
+      const {lane,s}=e
+      e.due-=dt*this.share*(lane.campus?this.campusDemand:this.demand)
+      if(e.due>0||!this.share)continue
+      // These are partway along a road, so stay past the distance bodies are drawn.
+      const [x,z]=lane.at(s),a=lane.headings[lane.find(s)]
+      if(Math.hypot(p.x-x,p.z-z)<274||!this.clear(lane,s,16))continue
+      // Leave room to brake behind a queue that has backed up to here.
+      if(this.cars.some(o=>{
+        const [side,along]=local(0,0,-a,o.x-x,o.z-z)
+        return Math.abs(side)<2.164&&along<0&&along>-40
+      }))continue
+      this.arrive(lane,s)
+      e.due=this.headway(lane)
     }
     this.cells.cells.clear()
     for(const d of this.cars){
       d.lane.ordered.push(d)
       this.cells.add(d,d.x,d.z,10)
+      // Lights show at any distance, so an arrival brings them up over 4 s.
+      if(d.lamps!==undefined&&d.lamps<1)d.lamps=Math.min(1,d.lamps+dt/4)
       this.destination(d,dt,time,rail)
       const guide=this.guidance.get(d)
       if(guide)d.limit=Math.min(d.limit,guide.before(time))
@@ -549,6 +640,7 @@ export class Traffic{
   observed(time:number){
     this.signals?.observe(this.cars)
     for(const guide of this.guidance.values())guide.after(time)
+    for(const {d,lane,s} of this.arriving.splice(0))this.enter(d,lane,s)
   }
   tick(dt:number,p:Walker,rail:Closure,people:Pedestrian[]=[]){
     const n=Math.ceil(dt*24)
@@ -560,7 +652,7 @@ export class Traffic{
     this.refreshVehicles(p)
   }
   refreshVehicles(p:Walker){
-    this.parkDistant()
+    this.parkDistant(true)
     const b=this.physics.vehicles,terrain=this.physics.plan.terrain
     const wheel=(x:number,z:number)=>terrain.surfaces?.height(x,z)??terrain.at(x,z)
     // Entry removes the parked walls. Keep the live body solid to walkers
