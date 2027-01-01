@@ -167,7 +167,8 @@ export function harveys(r:Room){
   r.wall([1.51,7.486],[1.51,8.169],.07,1.235,false)
   banquette(r,right-.518,.587,5.442,-half,0x4e4135,0x322d27,0x402f27)
   for(let i=0;i<3;i++){
-    const v=2.503-i*1.832,x=right-1.168
+    // Leave room to stand between the last table and the till.
+    const v=2.753-i*1.832,x=right-1.168
     dinerTable(r,x,v,-half,{...style,top:i===1?0xdb6936:0xd8b783},1.452,.742,2,i===0?0:1,-1)
     if(i!==1)board(r,'Harvey print '+(i?1:0),right-.17,2.135,v,.965,1.164,-half)
   }

@@ -5,7 +5,7 @@ import {Quaternion,Matrix4,Vector3 as V} from 'three'
 import type {Context} from '../feature-modules/index.ts'
 import type {Handle} from '../interaction-arbitration/index.ts'
 import type {Action} from '../interaction-arbitration/live.ts'
-import {clear} from '../interaction-arbitration/geometry.ts'
+import {clear,intersects} from '../interaction-arbitration/geometry.ts'
 import {controllers} from '../player-controller/thing.ts'
 import {filter,floorAt} from '../player-controller/support.ts'
 import {masks,playLayer,setTargets,smoothWeight,stopLayer,type Layer} from '../character-animation/layers.ts'
@@ -15,7 +15,7 @@ import {occupied} from '../door-handling/hand.ts'
 import type {Inventory} from '../inventory-and-ownership/index.ts'
 import {collecting,armClear,crossing,duration,parts,preview,rotation,skin,target,turn,valid,type Bend,type Part} from './fit.ts'
 import type {ActionPoint} from '../../actions.ts'
-import type {Input} from '../../physics.ts'
+import type {Barrier,Input} from '../../physics.ts'
 
 type Plan={bend:Bend,part:Part,side:Side,stance:V,origin:V,heading:number,angle:number,align:number,revision:number}
 type Attempt=Plan&{slot?:Reservation,anchor?:V,detach?:()=>void,support?:Support,elbow?:V,handle:Handle,token:string,start:number,layer?:Layer,committed:boolean,miss?:number,ordinal:number}
@@ -57,10 +57,24 @@ export function createReach(ctx:Context){
       if(active?.part===part)terminate(active,'removed')
     }
   }
+  // Invisible rails wrap each counter and machine to keep feet out, often well
+  // above its worktop. The hand passes the ones in front of its own surface,
+  // and is checked against the worktop, cabinet and glass drawn there. Rails
+  // elsewhere, walls up to the ceiling and people still stop it.
+  function housing(part:Part){
+    if(part.rails)return part.rails
+    const {room,center,yaw}=part,rails=new Set<Barrier>()
+    const out=new V(Math.sin(yaw),0,Math.cos(yaw)),from=center.clone().addScaledVector(out,-.055),to=center.clone().addScaledVector(out,.6)
+    if(room)for(const rail of physics.furniture?.grid.around(center.x,center.z,.66)??[])
+      if((rail.partition||rail.top<room.y+room.h-.01)&&intersects(from,to,{...rail,r:rail.r+.055,base:-Infinity,top:Infinity}))rails.add(rail)
+    // Sneeze guards also carry a thick line that hides what is behind them.
+    for(const line of physics.sight?.grid.around(center.x,center.z,.2)??[])
+      if(intersects(center,center,{...line,r:line.r+.055}))rails.add(line)
+    return part.rails=rails
+  }
   function sweep(part:Part){
     const normal=part.face?new V().setFromMatrixColumn(part.face,2):new V(Math.sin(part.yaw),0,Math.cos(part.yaw))
-    const wall=part.terminal
-    const rail=wall&&'furniture/'+[...wall.a,...wall.b,wall.r,wall.base,wall.top].join('/')
+    const rails=housing(part),ids=new Set([...rails].map(w=>'furniture/'+[...w.a,...w.b,w.r,w.base,w.top].join('/')))
     return (from:V,to:V,radius:number)=>{
       const solver=physics.bodies
       if(!solver)return 0
@@ -72,17 +86,19 @@ export function createReach(ctx:Context){
         if(hit!==undefined)return hit
       }
       const end=to.clone().addScaledVector(normal,.00002)
-      if(!clear(physics,from,end,part.terminal))return 0
-      // Room movement rails enclose the entire worktop. Check the actual
-      // room mesh above, and refine the last few cm against the skin.
+      if(!clear(physics,from,end,rails))return 0
+      // The room mesh holds its own floor, so the ground modelled outdoors
+      // must not fill a room below grade. Refine the last few cm on the skin.
       const hits=solver.sweep({kind:'sphere',radius},{position:from.toArray()},{position:to.toArray()},
         {sensors:false,test:(h,id)=>!(h.id==='player'&&h.owner.startsWith('rig/'))&&
-          !(h.owner==='world'&&h.id===rail)})
+          !(h.owner==='world'&&(ids.has(h.id)||part.room&&/^(plan|terrain)\//.test(h.id)))})
 
       for(const hit of hits){
         const v=from.clone().lerp(to,hit.fraction).sub(part.center).applyMatrix4(rotation(-part.yaw))
-        if(Math.abs(v.x)>.065||Math.abs(v.y)>.115||v.z>.07||hit.part!=='room'||
-          !hit.body.id.startsWith('room/'+part.room?.l.b.id+'/'+part.room?.level+'/lens/'))return hit.fraction
+        // A flat surface also runs on towards the player, below the hand.
+        const near=Math.abs(v.y)<.115&&v.z<.07||part.face&&part.face.elements[9]>.99&&Math.abs(v.z)<.115&&v.y<.07
+        const own='room/'+part.room?.l.b.id+'/'+part.room?.level
+        if(Math.abs(v.x)>.065||!near||!hit.body.id.startsWith(own+'/lens/')&&!hit.body.id.startsWith(own+'/glassLens/'))return hit.fraction
       }
     }
   }
@@ -142,13 +158,13 @@ export function createReach(ctx:Context){
       }
       reason=travel.get(key)!
       if(reason)continue
-      let best=Infinity,chosen:Side|undefined,bend={drop:0,pitch:0}
+      let best=Infinity,chosen:Side|undefined,bend:Bend|undefined
       for(const side of hands){
-        const pose={drop:0,pitch:0}
+        const pose={drop:0,pitch:0} as Bend
         const length=preview(body,part,side,stance,checkRay,pose)
         if(length!==undefined&&length<best){chosen=side;best=length;bend=pose}
       }
-      if(chosen){
+      if(chosen&&bend){
         reason=''
         return {bend,part,stance,origin,side:chosen,heading:p.heading,angle,align:duration(d<1e-8?0:d,Math.abs(angle)<1e-8?0:angle),revision:part.revision}
       }
@@ -191,7 +207,7 @@ export function createReach(ctx:Context){
     // A 20 micrometre outward bias keeps the float32 face from occluding
     // its own sightline. The IK goal remains the measured pad centre.
     const aim=part.center.clone().addScaledVector(part.face?new V().setFromMatrixColumn(part.face,2):new V(Math.sin(part.yaw),0,Math.cos(part.yaw)),.00002)
-    o.space={...o.space,aim,contact:aim,radius:Math.min(part.width,part.height)/2,terminal:part.terminal}
+    o.space={...o.space,aim,contact:aim,radius:Math.min(part.width,part.height)/2,terminal:housing(part)}
     if(part.owner==='lift')o.space.base={x:aim.x,y:q!.y,z:aim.z}
     o.revision+=':'+part.revision
     o.eligible=()=>!!plan(part)
@@ -260,7 +276,7 @@ export function createReach(ctx:Context){
         miss(r);return true
       }
       if(r.committed)part.follow?.(t)
-      const aim=target(part,side,t,sweep(part))
+      const aim=target(part,side,t,sweep(part),r.bend.via)
       const weight=part.card?smoothWeight(Math.min(t,.7-t)/.35):smoothWeight(Math.min(t,.6-t)/.1)
       if(weight<1)aim.current=()=>{
         const hand=avatar.bones['Hand'+side],q=hand.getWorldQuaternion(new Quaternion())
