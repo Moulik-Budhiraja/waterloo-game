@@ -9,7 +9,9 @@ import {local,clamp} from './geo.ts'
 type Person={x:number,z:number,y:number,half?:number}
 type Gate={progress:number,alarm:boolean}
 const a=1.118
-const fmt=(t:number)=>[Math.floor(t/3600),Math.floor(t/60)%60].map(n=>String(n).padStart(2,'0')).join(':')
+// Seconds of crossing alarm before a train pulls out.
+const warning=9
+const fmt=(t:number)=>[Math.floor(t/3600)%24,Math.floor(t/60)%60].map(n=>String(n).padStart(2,'0')).join(':')
 export class Shift {
   network?:{rows:{time:number,id:number}[],id:number,distance:number,departed?:boolean,open:boolean,admit:boolean}
   now=28760
@@ -30,6 +32,7 @@ export class Shift {
       // Rider deadlines use the same service-day seconds as now, even with live buses.
       const elapsed=this.serviceDay===day-1?previousSeconds-seconds:Infinity
       this.resident.ready=Math.max(0,this.resident.ready-elapsed)
+      this.transferUntil=Math.max(0,this.transferUntil-elapsed)
       this.declinedUntil=Math.max(0,this.declinedUntil-elapsed)
       if(!this.network){
         this.passengers.clear();this.full.clear();this.cancelled.clear();this.delays.clear()
@@ -80,6 +83,8 @@ export class Shift {
   gates:Gate[]=[]
   people:Person[]=[]
   declinedUntil=0
+  // The transfer closes when the first Route 13 the rider could catch leaves.
+  transferUntil=0
   private timetable=pickups.map(([time,id])=>({time,id}))
   service(){
     if(this.network)return this.network.rows
@@ -113,7 +118,10 @@ export class Shift {
     }else if(!inside&&r.trip===t.call[0]){
       if(s.at===1-leg){
         r.stage++
-        if(r.stage===4)r.ready=t.arrived+300
+        if(r.stage===4){
+          r.ready=t.arrived+300
+          this.transferUntil=this.connection()?.time??r.ready
+        }
       }else r.stage--
       r.trip=0
     }
@@ -141,7 +149,7 @@ export class Shift {
   }
   offer(p:Person){
     const r=this.resident
-    if(!this.aboard||r.stage!==4||this.now<r.ready||!this.inside(p))return
+    if(!this.aboard||r.stage!==4||!this.inside(p))return
     const [x,z]=reader13()
     if(Math.hypot(x-p.x,z-p.z)>.989||this.boarding()?.id!==this.aboard||
       !this.passengers.get(this.aboard)?.has(r.id))return
@@ -161,12 +169,21 @@ export class Shift {
     return true
   }
   title(){return english(this.titleText())}
+  // Trip text belongs to a ride or an open transfer. Elsewhere the place name shows.
+  tripText(train?:Run){
+    const r=this.resident
+    if(this.aboard||(train?r.trip&&r.trip===train.call?.[0]:r.stage===4&&this.now<this.transferUntil))return this.titleText()
+  }
   titleText(){
     if(this.aboard&&this.network?.departed&&this.network.id===this.aboard)return ref('map.trip.pullout')
-    const r=this.resident,b=this.connection(),time=literal(fmt(this.now))
+    const r=this.resident,time=literal(fmt(this.now))
     if(this.now<this.declinedUntil)return ref('map.trip.declined',{time})
     if(this.holding)return ref('map.trip.hold',{time,stop:literal(this.holding)})
-    if(r.stage===4)return b?ref(this.previousBus===1262&&this.aboard!==b.id?'map.trip.wait':'map.trip.bay',{time,next:literal(fmt(b.time))}):ref('map.trip.end',{time})
+    if(r.stage===4){
+      const b=this.service().find(b=>b.id===this.aboard)??this.connection()
+      return b?ref(this.previousBus===1262&&!this.aboard?'map.trip.wait':'map.trip.bay',{time,next:literal(fmt(b.time))}):ref('map.trip.end',{time})
+    }
+    if(this.aboard)return ref('map.trip.boardwalk',{time})
     const stage=['map.trip.fairway','map.trip.laurier','map.trip.conestoga','map.trip.uw','map.trip.end','map.trip.boardwalk'] as const
     return ref(stage[r.stage],{time})
   }
@@ -181,6 +198,7 @@ export class Run {
   arrived=0
   depart=0
   launch=0
+  held=0
   active=false
   signals:number[]
   segments:{d:number,q:ReturnType<Track['sample']>}[]=[]
@@ -238,7 +256,7 @@ export class Run {
     const s=this.state,gap=this.dir*(this.signals[i]-s.d),extent=18.1+crossings[i].width/2
     if(gap< -extent||gap>extent+155)return false
     if(gap<=extent)return true
-    if(s.at>=0)return this.depart-this.shift.now<9
+    if(s.at>=0)return this.depart-this.shift.now<warning
     return s.next<0||this.dir*(this.signals[i]-this.track.stations[s.next])<=extent
   }
   // Project each nearby obstruction onto the curved path. A tangent
@@ -285,7 +303,11 @@ export class Run {
     this.state=s
     if(s.at>=0){
       s.wait=now-this.arrived
-      if(hold||this.limit()<65||this.obstruction(p,aboard)<65)this.depart=Math.max(this.depart,now+2)
+      // Someone stepping through the doors keeps a closed crossing closed. For a
+      // rider who stays it opens again, with a full warning once the train is free.
+      this.held=hold?this.held+dt:0
+      if(this.held>warning)this.depart=Math.max(this.depart,now+warning+.5)
+      else if(hold||this.limit()<65||this.obstruction(p,aboard)<65)this.depart=Math.max(this.depart,now+2)
       s.open=clamp(Math.min((s.wait-.453)/1.466,(this.depart-now)/1.466),0,1)
       if(now+1e-7<this.depart)return
       this.leg++
