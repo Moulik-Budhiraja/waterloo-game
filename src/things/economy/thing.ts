@@ -2,6 +2,7 @@ import {adapter,batch,opening} from './city.ts'
 import {links} from '../game-clock/live.ts'
 import {walletId} from '../inventory-and-ownership/index.ts'
 import {canonical} from './ledger.ts'
+import {mirror} from './mirror.ts'
 import {prices,check} from './prices.ts'
 import {calendar} from './periods.ts'
 import {period,type Command,type Operation} from './accounts.ts'
@@ -67,7 +68,7 @@ export function connect(ctx:Context,policy:Policy){
       busy=true
       try{emit()}finally{busy=false}
     }
-  }))
+  },'status'))
   // The instrument is the canonical inventory ID for a physical purse.
   // Only link immutable identity. Always evaluate custody and credentials live.
   const instruments=new Map<string,string>()
@@ -113,7 +114,7 @@ export function connect(ctx:Context,policy:Policy){
   if(durability==='durable')reconcile()
   ctx.onCleanup(store.watch(id,s=>{
     if(awaiting&&!reserving&&s.status==='durable')reconcile()
-  }))
+  },'status'))
   function guard(){
     check(!busy,'busy')
     check(!protectedRead&&durability!=='conflict','protected')
@@ -167,7 +168,7 @@ export function connect(ctx:Context,policy:Policy){
         check(delivery.serial===inv.serial(delivery.producer),'stream')
       }
       if(sale&&!sale.quote.total)return {status:'free',durability}
-      const draft=delivery?new Ledger(ledger.save()):ledger
+      const draft=delivery?ledger.fork():ledger
       const {receipt}=draft.post(request,allow)
       if(delivery){
         let confirmed=false
@@ -223,11 +224,10 @@ export function connect(ctx:Context,policy:Policy){
       if(protectedRead||busy||durability==='conflict')return false
       busy=true
       try{
-        const draft=new Ledger(ledger.save()),b=batch(draft,now())
+        const draft=ledger.fork(),b=batch(draft,now())
         fn(b)
         if(!b.rows.length)return true
-        const mirror={...city.data,paymentSequence:draft.sequence,cash:draft.positions.get(cash)!.cents/100}
-        draft.legacy={sequence:draft.sequence,city:JSON.stringify(mirror)}
+        draft.legacy=mirror({...city.data,paymentSequence:draft.sequence,cash:draft.positions.get(cash)!.cents/100},draft.sequence)
         const previous=ledger
         ledger=draft
         if(separateSave){
@@ -257,7 +257,7 @@ export function connect(ctx:Context,policy:Policy){
         // The enclosing action may finish its flags after its last posting.
         // Freeze its final projection once, leaving subsequent notes independent.
         if(pendingMirror){
-          ledger.legacy.city=JSON.stringify(city.data)
+          ledger.legacy=mirror(city.data,ledger.legacy.sequence)
           pendingMirror=false
           ctx.checkpoint()
         }
@@ -298,7 +298,7 @@ export function connect(ctx:Context,policy:Policy){
           if(protectedRead||durability==='conflict')return {status:'protected',durability}
           busy=true
           try{
-            const draft=new Ledger(ledger.save()),rows=requests.map(q=>draft.post(q,allow))
+            const draft=ledger.fork(),rows=requests.map(q=>draft.post(q,allow))
             check(rows.every(r=>!r.duplicate),'conflict')
             ledger=draft;ctx.checkpoint()
             for(const {receipt} of rows)emit(receipt)
@@ -385,7 +385,7 @@ export function connect(ctx:Context,policy:Policy){
       return ()=>{if(set.delete(fn)&&!set.size)listeners.delete(who)}
     }
   }
-  return {service,update(){if(!periods.active()&&ledger.book.plans.size)periods.advance(now())},...(!protectedRead?{save:()=>ledger.save()}:{})}
+  return {service,update(){if(!periods.active()&&ledger.book.plans.size)periods.advance(now())},...(!protectedRead?{save:()=>ledger.checkpoint()}:{})}
 }
 export type Economy=ReturnType<typeof connect>['service']
 

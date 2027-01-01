@@ -1,3 +1,4 @@
+import {reusableRow} from '../feature-modules/storage.ts'
 import {trafficKey,type CityState,type Item} from '../../city-state.ts'
 import {models,type Model} from '../../device-market.ts'
 import {itemId,profiles,key,type Inventory,type Change,type Request,type Definition,type Place} from './index.ts'
@@ -21,6 +22,7 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
   const d=city.data,existing=d.property
   if(existing&&(!Array.isArray(existing.receipts)||!existing.units||typeof existing.units!=='object'))throw Error('Invalid city property book')
   const book:Book=d.property??={receipts:[],units:{}}
+  book.receipts=book.receipts.map(reusableRow)
   if(!s.get(pack))s.register(source,1,{units:[
     {key:'pack',def:profiles.pack,owner:player,place:{actor:player,slot:'back'}},
     {key:'original',def:deviceDef('original'),owner:player,place:pocket}

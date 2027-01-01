@@ -83,7 +83,7 @@ test('missing meter remains unbilled, later reads still issue and a corrected re
   assert.equal(s.obligations('player').length,2)
   assert.equal(s.balance(cash),4500)
   assert.ok(accepts(save()))
-  const invalid=save()
+  const invalid=structuredClone(save())
   invalid.journal.at(-1).request.input.op.value.usage[0].litres=-1
   assert.ok(!accepts(invalid))
 })

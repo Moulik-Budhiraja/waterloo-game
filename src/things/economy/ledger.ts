@@ -1,6 +1,7 @@
 import {book,prepare,prepareBankTerms,type BankTerms,type Command} from './accounts.ts'
 import type {Request as Delivery} from '../inventory-and-ownership/index.ts'
-import {validate} from '../feature-modules/storage.ts'
+import {readonlyGuard,reusable,seal,validate} from '../feature-modules/storage.ts'
+import {readMirror,type Mirror} from './mirror.ts'
 
 export const limit=1_000_000_000_000
 const kinds=['cash','chequing','savings','prepaid','till','escrow','clearing'] as const
@@ -19,8 +20,7 @@ export type Refund=Envelope & {original:number,cents:number,expected:[string,num
 type Request={kind:'business',input:Command}|{kind:'open',input:Opening}|{kind:'transfer',input:Transfer}|{kind:'refund',input:Refund}
 type Entry={id:string,before:number,after:number,revision:number,delta:number}
 export type Receipt={sequence:number,date:string,request:Request,entries:Entry[],gross?:number,invoiceIds?:string[]}
-type Legacy={sequence:number,city:string}
-export type Data={legacy?:Legacy,base:Position[],marks:[string,number][],through:number,journal:Receipt[],acks:number[]}
+export type Data={legacy?:Mirror,base:Position[],marks:[string,number][],through:number,journal:Receipt[],acks:number[]}
 export type Authorize=(input:Envelope,id:string,action:'issue'|'open'|'debit'|'clearing',credential?:string)=>boolean
 const max=Number.MAX_SAFE_INTEGER
 const valid=(s:unknown)=>typeof s==='string'&&s.trim().length>0
@@ -36,6 +36,13 @@ export function canonical(v:unknown):string{
   if(Array.isArray(v))return '['+v.map(canonical).join(',')+']'
   if(v&&typeof v==='object')return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical((v as Record<string,unknown>)[k])).join(',')+'}'
   return JSON.stringify(v)
+}
+// Equal exactly when two plain JSON values have the same canonical text.
+function same(a:unknown,b:unknown):boolean{
+  if(a===b)return true
+  if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false
+  const keys=Object.keys(a)
+  return keys.length===Object.keys(b).length&&keys.every(k=>Object.hasOwn(b,k)&&same(a[k as never],b[k as never]))
 }
 const date=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'})
 const key=(p:string,s:number)=>JSON.stringify([p,s])
@@ -54,7 +61,7 @@ export class Shortfall extends Error{
 // Only retained receipts are replayable. Fold an acknowledged prefix independently
 // for each stream and account, never crossing a retained predecessor on either.
 export class Ledger{
-  legacy?:Legacy
+  legacy?:Mirror
   book=book()
   positions=new Map<string,Position>()
   marks=new Map<string,number>()
@@ -65,18 +72,16 @@ export class Ledger{
   base:Position[]
   retired:[string,number][]
   through:number
-  acks:Set<number>
+  acks=new Set<number>()
   constructor(data:Data=empty()){
     validate(data)
-    const {base,marks,through,journal,acks}=structuredClone(data)
-    requireValid([base,marks,journal,acks].every(Array.isArray))
+    const {base,marks,through}=structuredClone({base:data.base,marks:data.marks,through:data.through})
+    requireValid([base,marks].every(Array.isArray))
     integer(through)
     this.base=base
     this.retired=marks
     this.through=through
-    this.acks=new Set(acks)
-    requireValid(this.acks.size===acks.length)
-    let count=0n,sum=0n
+    let count=0n
     for(const row of marks){
       const [p,s]=row
       requireValid(row.length===2&&valid(p)&&!this.marks.has(p))
@@ -92,12 +97,18 @@ export class Ledger{
       checkpoints.set(p.id,p)
     }
     requireValid(!through||base.length>=2)
-    this.sequence=0
-    for(const r of journal){
+    this.replay(data,checkpoints)
+  }
+  // Read a journal that starts with the receipts already posted here.
+  replay({journal,acks,legacy,through}:Data,checkpoints=new Map<string,Position>()){
+    requireValid([journal,acks].every(Array.isArray))
+    let sum=0n
+    this.sequence=[...this.bySequence.keys()].at(-1)??0
+    for(const r of journal.slice(this.bySequence.size)){
       integer(r.sequence,this.sequence+1)
       this.sequence=r.sequence-1
       const result=this.post(r.request,()=>true)
-      requireValid(!result.duplicate&&canonical(result.receipt)===canonical(r))
+      requireValid(!result.duplicate&&same(result.receipt,r))
       if(r.request.kind==='open'){
         const {id,cents}=r.request.input,p=checkpoints.get(id)
         if(p){
@@ -111,20 +122,27 @@ export class Ledger{
     requireValid(sum===0n&&!checkpoints.size)
     integer(through+journal.length,this.sequence)
     this.sequence=through+journal.length
+    this.acks=new Set(acks)
+    requireValid(this.acks.size===acks.length)
     for(const n of acks)requireValid(this.bySequence.has(n))
-    if(data.legacy){
-      const {sequence,city}=data.legacy
-      const row=this.bySequence.get(sequence)
-      requireValid(row&&['city','city-open'].includes(row.request.input.producer)&&typeof city==='string')
-      const mirror=JSON.parse(city)
-      requireValid(mirror.paymentSequence===sequence&&Array.isArray(mirror.history)&&Array.isArray(mirror.keys)&&
-        Array.isArray(mirror.taken)&&mirror.people&&Number.isFinite(mirror.cash)&&Number.isFinite(mirror.owed))
-      this.legacy={sequence,city}
+    this.legacy=undefined
+    if(legacy){
+      const row=this.bySequence.get(legacy.sequence)
+      requireValid(row&&['city','city-open'].includes(row.request.input.producer))
+      this.legacy=readMirror(legacy)
+      requireValid(this.legacy)
     }
   }
-  save():Data{
-    return structuredClone({...(this.legacy?{legacy:this.legacy}:{}),base:this.base,marks:this.retired,through:this.through,journal:[...this.bySequence.values()],acks:[...this.acks]})
+  // Receipts never change once posted, so a draft and the host can share them.
+  fork():Ledger{
+    return Object.assign(Object.create(Ledger.prototype),this,{positions:new Map(this.positions),marks:new Map(this.marks),
+      records:new Map(this.records),bySequence:new Map(this.bySequence),refunded:new Map(this.refunded),acks:new Set(this.acks)})
   }
+  checkpoint():Data{
+    return {...(this.legacy?{legacy:this.legacy}:{}),...structuredClone({base:this.base,marks:this.retired,through:this.through}),
+      journal:[...this.bySequence.values()],acks:[...this.acks]}
+  }
+  save():Data{return structuredClone(this.checkpoint())}
   lookup(producer:string,serial:number){
     return this.records.get(key(producer,serial))??(serial>0&&serial<=(this.marks.get(producer)??0)?'retired':'missing')
   }
@@ -226,6 +244,7 @@ export class Ledger{
       const invoices=[...prepared.book.bills.values()].filter(i=>i.links.includes(receipt.sequence))
       if(invoices.length)receipt.invoiceIds=invoices.map(i=>i.id)
     }
+    seal(receipt)
     if(prepared)this.book=prepared.book
     if(opened)this.positions.set(opened.id,opened)
     for(const {id,after,revision} of entries)this.positions.set(id,{id,cents:after,revision})
@@ -268,6 +287,27 @@ export class Ledger{
     return true
   }
 }
-export function accepts(data:unknown){
-  try{return !!data&&canonical(new Ledger(data as Data).save())===canonical(data)}catch{return false}
-}
+// The host and the store both check every checkpoint. A certified receipt cannot
+// change, so replay it once and then only the ones after it. Keep a private list
+// of what was replayed. Any other journal replays in full.
+let verified:{ledger:Ledger,rows:Receipt[]}|undefined
+export const accepts=readonlyGuard((data:unknown)=>{
+  try{
+    if(!data)return false
+    validate(data)
+    const {journal,...rest}=data as Data,prior=verified
+    const known=prior&&prior.rows.every((r,i)=>r===journal[i])&&
+      same([prior.ledger.base,prior.ledger.retired,prior.ledger.through],[rest.base,rest.marks,rest.through])
+    const ledger=known?prior.ledger:new Ledger(data as Data)
+    if(known){
+      // A journal that fails part way leaves this ledger unusable.
+      verified=undefined
+      ledger.replay(data as Data)
+    }
+    // Each receipt already matched its replay.
+    const {journal:_,...saved}=ledger.checkpoint()
+    if(!same(saved,rest))return false
+    if(journal.every(reusable))verified={ledger,rows:journal.slice()}
+    return true
+  }catch{return false}
+})

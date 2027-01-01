@@ -63,7 +63,7 @@ function bind(ctx:Context,inv:Inventory,r:Residents,store:SaveState){
       }
     }
   }))
-  ctx.onCleanup(store.watch(id,confirm))
+  ctx.onCleanup(store.watch(id,s=>{if(through&&s.status==='durable')confirm(store.snapshot(id))},'status'))
   confirm(store.snapshot(id))
 }
 const barriers=new WeakMap<object,{pending:Promise<void>,start:()=>void}>()

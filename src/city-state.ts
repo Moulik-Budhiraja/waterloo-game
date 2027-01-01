@@ -1,6 +1,7 @@
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
 import {alias,cents,label,original,remember,type History,verbatim} from './things/localized-text-system/city.ts'
 import {recover,paymentCheck} from './things/economy/city.ts'
+import {cityText} from './things/economy/mirror.ts'
 import {groceryDebits} from './care.ts'
 import {box,issue,steward,type Stock} from './supply.ts'
 import {account,message,type Account} from './device-market.ts'
@@ -123,7 +124,7 @@ export class CityState {
           raw===null?0:JSON.parse(raw)?.paymentSequence??0
         if(sequence>(this.data.paymentSequence??0))return false
       }else if(this.otherTabPaidGroceries())return false
-      const text=JSON.stringify(this.data)
+      const text=cityText(this.data)
       this.store.setItem(key,text)
       this.lastCity={text,sequence:this.data.paymentSequence??0}
       return true
