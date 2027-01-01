@@ -63,7 +63,7 @@ export function buildings(stream:WorldStreaming,session:AbortSignal){
  }
  const provider:Provider={id:owner,layer,async stage(page,signal,local){
   check(page,signal)
-  const {revision,rows}=await read(page,AbortSignal.any([session,signal,AbortSignal.timeout(45000)]),records)
+  const {revision,rows}=await read(page,AbortSignal.any([session,signal]),records)
   check(page,signal)
   let members=rows.map(record=>{
    const {value}=record

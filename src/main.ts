@@ -161,6 +161,8 @@ import * as T from 'three'
 import {Plan} from './layout.ts'
 import {controls as areaControls} from './things/world-streaming/qa.ts'
 import {bootstrap,sessions,startTarget} from './things/world-streaming/ground.ts'
+import {install,Unreachable,unreachable,watchLink} from './steady.ts'
+import {below} from './things/ui-framework/index.ts'
 import {Physics,Walker} from './physics.ts'
 import {Chase} from './camera.ts'
 import {Sound} from './sound.ts'
@@ -204,14 +206,35 @@ async function asset(path:string) {
   return r
 }
 const status=el('status')
+let phase:Parameters<typeof copy>[0]='shell.boot.loading',offline=false,held=0,failed=false
+function progress(next=phase){
+  phase=next
+  if(!failed)status.textContent=copy(offline?'shell.play.waiting':phase)
+}
+// Streaming holds the player at the edge of the loaded area. Say so when
+// that lasts, or when the link is down. Ordinary loads finish sooner.
+function waiting(on:boolean){
+  if(on)held||=performance.now()
+  else held=0
+  const n=el('connection')
+  n.hidden=!offline&&!(held&&performance.now()-held>1500)
+  if(n.hidden)return
+  // A hint, such as the warning that saving stopped, can be up at the same time.
+  const {x,width,height}=n.getBoundingClientRect()
+  const top=below({x,y:innerHeight*.24,width,height},['boundary','routeHint'].map(id=>el(id).getBoundingClientRect()))+'px'
+  if(n.style.top!==top)n.style.top=top
+}
 function fail(error:unknown) {
   console.error(error)
+  failed=true
   status.textContent=copy(error instanceof Error&&/WebGL/.test(error.message)?'shell.boot.graphics':'shell.boot.connection')
   el('retry').hidden=false
   el('retry').onclick=()=>location.reload()
   document.body.classList.remove('ready')
 }
 async function start(){
+  install()
+  watchLink(1500,down=>{offline=down;progress();waiting(!!held)})
   const qa=['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
   const recording=qa&&'__take' in window
   if(recording)Object.assign(window,{captureLoads:T.DefaultLoadingManager})
@@ -240,7 +263,7 @@ async function start(){
     bootstrap(origin),
     getModels(),motorModels(),gfx.load(renderer),loadFountain(),loadLounge(),document.fonts.load('700 44px "Barlow Condensed"'),document.fonts.load('700 15px Inter')
   ])
-  status.textContent=copy('shell.boot.trees')
+  progress('shell.boot.trees')
   const data:Campus=session.campus
   data.assembly=session.local?.assembly??await asset('assembly.json').then(r=>r.json())
   const ground=session.ground
@@ -256,7 +279,9 @@ async function start(){
   clipSurfaces(renderer,lens)
   const terrain=new Terrain(data,ground,gfx)
   session.bind(terrain)
-  session.onError=terrain.onError=fail
+  session.onError=fail
+  // The next frame asks again for a tile that the network failed to deliver.
+  terrain.onError=error=>unreachable(error)?console.warn(error):fail(error)
   const initial=terrain.loadStart(origin.x,origin.z,410)
   await initial // Place the first outdoor props on the committed faces.
   ground.surfaces.workers=tileWorkers
@@ -971,7 +996,11 @@ async function start(){
       }
       return
     }
-    if(!snap&&dt>0&&!session.supported(p,Math.min(30,6+Math.max(45,p.speed)*dutyDelta(dt))))return
+    if(!snap&&dt>0){
+      const ready=session.supported(p,Math.min(30,6+Math.max(45,p.speed)*dutyDelta(dt)))
+      if(!ready||held||offline)waiting(!ready)
+      if(!ready)return
+    }
     if(snap)budget.reset()
     if(sound.service&&(snap||dt>0))sound.service.batching=true
     if(run){dt=dutyDelta(dt);p.elapsed+=dt}
@@ -1470,6 +1499,10 @@ async function start(){
     }
     journey=token
     const flight=new AbortController()
+    // Turn back when the network is gone for this long, and keep the player
+    // where they were. The first arrival has nowhere to turn back to.
+    let arrived=false
+    const unwatch=initial?undefined:watchLink(10000,down=>{if(down&&!arrived)flight.abort(new Unreachable('Travel'))})
     const current=()=>a===controls.activity&&journey===token&&(!token||a.read().action?.token===token)
     const unsubscribe=a.subscribe(({current})=>{
       if(token&&journey===token&&current.action?.token!==token){
@@ -1488,7 +1521,6 @@ async function start(){
     sound.travel(true,q)
     controls.clear()
     try{
-      let arrived=false
       const arrive=async()=>{if(a!==controls.activity||token&&a.read().action?.token!==token)return
         arrived=await go(q.x,q.z,q.yaw,q.pitch,i===-1,token)}
       if(document.body.classList.contains('ready')&&!reduced()&&!direct){
@@ -1500,6 +1532,7 @@ async function start(){
         let aerial:Aerial|undefined,releaseImages:(()=>void)|undefined
         let exposure:ReturnType<NonNullable<Lens['exposure']>['travel']>
         try{
+          ground.flight=flight.signal
           aerial=await Aerial.stream(camera,start,q,!!rooms.active,ground,mobile,session.aerial.bind(session),!!atmosphere.lighting,view=>{
             const sample=atmosphere.lighting?.flight()
             if(!sample||!exposure||!aerialSky(gfx))return
@@ -1584,11 +1617,17 @@ async function start(){
               return !!draw
             },flight.signal,skyQA(gfx)?.record.flight,exposure)
         }finally{
+          if(ground.flight===flight.signal)ground.flight=undefined
           releaseImages?.()
           exposure?.finish(arrived)
           destination.cancel();aerial?.dispose();if(current()||!journey)skyView.draw()
         }
-      }else await arrive()
+      }else{
+        let stop!:(e:unknown)=>void
+        const stopped=new Promise<never>((_,reject)=>{stop=reject})
+        flight.signal.addEventListener('abort',()=>stop(flight.signal.reason),{once:true})
+        await Promise.race([arrive(),stopped])
+      }
       if(!current())return
       if(!arrived){
         bridge(city)?.cancel()
@@ -1618,7 +1657,7 @@ async function start(){
         render()
       }
     }finally{
-      unsubscribe()
+      unsubscribe();unwatch?.()
       if(journey===token){
         journey=undefined
         if(token)a.finish(token)
@@ -1660,7 +1699,7 @@ async function start(){
     terminalModels=(x,z)=>{modelsAt(x,z);lampsAt(x,z)}
     if(pets.restoreGroceries())pets.save()
     bridge(city)?.ready()
-    status.textContent=copy('shell.boot.opening')
+    progress('shell.boot.opening')
     if(!run)response.restore()
     if(detained()&&!run){
       const {x,z}=account.custody!.pose

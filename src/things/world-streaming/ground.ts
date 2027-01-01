@@ -6,6 +6,7 @@ import {clamp,insideWorld} from '../../geo.ts'
 import {Ground} from '../../height.ts'
 import {header,key,select,WorldStreaming,type AreaKey,type Ticket,type Position,type Page} from './index.ts'
 import {consumeJSON} from './input.ts'
+import {unreachable} from '../../steady.ts'
 import type {Plan} from '../../layout.ts'
 import {CityTerrain} from '../city-terrain-elevation/index.ts'
 import {Texture} from 'three'
@@ -226,10 +227,14 @@ export class Session{
     this.campus={...data,...rows,blocks:this.mapBlocks.filter(b=>this.fixed.has(b.id)),trees:[],tiles:[]}
     this.local!.fixed=this.fixed
   }
+  private get reads(){
+    const {flight}=this.ground
+    return flight?AbortSignal.any([flight,this.images.signal]):this.images.signal
+  }
   async aerial(x:number,z:number,u:number,v:number){
     const blocks:Block[]=[],trees:Tree[]=[],offsets:number[]=[]
     await Promise.all(sheets(x,z,u,v).map(async k=>{
-      for(const [layer,i,value,offset] of await this.world.vectors(k,'air',this.images.signal)){
+      for(const [layer,i,value,offset] of await this.world.vectors(k,'air',this.reads)){
         if(layer==='trees')trees[i]=value
         else{blocks[i]=value;offsets[i]=offset}
       }
@@ -303,7 +308,11 @@ export class Session{
   private committed=new Set<string>()
   private moving?:Ticket
   private failed=''
-  private retries=0
+  private retryAt=0
+  private failures=0
+  private lost=false
+  private broken=0
+  // Only for an area that is missing or damaged. Lost connections recover.
   onError?:(e:unknown)=>void
   private version:string
   private stopped=false
@@ -314,7 +323,7 @@ export class Session{
     this.ground=new LocalGround(queries)
     this.base=new CityTerrain(this.ground,version)
     this.world=this.create()
-    this.ground.view=k=>this.world.view(k,this.images.signal)
+    this.ground.view=k=>this.world.view(k,this.reads)
   }
   private create(){
     const world=new WorldStreaming(this.version),pages=this.ground.pages
@@ -378,7 +387,8 @@ export class Session{
     this.last=tag
     this.committed=new Set(tag.split(','))
     this.failed=''
-    this.retries=0
+    this.retryAt=this.failures=this.broken=0
+    this.lost=false
   }
   async arrive(ticket:Ticket,target:Position){
     const tag=select(target.x,target.z).join(',')
@@ -393,10 +403,13 @@ export class Session{
     for(const x of [p.x-reach,p.x+reach])for(const z of [p.z-reach,p.z+reach]){
       const i=Math.floor(x/256),j=Math.floor(z/256)
       if(!this.committed.has(`${i-2}_${j-2}`)||!this.committed.has(`${i+2}_${j+2}`)){
-        if(!this.pending&&this.retries<2){
-          this.retries++
-          void this.move(p,'move',true).catch(e=>{if(e.name!=='AbortError')this.onError?.(e)})
-        }
+        if(!this.pending&&this.broken<3&&performance.now()>=this.retryAt)
+          void this.move(p,'move',true).catch(e=>{
+            if(e.name==='AbortError')return
+            this.broken=unreachable(e)?0:this.broken+1
+            if(this.broken<3)console.warn('Area retry',e)
+            else this.onError?.(e)
+          })
         return false
       }
     }
@@ -409,14 +422,20 @@ export class Session{
       return
     }
     if(this.pending===tag&&this.moving)return this.moving.ready.then(()=>{})
-    if(!required&&this.failed===tag)return
+    if(!required&&this.failed===tag&&!(this.lost&&performance.now()>=this.retryAt))return
     const ticket=this.world.prepare(target,reason)
     this.moving=ticket;this.pending=tag
     try{
       await ticket.commit()
       if(this.moving===ticket)this.accept(tag)
     }catch(error){
-      if(this.moving===ticket)this.failed=tag
+      if(this.moving===ticket){
+        this.failed=tag
+        if((error as Error).name!=='AbortError'){
+          this.lost=unreachable(error)
+          this.retryAt=performance.now()+Math.min(15000,1000*2**this.failures++)
+        }
+      }
       throw error
     }finally{
       if(this.moving===ticket){this.pending='';this.moving=undefined}
