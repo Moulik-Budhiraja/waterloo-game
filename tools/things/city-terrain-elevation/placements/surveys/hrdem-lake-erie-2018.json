@@ -1,0 +1,54 @@
+[
+ {
+  "id": "hrdem-lake-erie-2018",
+  "geometry": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -1644.21,
+      -2633.86
+     ],
+     [
+      2635.32,
+      -1643.84
+     ],
+     [
+      1644.16,
+      2633.63
+     ],
+     [
+      -2632,
+      1644.62
+     ],
+     [
+      -1644.21,
+      -2633.86
+     ]
+    ]
+   ]
+  },
+  "anchor": [
+   0.82,
+   0.14
+  ],
+  "properties": {
+   "key": "hrdem-lake-erie-2018",
+   "city": "Waterloo",
+   "variant": "comparison-window",
+   "confidence": "observed",
+   "attributes": {
+    "flight": "hrdem-lake-erie-2018",
+    "acquired": [
+     "2018-05-08",
+     "2018-05-08"
+    ],
+    "crs": "NAD83(CSRS) Canada Atlas Lambert, EPSG:3979",
+    "vertical": "CGVD2013",
+    "scale": 1,
+    "status": "republished",
+    "payload": "etag:8bc886f0f7db30251cbbd56bfef69b85-63"
+   }
+  }
+ }
+]

@@ -52,9 +52,10 @@ async function session(browser,url,script,c,mode,job,init){
    page.setDefaultTimeout(90000)
    page.on('pageerror',abort)
    page.on('crash',()=>abort('Crash'))
-   const worker=new URL('/assets/things/ambient-light-and-occlusion/worker.js',url).href
-   page.on('worker',w=>{if(w.url()!==worker)abort('Unexpected worker '+w.url())})
-   if(mode==='memory'||mode==='fault')heap=await gate(measureWorkers(page,cdp,worker,abort))
+   // One lights the city. The other draws the leaves of a grown tree, then closes.
+   const workers=['ambient-light-and-occlusion','tree-framework'].map(id=>new URL('/assets/things/'+id+'/worker.js',url).href)
+   page.on('worker',w=>{if(!workers.includes(w.url()))abort('Unexpected worker '+w.url())})
+   if(mode==='memory'||mode==='fault')heap=await gate(measureWorkers(page,cdp,workers,abort))
    page.on('requestfailed',r=>abort('Failed '+r.url()))
    page.on('response',r=>{if(r.status()>=400)abort(r.url())})
    page.on('framenavigated',f=>{if(f===page.mainFrame()){if(opened)abort('Reload');opened=true}})
