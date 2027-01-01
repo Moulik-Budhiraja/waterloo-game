@@ -100,14 +100,21 @@ async function run(root){
       metalQA.pose()
       const c=chase.camera,normal=c.clone(),images={}
       try{
-        for(const view of ['normal','wide',...(label==='contact'||label==='gauge'||label==='chips'?['detail']:[])]){
+        for(const view of ['normal','wide',...(['contact','gauge','chips','held'].includes(label)?['detail']:[])]){
           c.copy(normal)
           if(view!=='normal'){
             const gauge=label==='gauge',wide=view==='wide'
             const at=wide?room.world(33.544,-5.25):room.world(gauge?34.094:33.544,gauge?-5.445:-5.715)
             const eye=wide?room.world(30.344,-2.3):room.world(gauge?34.26:32.95,gauge?-5.12:-4.85)
             c.position.set(eye[0],room.y+(wide?2.6:gauge?1.11:1.54),eye[1])
-            c.lookAt(at[0],room.y+(wide?1:gauge?.82:1.09),at[1]);c.fov=wide?74:gauge?34:43;c.updateProjectionMatrix()
+            c.lookAt(at[0],room.y+(wide?1:gauge?.82:1.09),at[1]);c.fov=wide?74:gauge?34:43
+            if(label==='held'&&!wide){
+              // Facing the raised hand from beside the press.
+              const from=room.world(33.05,-5.3)
+              c.position.set(from[0],room.y+1.45,from[1])
+              c.lookAt(metalQA.ctx.avatar.bones.HandR.getWorldPosition(c.position.clone()));c.fov=46
+            }
+            c.updateProjectionMatrix()
           }
           c.updateMatrixWorld(true);render()
           images[view]=renderer.domElement.toDataURL('image/jpeg',.96)
@@ -249,6 +256,24 @@ async function run(root){
         return {selected,held:held.length,repeat:s.c.collect('player',s.id,key).status,open:!!document.querySelector('.workbench')}
       },end.output)
       const once=await again()
+      if(number===1&&!touch&&!process.argv.includes('--sweep')){
+        // The carried bracket follows the running world rather than the stepped job.
+        const grip=await page.evaluate(async key=>{
+          const grips=metalQA.ctx.get('held-props-and-grips')
+          for(let i=0;i<160;i++){
+            walk.update(1/60)
+            const g=grips.read(key)
+            if(g?.available)return {phase:g.phase,sides:g.sides,position:g.position,angle:g.angle,residuals:g.residuals}
+            await new Promise(r=>setTimeout(r,25))
+          }
+          return {phase:grips.read(key)?.phase,inspect:grips.inspect('player')}
+        },end.output)
+        console.log(trial,'held',JSON.stringify(grip))
+        writeFileSync(resolve(out,trial+'-grip.json'),JSON.stringify(grip,null,2)+'\n')
+        assert.equal(grip.phase,'attached')
+        assert.ok(grip.position<=.005&&grip.angle<=.05236,JSON.stringify(grip))
+        await capture('held')
+      }
       await edge(true);await step(8);await edge(false)
       const twice=await again()
       assert.deepEqual([once.selected,once.held,twice.selected,twice.held],[end.output,1,end.output,1])

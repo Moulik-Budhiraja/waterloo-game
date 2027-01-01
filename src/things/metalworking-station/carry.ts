@@ -1,7 +1,7 @@
 import {Matrix4,Mesh,MeshStandardMaterial,type Object3D} from 'three'
 import type {Context} from '../feature-modules/index.ts'
 import type {Inventory} from '../inventory-and-ownership/index.ts'
-import type {Grips} from '../held-props-and-grips/index.ts'
+import {hand,type Grips} from '../held-props-and-grips/index.ts'
 import {sceneSweep} from '../held-props-and-grips/thing.ts'
 import {loadLevel,readAsset} from '../asset-pipeline/index.ts'
 import {kind,owner} from './press.ts'
@@ -47,17 +47,21 @@ export function carry(ctx:Context,inv:Inventory,grips:Grips,seated:()=>string|un
     }
     const mesh=model.parts.get('plate')!
     if(token){
+      // Walking poses the body after the items update, so the newest solved
+      // hand is the one from the previous frame.
+      const last=body.history.at(-1)
+      if(last)grips.finish(last.time)
       grips.finish(time)
-      const sample=grips.read(item.id)
-      if(sample&&!sample.available&&sample.time===time)grips.confirm(token,'carry')
+      if(grips.read(item.id)?.phase==='fitted')grips.confirm(token,'carry')
       return
     }
-    const handle=owner+'-'+ ++serial
+    const handle=owner+'-'+ ++serial,palm=body.bones['Hand'+hand(item,'player')]
     const request={actor:'player',owner,body,unit:item.id,revision:item.revision,generation:body.generation,
       partRevision:1,profileRevision:1,token:handle,time,mode:'held' as const,level:String(ctx.rooms.active?.level??0),
       stance:'walk',sweep,project:(pose:Matrix4)=>{
-        if(mesh.parent!==ctx.scene)ctx.scene.add(mesh)
-        pose.decompose(mesh.position,mesh.quaternion,mesh.scale)
+        // Ride the hand, which still moves this frame.
+        if(mesh.parent!==palm)palm.add(mesh)
+        pose.premultiply(palm.matrixWorld.clone().invert()).decompose(mesh.position,mesh.quaternion,mesh.scale)
       },detach:()=>{
         if(token===handle){mesh.removeFromParent();model?.scene.add(mesh);token=undefined}
       }}

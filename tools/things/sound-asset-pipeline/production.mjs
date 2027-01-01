@@ -14,3 +14,6 @@ export function production(){
   }
   return {catalogue,proof}
 }
+// The checks run on a fixed clock that predates later reviews. Judge the shipped
+// bank no earlier than its latest one. Without a fixed clock, use today.
+export const judged=now=>now===undefined?undefined:Math.max(now,...reviewed.map(read=>Date.parse(read().source.reviewed)))

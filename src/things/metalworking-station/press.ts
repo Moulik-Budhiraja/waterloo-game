@@ -12,10 +12,12 @@ export const plate:Product={id:kind,name:'hanger plate',def:{kind,mass:90,size:[
       needs:[{capability:'drilling',level:2,covers:'s0',works:'s0'}],
       slots:[{id:'s0',name:m.name,source:m.sources.join(' or ').replace(/^./,c=>c.toUpperCase()),require:{...m.properties,mass_g:m.def.mass,length_mm,width_mm,thickness_mm}}]}
   })}
-export const profile:Profile={...base,kind,mode:'book',centre:[.21,-.2,.3],
+// The plate lies along the open hand, palm up. The pad is where the cupped palm
+// meets the plate's underside, 1.72 radians being level with the heel and fingers.
+export const profile:Profile={...base,kind,mode:'bag',centre:[.25,-.27,.36],
   parts:[{part:'plate',centre:[0,0,0],size:[.12,.004,.025]}],
-  patches:both(s=>({part:'plate',point:[s*.051,0,0],normal:[0,1,0],tangent:[1,0,0],rotation:[0,0,0,1],
-    shape:'pinch',pad:[.012,.004,.022],inferred:false}))}
+  patches:both(s=>({part:'plate',point:[0,-.002,0],normal:[0,-1,0],tangent:[1,0,0],rotation:[0,0,-s*Math.sin(.86),Math.cos(.86)],
+    shape:'flat',pad:[-s*.0285,-.095,-.0075],inferred:false}))}
 export function motion(seconds:number){
   const pair=seconds%1.2,beat=seconds%.6
   return {lift:.08*(ease(beat/.35)-ease((beat-.35)/.15)),

@@ -1,11 +1,16 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
-import {Box3,Vector3} from 'three'
+import {Box3,Matrix4,Scene,Vector3} from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {createInventory,itemId,key} from '../inventory-and-ownership/index.ts'
 import {bin} from '../inventory-and-ownership/graph.ts'
 import {createCrafting} from '../crafting-system/index.ts'
-import {validate} from '../held-props-and-grips/profiles.ts'
+import {separation,socket,validate} from '../held-props-and-grips/profiles.ts'
+import {Grips} from '../held-props-and-grips/index.ts'
+import {Bindings,sampleBody} from '../character-animation/rig.ts'
+import {applyLayers,fitLayers} from '../character-animation/layers.ts'
+import {carry} from './carry.ts'
 import {define} from '../furniture-asset-contract/index.ts'
 import {loadLevel,readAsset} from '../asset-pipeline/index.ts'
 import {asset,data} from './asset.ts'
@@ -125,3 +130,46 @@ for(const route of plate.routes)for(const trial of ['loss','equal','early','late
   next.dispose();run.dispose()
  })
 }
+
+for(const side of ['R','L'])test('the collected bracket lies in the hand and stays with it, '+side,async t=>{
+ const bytes=await readFile('public/assets/student.glb')
+ const {scene:student}=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')
+ const bindings=new Bindings(),body=bindings.attach('student',1,student,37)
+ const inventory=createInventory(),grips=new Grips(inventory),stop=[]
+ inventory.register('issuer',1,{units:[{key:'plate',owner:'player',def:plate.def,place:{actor:'player',slot:side==='R'?'right':'left'}}]})
+ grips.register(owner,1,[profile])
+ const ctx={avatar:{body},scene:new Scene(),signal:new AbortController().signal,rooms:{},onCleanup:fn=>stop.push(fn),
+  physics:{blocked:()=>false,height:()=>-1}}
+ const original=globalThis.fetch
+ globalThis.fetch=async url=>new Response(await readFile('public'+url))
+ t.after(()=>{globalThis.fetch=original;for(const fn of stop)fn();grips.dispose();bindings.releaseBody(body)})
+ let seated
+ const held=carry(ctx,inventory,grips,()=>seated),item=itemId('issuer','plate')
+ // The game updates its items first and poses the student afterwards.
+ let time=0
+ const pose=()=>{applyLayers(body,time);fitLayers(body,time);sampleBody(body,time)}
+ const frame=()=>{time+=1/60;held(time);pose()}
+ pose()
+ for(let i=0;i<200&&!grips.read(item)?.available;i++){frame();await new Promise(r=>setTimeout(r,5))}
+ const sample=grips.read(item)
+ assert.equal(sample?.phase,'attached')
+ assert.ok(sample.position<=.005&&sample.angle<=.05236,JSON.stringify(sample))
+ const hand=body.bones['Hand'+side],mesh=hand.children.find(o=>o.isMesh)
+ assert.ok(mesh)
+ const offset=()=>hand.matrixWorld.clone().invert().multiply(mesh.matrixWorld).toArray()
+ student.updateWorldMatrix(true,true)
+ assert.ok(new Vector3().setFromMatrixScale(mesh.matrixWorld).distanceTo(new Vector3(1,1,1))<1e-6)
+ // It rests on the open palm and fingers, neither through them nor at the wrist.
+ const at=new Vector3().setFromMatrixPosition(mesh.matrixWorld)
+ assert.ok(at.distanceTo(socket(body,'grip'+side))<.035,'from the palm '+at.distanceTo(socket(body,'grip'+side)))
+ const gap=separation(body,side,profile,new Matrix4().copy(mesh.matrixWorld))
+ assert.ok(gap>=-.0005&&gap<.002,'gap '+gap)
+ // A step taken after the items have updated still carries the plate.
+ const before=offset(),from=new Vector3().setFromMatrixPosition(mesh.matrixWorld)
+ student.position.x+=.05;pose();student.updateWorldMatrix(true,true)
+ assert.ok(Math.abs(new Vector3().setFromMatrixPosition(mesh.matrixWorld).sub(from).x-.05)<1e-6)
+ assert.ok(offset().every((v,i)=>Math.abs(v-before[i])<1e-6))
+ seated=item;frame()
+ assert.equal(grips.read(item),undefined)
+ assert.equal(hand.children.includes(mesh),false)
+})

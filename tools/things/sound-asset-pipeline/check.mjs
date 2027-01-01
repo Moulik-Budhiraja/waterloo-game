@@ -10,6 +10,7 @@ import {audit as captions} from '../subtitles-and-captions/inventory.mjs'
 import {epoch,signal} from './fixture.mjs'
 import {migration,core} from './migration.mjs'
 import {audit,folder,verify} from './pack.mjs'
+import {judged} from './production.mjs'
 import {exercise,soundAssetQA} from './qa.mjs'
 import {json,sha} from './rights.mjs'
 
@@ -109,7 +110,7 @@ async function enable(page){
 }
 
 function staged(root){
-  const first=audit(root,{now:epoch})
+  const first=audit(root,{now:judged(epoch)})
   assert.deepEqual(first.products,baseline.products)
   assert.deepEqual(first.blocked.map(b=>b.assetId),['creek','feet','hall','park','road'])
   assert.deepEqual(audit(root,{view:false}).products,first.products)
