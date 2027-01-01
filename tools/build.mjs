@@ -110,8 +110,10 @@ async function build(out,view=false,verifyCopy){
       [b.id,b.base,b.h,...b.holes??[]]))
   }
   const entryPoints={main:'src/main.ts'}
-  const worker='src/things/ambient-light-and-occlusion/worker.ts'
-  if(existsSync(worker))entryPoints['assets/things/ambient-light-and-occlusion/worker']=worker
+  for(const item of ['ambient-light-and-occlusion','tree-framework']){
+    const worker='src/things/'+item+'/worker.ts'
+    if(existsSync(worker))entryPoints['assets/things/'+item+'/worker']=worker
+  }
   const inject=existsSync('tools/browser-assets.mjs')?['./tools/browser-assets.mjs']:[]
   await esbuild.build({plugins,inject,define,preserveSymlinks,absWorkingDir:process.cwd(),entryPoints,bundle:true,external:['/assets/*'],minify:true,target:['es2022','safari16'],format:'esm',outdir:out,logLevel:'info',legalComments:'linked',sourcemap:false})
   if(existsSync('tools/things/world-streaming/pack.mjs')){
