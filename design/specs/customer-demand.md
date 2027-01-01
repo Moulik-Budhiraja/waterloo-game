@@ -95,7 +95,7 @@ A branch is excluded, with weight 0, when any of these is true at the intended a
 
 * **Habit** is 3 for the person's usual branch in that family and 1 for every other. Draw the usual branch once with a habit draw over the same weights without habit, rating, advice, wait or trouble. Move it after three satisfying visits in a row to one other branch of that family. Clear it after two unsatisfying ones in a row to the usual branch.
 * **Rating** is the factor from reviews-and-ratings, bounded 0.5 to 1.5. It is 1 without that provider.
-* **Advice** is `clamp(1 + 0.25 × Σ(tie × remark), 0.5, 1.5)`. Use the latest remark from each adviser about this branch in the last 14 days. A remark is +1 for satisfaction of 0.25 or more, −1 for −0.25 or less, and 0 between. Tie is 1 for a partner, housemate, parent, child or close friend, 0.75 for a friend and 0.5 for another person they have met with trust of 0 or more. Negative trust gives 0. One unhappy partner gives 0.75 and two happy close friends give the cap of 1.5.
+* **Advice** is `clamp(1 + 0.25 × Σ(tie × remark), 0.5, 1.5)`. Use the latest remark from each adviser about this branch in the last 14 days. A remark is +1 for satisfaction of 0.25 or more, −1 for −0.25 or less, and 0 between. Tie is 1 for a partner, housemate, parent, child or close friend, 0.75 for a friend and 0.5 for another person they have met with trust of 0 or more. Negative trust gives 0.
 * **Wait memory** is `1 − 0.5 × min(1, last wait / patience)` for 14 days after the person's last visit, multiplied by 0.5 more if that visit was unsatisfying. Patience is 5 + 10 × habit draw minutes, from 5 up to just under 15.
 * **Trouble** is described under "After a robbery". It runs from 0 to 1.
 
