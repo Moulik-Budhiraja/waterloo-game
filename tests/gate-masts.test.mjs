@@ -24,6 +24,9 @@ test('a car in its lane clears every railway gate mast beside a road',t=>{
       if(d<space)space=d,name=street
     }
     t.diagnostic(crossing.name+': '+space.toFixed(2)+' m to a car on '+name)
+    // Only the bus crosses at Transit Plaza. Elsewhere the nearest lane is the
+    // street that the gate guards, or the lanes are missing.
+    if(crossing.name!=='Transit Plaza')assert(name?.startsWith(crossing.name),crossing.name+' has no lane of its own')
     assert(space>0,crossing.name+' has a mast in the way of cars on '+name)
   }
   assert(masts>0)
