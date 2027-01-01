@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {open,storage,facts,records,size,cards,today} from './saved-world.mjs'
+import {open,older as rollback,storage,facts,records,size,cards,today} from './saved-world.mjs'
 import {random} from './random.mjs'
 import {registerHooks} from 'node:module'
 import {accepts,count,itemId,key,profiles,requests} from '../src/things/inventory-and-ownership/index.ts'
@@ -462,4 +462,154 @@ test('what an older game sold, served or used up carries over when this one is b
     const again=await open(back.disk)
     assert(!again.journal.blocked,name);assert.equal(again.d.item.type,'snack');assert.equal(again.d.cash,cash)
   }
+})
+
+// Play, go back to the older game for a while and return.
+const jobs=disk=>JSON.parse(disk.getItem(records.crafting))?.data.machines
+// Everything the player has can be used, and the game saves.
+function usable(w,note){
+  const {state,d,inv}=w,{food}=d.property
+  assert(state.save(),note+' saves')
+  assert(!w.journal.blocked,note)
+  assert.equal(!!food,!!d.item,note);assert.equal(!!inv.get(food),!!d.item,note)
+  if(d.item){
+    const unit=inv.get(food)
+    assert.deepEqual([unit.def.kind,unit.def.portions],[d.item.type,d.item.left],note)
+    // Out of reach during a stop, and never sealed after one.
+    if(d.custody)assert.equal(unit.place.anchor,'review',note)
+    else assert(!unit.sealedBy,note)
+  }
+  for(const lock of [...d.keys,...d.taken])if(d.property.units[key(lock)])assert.equal(state.property.canDrive(lock),!d.custody,note+' '+lock)
+  assert.equal(state.property.online('phone'),!d.custody,note+' phone')
+}
+async function eaten(w,note){
+  if(w.d.item){
+    w.journal.adopt(w.d.property.food,w.d.item)
+    assert(w.act('hold'),note+' unpacks')
+    while(w.d.item)assert(w.act('bite'),note)
+  }
+  while(w.act('clear',5));
+  assert(w.act('buy','drink'),note+' buys');usable(w,note)
+}
+const visits={
+  'food held during a stop, then eaten':{now:w=>w.act('buy','meal')&&w.act('stopped'),
+    then:act=>act('released')&&[1,2,3,4].every(()=>act('bite'))},
+  'food held during a stop, then bitten':{now:w=>w.act('buy','meal')&&w.act('stopped'),then:act=>act('released')&&act('bite'),left:3},
+  'food held during a stop, then another meal':{now:w=>w.act('buy','meal')&&w.act('stopped'),
+    then:act=>act('released')&&[1,2,3,4].every(()=>act('bite'))&&act('buy','snack'),left:2},
+  'food held during a stop that goes on':{now:w=>w.act('buy','meal')&&w.act('stopped'),then:()=>true,held:true,left:4},
+  'food held during two stops':{now:w=>w.act('buy','meal')&&w.act('stopped'),then:act=>act('released')&&act('bite')&&act('stopped'),held:true,left:3},
+  'an exchange lunch, then a drink':{now:w=>w.act('lunch'),then:act=>[1,2,3,4].every(()=>act('bite'))&&act('buy','drink'),left:3},
+  'an exchange lunch, then a meal':{now:w=>w.act('lunch'),then:act=>[1,2,3,4].every(()=>act('bite'))&&act('buy','meal')&&act('bite'),left:3},
+  'an exchange lunch, bitten':{now:w=>w.act('lunch'),then:act=>act('bite'),left:3},
+  'an exchange lunch, finished':{now:w=>w.act('lunch'),then:act=>[1,2,3,4].every(()=>act('bite'))},
+  'an exchange lunch during a stop, then bitten':{now:w=>w.act('lunch')&&w.act('stopped'),then:act=>act('released')&&act('bite'),left:3},
+  'an exchange lunch during a stop, finished':{now:w=>w.act('lunch')&&w.act('stopped'),then:act=>act('released')&&[1,2,3,4].every(()=>act('bite'))},
+  'a phone bought after a stop':{now:w=>w.act('stopped'),then:act=>act('released')&&act('offer','basic',7)}
+}
+for(const [name,{now,then,left,held}] of Object.entries(visits))test('back from the older game: '+name,async()=>{
+  const disk=storage();let w=await open(disk)
+  await shopping(w,3)
+  assert(now(w));w.stop()
+  assert(await rollback(disk,then))
+  w=await open(disk)
+  for(let i=0;i<3;i++)w.frame()
+  const {cash}=w.d
+  assert.equal(w.d.item?.left,left);usable(w,name)
+  if(w.d.devices)assert.equal(w.inv.get(w.d.property.phone).def.condition,'basic')
+  if(held){assert(w.act('released'));usable(w,name+' released')}
+  w.stop()
+  w=await open(disk);w.frame();usable(w,name+' again');assert.equal(w.d.cash,cash)
+  await eaten(w,name)
+})
+
+test('back from the older game with a full pack: a meal bought there can be unpacked and eaten',async()=>{
+  const disk=storage();let w=await open(disk)
+  while(w.act('buy','meal')){
+    while(w.d.item&&w.act('bite'));
+    if(w.d.item||w.inv.contents(w.pack).length>=12)break
+  }
+  assert(!w.d.item&&w.inv.contents(w.pack).length>=12)
+  w.stop()
+  assert(await rollback(disk,act=>act('buy','meal')))
+  w=await open(disk);w.frame();usable(w,'full')
+  assert.equal(w.inv.get(w.d.property.food).place.anchor,'review')
+  const {cash}=w.d
+  w.act('clear',1)
+  await eaten(w,'full')
+  assert(w.d.cash<cash)
+})
+
+test('a print that is running carries on after a visit to the older game',async()=>{
+  const disk=storage();let w=await open(disk,{printer:true})
+  assert(w.act('print')&&w.act('buy','meal'))
+  w.stop()
+  const before=jobs(disk)
+  assert.equal(before.length,1)
+  await rollback(disk,act=>act('bite'),{printer:true})
+  assert.deepEqual(jobs(disk),before)
+  w=await open(disk,{printer:true});w.frame()
+  assert.equal(jobs(disk).length,1);usable(w,'print')
+  w.services.crafting.test.force(99)
+  for(let i=0;i<5;i++)w.frame(10)
+  assert.equal(jobs(disk).length,0)
+  assert.equal(w.inv.owned('player').filter(v=>v.def.kind==='cable-clip').length,1)
+})
+
+for(const seed of [5,6,7])test('random play with visits to the older game keeps everything usable, folded or not (seed '+seed+')',async()=>{
+  const r=random(seed),pick=list=>list[Math.floor(r()*list.length)],full=storage(),small=storage(),options={printer:true}
+  const extra=[['stopped',1],['released',3],['lunch',2],['print',2]],there=['buy','bite','bite','bite','stopped','released','released','share','street','offer']
+  const list=[...weights.filter(([name])=>!['craft','phone'].includes(name)),...extra],total=list.reduce((n,[,w])=>n+w,0)
+  const phones=['basic','compact','large','fold'],seen=new Set(),met={held:0,lunch:0,review:0,print:0}
+  let a=await open(full,{...options,folds:false}),b=await open(small,options),serial=0
+  for(let round=0;round<12;round++){
+    for(let i=0;i<24;i++){
+      let t=r()*total
+      const name=list.find(([,w])=>(t-=w)<0)[0],n=name==='buy'?pick(['drink','meal','snack']):['share','street','arrive'].includes(name)?++serial:Math.floor(r()*12)
+      assert.equal(b.act(name,n),a.act(name,n),name)
+    }
+    // Some visits start with a lunch in hand and some with no room left in the pack.
+    if(round%4===1)for(const w of [a,b]){
+      w.act('released');w.act('hold')
+      while(w.d.item&&w.act('bite'));
+      w.act('lunch')
+    }
+    if(round%4===3)for(const w of [a,b]){
+      w.act('released')
+      for(let i=0;i<14;i++){
+        w.act('hold')
+        while(w.d.item&&w.act('bite'));
+        if(w.inv.contents(w.pack).length>=12||!w.act('buy','meal'))break
+      }
+    }
+    a.frame(6);b.frame(6)
+    const ids=everything(a),{clock}=a
+    assert.deepEqual(facts(b,ids),facts(a,ids))
+    if(b.d.custody&&b.d.item)met.held++
+    if(b.d.item?.exchange)met.lunch++
+    if(b.services.crafting.service.machines().length)met.print++
+    a.stop();b.stop()
+    const steps=round%4===3?[['bite'],['bite'],['bite'],['bite'],['buy','meal']]:[]
+    for(let i=0;i<8;i++){
+      const name=pick(there),n=name==='buy'?pick(['drink','meal','snack']):name==='offer'?pick(phones):++serial
+      if(name==='offer'&&seen.has(n))continue
+      if(name==='offer')seen.add(n)
+      steps.push([name,n,7])
+    }
+    const before=jobs(small),visit=act=>steps.map(step=>act(...step))
+    assert.deepEqual(await rollback(small,visit,options),await rollback(full,visit,options))
+    assert.deepEqual(jobs(small),before)
+    a=await open(full,{...options,folds:false});b=await open(small,options)
+    a.clock=b.clock=clock
+    for(const w of [a,b]){
+      w.frame();if(w.d.item&&!w.d.item.exchange&&!w.d.custody)w.journal.adopt(w.d.property.food,w.d.item)
+      usable(w,'round '+round+' '+JSON.stringify(steps))
+    }
+    if(b.inv.get(b.d.property.food)?.place.anchor==='review'&&!b.d.custody)met.review++
+    assert.equal(jobs(small)?.length??0,jobs(full)?.length??0)
+    const now=everything(a)
+    assert.deepEqual(facts(b,now),facts(a,now))
+  }
+  assert(record(small).data.base)
+  assert(Object.values(met).every(Boolean),JSON.stringify(met))
 })

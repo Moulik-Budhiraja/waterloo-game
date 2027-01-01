@@ -119,12 +119,14 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
   }
   function order(item:Item,price:number,apply:()=>boolean,legacy=false,collect=false){
     const direct=collect&&!!handling.fit
-    if(book.food||(direct?!handling.fit!(item):!storage()))return false
-    const place=direct?{actor:player,slot:'right'}:packed
-    const def=product(item)
+    if(book.food||(direct?!handling.fit!(item):!legacy&&!storage()))return false
+    const def=product(item),id=next('order')
+    // What the player already has waits for Unpack when the pack is full or away.
+    const fits=!legacy||storage()&&!!preview([{kind:'issue',id,def,owner:player,place:packed}])
+    const place=direct?{actor:player,slot:'right'}:fits?packed:off('review')
     const exchange=item.exchange&&!legacy?handling.exchange:undefined
     if(item.exchange&&!legacy&&!exchange?.fits(def,place))return false
-    const id=next('order'),paid=!legacy&&!item.stolen&&!item.refill
+    const paid=!legacy&&!item.stolen&&!item.refill
     const changes:Change[]=[{kind:'issue',id,def,owner:paid||item.stolen?shop:player,place:paid||item.stolen?off(shop):place}]
     if(item.stolen)changes.push({kind:'take',id,case:id,location:shop,place})
     if(paid)changes.push({kind:'sell',id,place})
@@ -174,7 +176,9 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
     if(!legacy)changes.push({kind:'sell',id,place})
     const active=who===player&&model!=='fold'&&(!legacy||d.devices?.phone===model)
     const prior=book.phone??original
-    if(active)changes.push({kind:'stow',id:prior,place:packed})
+    // The old phone can still be sealed for a stop that ended in an older game.
+    const sealed=s.get(prior)?.sealedBy
+    if(active)changes.push(sealed?{kind:'release',id:prior,case:sealed,disposition:'review',place:packed}:{kind:'stow',id:prior,place:packed})
     return transact(changes,()=>{
       if(active)book.phone=id
       book.units[model]=id
@@ -333,10 +337,16 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
   city.property=binding
   // An older game can't read a folded inventory. Until the player is back on
   // this one it sells, serves and eats with no property record, so what the city
-  // says they carry replaces the serving left here.
+  // says they carry replaces the serving left here. It can still be sealed for a
+  // stop that ended over there, and an exchange lunch has no food record: bites
+  // of that one alone are left to sync().
   const unit=book.food?s.get(book.food):undefined,record=decode(unit?.def.condition)
-  if(unit&&record&&(unit.def.kind!==d.item?.type||unit.def.portions!==d.item.left))
-    transact([{kind:'retire',id:unit.id,cause:encode({version:1,unit:{...record.unit,outcome:'retired'}})}],()=>{delete book.food;return store()})
+  if(unit&&(unit.def.kind!==d.item?.type||unit.def.portions!==d.item.left&&(record||unit.sealedBy))){
+    const {id,sealedBy}=unit,changes:Change[]=[]
+    if(sealedBy)changes.push({kind:'release',id,case:sealedBy,disposition:'review',place:off('review')})
+    changes.push({kind:'retire',id,cause:record?encode({version:1,unit:{...record.unit,outcome:'retired'}}):'consumed'})
+    transact(changes,()=>{delete book.food;return store()})
+  }
   if(!disputed){
     if(d.item&&!book.food)order(d.item,0,store,true)
     for(const model of models){
