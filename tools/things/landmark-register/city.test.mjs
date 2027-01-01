@@ -56,7 +56,7 @@ test('reviewed subjects, runtime rows, aliases and occupied cells agree',()=>{
    counts[city][field]=Object.fromEntries(Object.entries(Object.groupBy(values,String)).map(([v,list])=>[v,[list.length,values.length]]))
   }
  }
- fs.writeFileSync(resolve('..','variants.json'),JSON.stringify(counts))
+ if(process.env.LANDMARK_COUNTS)fs.writeFileSync(process.env.LANDMARK_COUNTS,JSON.stringify(counts))
  console.log('places',counts.Waterloo.total,counts.Kitchener.total,counts.union.total,'parts',layer.rows().length,'cells',manifest.cells.length)
 })
 test('fresh city build matches deployed catalogue, audit and every cell',t=>{
