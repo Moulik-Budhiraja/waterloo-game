@@ -1,16 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
-import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
+import {mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {ground,data,phys} from './world.mjs'
-import {LocalGround} from '../src/things/world-streaming/ground.ts'
+import {LocalGround,Session,sessions} from '../src/things/world-streaming/ground.ts'
 import {CityTerrain,covered,keys,plane} from '../src/things/city-terrain-elevation/index.ts'
 import {BYTES,COUNT,SIDE,decodePage,encodePage,held,inferred} from '../src/things/city-terrain-elevation/page.ts'
 import {accept,bilinear,bridge,encode,overlap,preferred,window} from '../src/things/city-terrain-elevation/register.ts'
 import {sources} from '../src/things/city-terrain-elevation/sources.ts'
 import {controls} from '../src/things/city-terrain-elevation/qa.ts'
+import thing from '../src/things/city-terrain-elevation/thing.ts'
 import {grid,refresh,sheet} from '../tools/things/city-terrain-elevation/build.mjs'
 import {readFamily} from '../tools/things/placement-data/cli.mjs'
 
@@ -118,12 +119,36 @@ test('base queries read the shipped ground and name what shaped it',()=>{
   assert.equal(path.status,'valid');assert.equal(path.H,null);assert.equal(path.confidence,'interpreted')
   near(path.point[1],5.207);near(at(57,59).point[1],5.185)
   assert.equal(path.point[1],ground.at(57.8,58.1));assert.deepEqual(path.sources,['legacy-campus'])
-  assert.deepEqual(at(1005,656).constraints.slice(0,1),['legacy-campus'])
+  assert.deepEqual(at(1005.5,664.2).constraints,['legacy-campus','merchant'])
   assert.equal(at(57.8,58.1,'base',1).status,'unavailable');assert.equal(at(57.8,58.1,'base',0,2).status,'stale')
   assert.equal(at(5000,0).status,'outside');assert.equal(at(57.8,58.1,'survey').status,'unavailable')
   for(const bad of [NaN,Infinity])assert.throws(()=>at(bad,0),RangeError)
   assert.throws(()=>at(0,0,'dsm'),RangeError)
   assert.ok(Object.isFrozen(city.terrainInfo())&&city.terrainInfo().keys.length===141)
+})
+test('every group of grades answers by name, at the detail it is drawn',()=>{
+  const city=new CityTerrain(ground)
+  for(const [x,z,facets,...names] of [[1005.5,664.2,2,'merchant'],[97.5,27.2,16,'graduate'],[-38.5,135.2,20,'campus-props'],[-56.5,-118.8,16,'science'],
+    [41.5,-188.8,4,'cim-lane'],[-144.5,41.2,8,'needles'],[373.5,379.2,8,'creek'],[-12.5,-202.8,16,'campus-props','science'],[57.8,58.1,1]]){
+    assert.deepEqual(ground.passes(x,z),names,x+', '+z);assert.equal(ground.facets(x,z),facets,names[0])
+    assert.equal(ground.at(x,z)!==ground.raw(x,z),names.length>0)
+    const s=city.terrainAt(x,z,0,1,'base')
+    assert.deepEqual(s.constraints,['legacy-campus',...names]);assert.equal(s.spacing,2/facets)
+  }
+  // Steps are finer than the survey, so the slope must come from the facet.
+  const step=city.terrainAt(97.5,27.2,0,1,'base'),[u,v]=[97.5,27.2].map(n=>Math.floor(n*8)/8)
+  near(step.gradient[0],(ground.at(u+.125,v)-ground.at(u,v))*8,1e-9)
+})
+test('a game session owns the terrain service and the thing adopts it',async t=>{
+  const session=new Session('v',new ArrayBuffer(8)),plan={},cleanup=[],layers=[],old=globalThis.location
+  assert.ok(session.base instanceof CityTerrain);assert.equal(session.base.ground,session.ground);assert.equal(session.base.terrainInfo().release,'v')
+  globalThis.location={hostname:'example.org',search:'?qa'};sessions.set(plan,session)
+  t.after(()=>{globalThis.location=old;session.stop()})
+  const {service}=await thing.setup({id:thing.id,plan,ground:session.ground,onCleanup:f=>cleanup.push(f),get:()=>({register:(...a)=>{layers.push(a);return ()=>{}}})})
+  assert.equal(service,session.base);assert.deepEqual(layers,[['city-terrain-elevation','surveys']])
+  // Connected, it waits for the session's own pages until the game stops.
+  const wait=service.terrainReady(['0_0'],1);assert.equal(service.stats().waiting,1)
+  cleanup.forEach(f=>f());await assert.rejects(wait,{name:'AbortError'})
 })
 test('survey leases load on request, verify, and free their pages',async t=>{
   const seen=[]
@@ -189,6 +214,19 @@ test('dated footprints find the flight under a point',()=>{
     const [i,j]=k.split('_').map(Number),tiles=family.query([i*256,j*256,i*256+256,j*256+256]).filter(r=>r.variant==='flight-tile').map(r=>r.attributes.payload)
     assert.ok(tiles.length>=1&&manifest.pages[k].tiles.length>=1,k)
   }
+})
+test('placements and ground queries give every survey the same dates',()=>{
+  const table=new Map(sources.map(s=>[s.id,s.acquired])),family=readFamily('city-terrain-elevation','surveys'),rows=family.rows()
+  assert.equal(rows.length,19);assert.equal(new Set(rows.map(r=>r.attributes.flight)).size,4)
+  for(const r of rows)assert.deepEqual(r.attributes.acquired,table.get(r.attributes.flight),r.id)
+  assert.deepEqual(new CityTerrain(ground).terrainAt(57.8,58.1,0,1,'base').dates,[family.get('legacy-campus').attributes.acquired])
+  // The cells the game streams, and the record of each source.
+  const dir=folder+'placements/surveys/',cells=readdirSync(dir).filter(f=>f.endsWith('.json')).map(f=>JSON.parse(readFileSync(dir+f))).filter(c=>c.rows)
+  let seen=0
+  for(const c of cells)for(const r of c.rows){seen++;assert.deepEqual(r.attributes.acquired,table.get(r.attributes.flight),r.id)}
+  assert.ok(seen>=169,seen+' rows')
+  const record=JSON.parse(readFileSync('tools/things/city-terrain-elevation/placements/surveys/family.json')).sources
+  for(const [id,{date}] of Object.entries(record))table.get(id).forEach((d,i)=>assert.ok(date[i].startsWith(d),id))
 })
 test('the fault controls hold one page against a hand-wound clock',async t=>{
   const cleanup=[],session={ground:{pages:new Map(),pageBytes:0,raw:(...p)=>ground.raw(...p),at:(...p)=>ground.at(...p),passes:()=>[],
