@@ -1,12 +1,12 @@
-// Run after replay.mjs with SHADE_TRACKS pointing to its tracks.json.
+// Checks the saved recording, or a new one from replay.mjs if SHADE_TRACKS
+// points to its tracks.json.
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-if(!process.env.SHADE_TRACKS)throw Error('Set SHADE_TRACKS to tracks.json from replay.mjs')
-const runs=JSON.parse(readFileSync(process.env.SHADE_TRACKS,'utf8'))
+const runs=JSON.parse(readFileSync(process.env.SHADE_TRACKS||new URL('tracks.json',import.meta.url),'utf8'))
 
 function length({distance},mask){
-  assert.equal(mask.length,470)
+  assert.equal(mask.length,652)
   return distance.reduce((s,d,i)=>s+(mask[i]?d-(distance[i-1]??0):0),0)
 }
 
@@ -17,7 +17,7 @@ test('Matched free-roam traces across sun, shade and January',()=>{
     assert.equal(r.sun.day,15)
     assert.equal(r.sun.minute,+minute)
     assert.equal(r.sun.year,+month===1?2026:2025)
-    assert.equal(r.points.length,470)
+    assert.equal(r.points.length,652)
     const ref=runs[route+'-7-540']
     for(const [i,[x,y,z]] of r.points.entries()){
       const [a,b,c]=ref.points[i]

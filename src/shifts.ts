@@ -9,9 +9,9 @@ export type Roster={
   day:number,minute:number,phase:Phase,available:boolean,modules:number,
   reliable:number,misses:number,lead:boolean,late:boolean,meal:boolean,
   rate:number,paid:number,receipts:{day:number,task:string,minutes:number,cents:number}[],
-  served?:boolean,ticket?:number,reply:string,replyFields?:Reference[],absent?:string,reserve?:string
+  served?:boolean,attended?:number,ticket?:number,reply:string,replyFields?:Reference[],absent?:string,reserve?:string
 }
-export type Workplace={day:number,minute:number,here:boolean,busy:boolean,inCar?:boolean,customer?:number,people:Town['people']}
+export type Workplace={day:number,minute:number,here:boolean,busy:boolean,inCar?:boolean,skipped?:boolean,customer?:number,people:Town['people']}
 export function roster(day:number,minute:number):Roster{
   return {day,minute,phase:'ask',available:false,modules:0,reliable:0,misses:0,lead:false,
     late:false,meal:false,rate:30,paid:0,receipts:[],reply:''}
@@ -105,6 +105,8 @@ export function syncShift(city:CityState,c:Workplace){
     }
     if(deadline&&s.phase==='booked')miss(s,c.people)
     if(expiredOffer)fallback(s,c.people)
+    // Live minutes at the till join the next paid block. Skipped time and overdue relief don't.
+    if(s.phase==='working'&&c.day===s.day&&minute===s.minute+1&&!c.skipped&&!mealDue(s))s.attended=(s.attended??0)+1
     if(c.day>s.day){
       s.day=c.day
       s.absent=s.reserve=undefined
@@ -119,6 +121,7 @@ export function trainingWindow(s:Roster){
   if(s.minute<660)return 'early'
   return s.minute+(lessons.length-s.modules)*60>840?'late':'attend'
 }
+export const wageEvent=(s:Roster)=>'roster/'+s.day+'/'+s.receipts.length
 export function shiftPage(city:CityState,c:Workplace){
   const d=city.data,s=d.employment??=roster(c.day,Math.floor(c.minute))
   syncShift(city,c)
@@ -136,6 +139,7 @@ export function shiftPage(city:CityState,c:Workplace){
     s.ticket=undefined
     s.meal=s.late=false
     s.paid=0
+    delete s.attended
     advance(660)
   }
   function vacancy(s:Roster){
@@ -150,7 +154,7 @@ export function shiftPage(city:CityState,c:Workplace){
     reply(s,ref('shifts.response.call-out',{name:verbatim(jas.name)}))
   }
   function pay(field:Reference,end:number,rate:number,complete:(next:Roster,minutes:number)=>void){
-    const task=english(field),minutes=end-s.minute,cents=minutes*rate
+    const task=english(field),minutes=end-s.minute+(s.attended??0),cents=minutes*rate
     const receipt={day:s.day,task,minutes,cents}
     const next={...s,minute:end,receipts:[...s.receipts,receipt]}
     reply(next,ref('shifts.response.task-earned-amount',{task:verbatim(task),amount:cents}))
@@ -159,7 +163,7 @@ export function shiftPage(city:CityState,c:Workplace){
       // The wallet mirrors the completed roster synchronously, before the city save.
       d.employment=next
       try{
-        if(!city.money.post(task,cents,'Aunty’s Kitchen','roster/'+s.day+'/'+s.receipts.length)){
+        if(!city.money.post(task,cents,'Aunty’s Kitchen',city.money.paymentAttempt?.(wageEvent(s))??wageEvent(s))){
           reply(s,fixed('shifts.response.wages-refused'))
           return
         }
@@ -244,6 +248,7 @@ export function shiftPage(city:CityState,c:Workplace){
       if(mealDue(s))atTill(fixed('shifts.button.take-meal-break'),()=>{
         s.ticket=undefined
         s.served=false
+        delete s.attended
         advance(s.minute+breakMinutes)
         if(s.minute===closing){endUnfinished(s);return}
         s.phase='meal'
@@ -254,6 +259,7 @@ export function shiftPage(city:CityState,c:Workplace){
         if(s.minute>=end)return
         pay(fixed('shifts.wage.biryani-till'),end,s.rate,(next,minutes)=>{
           next.served=false
+          next.attended=0
           next.paid+=minutes
           if(end===closing){
             next.phase='finished'

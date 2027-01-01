@@ -9,6 +9,7 @@ import type {PhoneNetwork} from '../phone-network-and-numbers/thing.ts'
 import type {Messaging} from './index.ts'
 import type {AnswerFacts,Topic} from './topics.ts'
 import {validFact} from './topics.ts'
+import {english,fixed} from '../localized-text-system/screen.ts'
 import {validRoster,type Roster} from './channels.ts'
 
 const unflushed=new WeakMap<Shift,string>()
@@ -51,10 +52,16 @@ export function liveSources(city:Connections,h:Home,r:Residents,phone:PhoneNetwo
     }
     if(job?.chatReservation===key)return {key,status:'booked' as const,receipt:'shifts/'+key}
   }
-  const employer:Owner={recover,result(key){
+  const till=english(fixed('shifts.wage.biryani-till'))
+  const employer:Owner={recover,result(key,{reference}){
     const job=city.state.data.employment as Booked|undefined
     if(job?.chatReservation!==key)return
-    if(job.phase==='finished'&&job.paid>0&&job.minute>=1320)return 'completed'
+    // One skip can carry the roster past the booked day. Its till wages still say who worked.
+    if(reference!=='till/'+job.day)return job.receipts.some(r=>'till/'+r.day===reference&&r.task===till)?'completed':'missed'
+    if(job.phase==='finished'){
+      if(!job.paid)return 'missed'
+      if(job.minute>=1320)return 'completed'
+    }
     if(job.phase==='dismissed'||job.phase==='reserve')return job.minute>=855?'missed':'cancelled'
   },reserve({key,guest,host,terms:s,instant}){
     const job=vacancy() as Booked|undefined
