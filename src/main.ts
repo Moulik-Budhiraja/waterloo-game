@@ -932,7 +932,7 @@ async function start(){
   }):undefined
   controls.capture=test?.api
   const dutyDelta=(dt:number)=>Math.min(.4,dt*5)
-  const release=watchRelease(session.world.version,()=>ground.surfaces?.manifest?.pages,()=>{
+  const reporting=watchRelease(session.world.version,()=>ground.surfaces?.manifest?.pages,()=>{
     // Leaving the page saves as well. This covers a tab that is closed by force.
     host.flush();pets.save()
     if(account.custody||account.health)city.state.save()
@@ -940,7 +940,7 @@ async function start(){
     el('updated').hidden=false
     document.body.classList.add('outdated')
   })
-  session.onError=release(session.onError);terrain.onError=release(terrain.onError);session.onAhead=release()
+  session.onError=reporting(session.onError);terrain.onError=reporting(terrain.onError);session.onAhead=reporting()
   let audioFixture=false
   function update(dt:number,snap=false) {
     const part=pickups.get(city)?.slice(dt)??dt
