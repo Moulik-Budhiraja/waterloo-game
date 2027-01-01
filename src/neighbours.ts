@@ -132,7 +132,7 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
 
   let last=-1,lastSaved=-1,failed=false,preview=false,visible=0
   let retried=false,dismissed=false
-  const guard:{projectGrip?:(holder:Person)=>boolean,property?:()=>boolean,canSave:()=>boolean,resident?:(line?:string)=>Save['phase'],mood?:(actor:Person,moving:number)=>void}={canSave:()=>true}
+  const guard:{projectGrip?:(holder:Person)=>boolean,property?:()=>boolean,canSave:()=>boolean,resident?:(line?:string)=>Save['phase'],away?:(id:string)=>boolean,mood?:(actor:Person,moving:number)=>void}={canSave:()=>true}
   function save(){
     if(guard.property&&!guard.property())return false
     guard.resident?.()
@@ -425,7 +425,7 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
     if(!manual&&!failed){
       clock(s,c)
       if(!motion&&free()&&s.phase==='carrying')carry(s,p,near(path[Math.min(6,s.next)],1.85))
-      const off=!working(s,cast[0])
+      const off=!working(s,cast[0])&&!guard.away?.(cast[0].id)
       let waiting=false
       moving=recover(s,dt,off,
         (q,leaving)=>walk.blocked(q,leaving&&s.ground?walk.parcelAt(s.ground):undefined)||traffic.visible.some(v=>distance(v,q)<3),
@@ -450,7 +450,7 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
           if(distance(test,p)>.5&&!phys.blocked(test.x,floor(test.x,test.z)+.15,test.z,.26,1.6)){q=test;break}
         }
       }
-      a.group.visible=d<58&&(i>1||!working(s,cast[i]))
+      a.group.visible=d<58&&!guard.away?.(cast[i].id)&&(i>1||!working(s,cast[i]))
       if(!a.group.visible)return
       visible++
       const heading=walking?Math.atan2(old.x-q.x,old.z-q.z):d<5?Math.atan2(q.x-p.x,q.z-p.z):i>1?2.06:.4
