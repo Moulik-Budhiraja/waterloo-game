@@ -8,13 +8,14 @@ import {smooth} from './geo.ts'
 import type {Connections} from './connections.ts'
 import {account,arrange,equipment,message,models,openDesk,settle,type Model} from './device-market.ts'
 import {firstName} from './city-state.ts'
+import type {Offer} from './things/messaging-backend/plans.ts'
 type Choice=[string,()=>void,boolean?]
 type Resident=Connections['crowd']['selected'][number]
 const distance=(a:{x:number,z:number},b:{x:number,z:number})=>Math.hypot(a.x-b.x,a.z-b.z)
 export class Devices {
   city:Connections
   client:'Phone'|'Laptop'|'Computer'='Phone'
-  conversations?:{thread?:(to:string)=>void,unread:()=>number,open:()=>void,qa?:unknown}
+  conversations?:{thread?:(to:string)=>void,meeting?:()=>Offer|undefined,unread:()=>number,open:()=>void,qa?:unknown}
   terminal=false
   day=()=>1
   pending?:{key:Model,id:number,version:number,start:number}

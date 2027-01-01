@@ -1,5 +1,6 @@
 import {emailMessages} from '../email-and-notices/messages.ts'
 import {laserMessages} from '../laser-cutting-and-cnc/messages.ts'
+import {metalworkingMessages} from '../metalworking-station/messages.ts'
 import {bodyMessages} from '../hud-core-readouts/messages.ts'
 import {touchMessages} from '../touch-hud-layout/messages.ts'
 import {settingsMessages} from '../settings-menu/messages.ts'
@@ -12,6 +13,7 @@ import {resultsMessages} from '../simulated-local-sports-results/messages.ts'
 import {athleticsMessages} from '../warriors-athletics-schedule/messages.ts'
 import {traitMessages} from '../personality-traits/messages.ts'
 import {moodMessages} from '../moods-and-emotions/messages.ts'
+import {datingMessages} from '../dating-and-romance/messages.ts'
 import {gameMessages} from '../tabletop-minigames/messages.ts'
 import type {Profile} from './formats.ts'
 
@@ -105,6 +107,7 @@ export const messages=[
   ...materialMessages,
   ...traitMessages,
   ...moodMessages,
+  ...datingMessages,
   ...sportsMessages,
   ...resultsMessages,
   ...athleticsMessages,
@@ -140,6 +143,7 @@ export const messages=[
     'Select {name} · {method} · {seconds} s · Q{quality} · {risk}%',
     'Sélectionner {name} · {method} · {seconds} s · Q{quality} · {risk} %'),
   ...laserMessages,
+  ...metalworkingMessages,
   message('jump-and-landing.notice.injury','Fall injury and remaining health',{leg:['leftLeg','rightLeg'],loss:'count',hp:'count'},
     {select:'leg',branches:{leftLeg:'Left leg · −{loss} HP · {hp} HP left',rightLeg:'Right leg · −{loss} HP · {hp} HP left'}},
     {select:'leg',branches:{leftLeg:'Jambe gauche · −{loss} PV · {hp} PV restants',rightLeg:'Jambe droite · −{loss} PV · {hp} PV restants'}}),
