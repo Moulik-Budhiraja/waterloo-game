@@ -42,19 +42,19 @@ function check(s,en,fr){
 test('Lin’s kitchen keeps English diagnostics and translates delivery, cooking and collection',()=>{
   const {city,at}=service()
   check(at(0),'Rice due in 15 min\nFrozen case · pickup in 10 min\n4 half sides of fries left',[
-    'Livraison de riz dans 15 min','Caisse de surgelés · ramassage dans 10 min','Demi-portions de frites restantes : 4'])
+    'Livraison de riz dans 15 min','Caisse de surgelés · ramassage dans 10 min','Il reste 4 demi-portions de frites'])
   assert.ok(transfer(city,at(10),'frozen fries'))
   assert.equal(french(kitchenLines(at(15))[0]),'Le camion de riz est là')
   assert.ok(transfer(city,at(15),'rice'))
   check(at(20),'Cooking rice · 3 min left\nFrozen case donated\n4 spoiled sides · hauler in 10 min',[
-    'Cuisson du riz · encore 3 min','Caisse de surgelés donnée','Portions avariées : 4 · ramassage dans 10 min'])
+    'Cuisson du riz · encore 3 min','Caisse de surgelés donnée','4 portions avariées · ramassage dans 10 min'])
   assert.ok(transfer(city,at(30),'organics'))
   check(at(30),'Rice ready · 4 half sides\nFrozen case donated\n4 spoiled sides collected',[
-    'Riz prêt · demi-portions : 4','Caisse de surgelés donnée','Portions avariées ramassées : 4'])
+    'Riz prêt · 4 demi-portions','Caisse de surgelés donnée','4 portions avariées ramassées'])
 })
 
 test('missed rice delivery and active pickup use the retry and zero-minute timers',()=>{
   const {at}=service()
   check(at(30),'Rice retry in 15 min\nFrozen case · pickup in 40 min\n4 spoiled sides · hauler in 0 min',[
-    'Retour du camion de riz dans 15 min','Caisse de surgelés · ramassage dans 40 min','Portions avariées : 4 · ramassage dans 0 min'])
+    'Retour du camion de riz dans 15 min','Caisse de surgelés · ramassage dans 40 min','4 portions avariées · ramassage dans 0 min'])
 })

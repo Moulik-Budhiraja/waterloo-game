@@ -138,15 +138,15 @@ test('reopening the cutter keeps the saved slot and revision on the job',async t
 
 for(const [lang,id,expected] of [
  ['en-CA',woodshop,'Bed 1,500 × 1,200 × 300 mm'],
- ['fr-CA',woodshop,'Lit 1 500 × 1 200 × 300 mm'],
+ ['fr-CA',woodshop,'Plateau 1 500 × 1 200 × 300 mm'],
  ['en-CA',rpc,'Bed 736.6 × 431.8 mm'],
- ['fr-CA',rpc,'Lit 736,6 × 431,8 mm']
+ ['fr-CA',rpc,'Plateau 736,6 × 431,8 mm']
 ])test('editor and inspector show every bed dimension at '+id+' in '+lang,async t=>{
  const {mount,preview}=await editor(t,0,id,lang)
  const detail=mount.children[0].children[1].children[0]
  const resolver={current:()=>({interact:{key:'crafting-system/'+encodeURIComponent(id)+'/work',revision:1}})}
  const read=()=>({preview,stock:'sheet',owner:'player',drawing:{width:160,depth:100,opening:square},bed:layout(id).bed})
- const view=inspector({},resolver,read,{machines:()=>[],offer:()=>preview})
+ const view=inspector({get(){}},resolver,read,{machines:()=>[],offer:()=>preview})
  t.after(view.dispose)
  view.update()
  const bill=document.body.children[0].children[3]

@@ -55,7 +55,7 @@ for(const [prior,status,fee,fr] of [[undefined,'$12 access',12,'Accès à 12\u00
     assert.equal(english(listing),`Sedan · ${city.bearing(car)} · ${status}`)
     const french=resolve(listing,'fr-CA')
     assert.equal(french.fallback,undefined)
-    assert.equal(french.text,`Sedan · ↑ 4 m · ${fr}`)
+    assert.equal(french.text,`Berline · ↑ 4 m · ${fr}`)
     assert.ok(state.access(key,true,[]))
     assert.equal(before-state.data.cash,fee)
   })

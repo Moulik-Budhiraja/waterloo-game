@@ -22,11 +22,11 @@ export const vectors=[
     return [['money',sign*1e12,s+'$10,000,000,000.00',s+'10 000 000 000,00 $'],
       ['money',sign*Number.MAX_SAFE_INTEGER,s+'$90,071,992,547,409.91',s+'90 071 992 547 409,91 $']]
   }),
-  ['instant',946702800000,'January 1, 2000','1 janvier 2000'],
+  ['instant',946702800000,'January 1, 2000','1er janvier 2000'],
   ['instant',253402318799999,'December 31, 9999','31 décembre 9999'],
   ['instant',Date.parse('2026-12-20T04:59Z'),'December 19, 2026','19 décembre 2026'],
   ['instant',Date.parse('2026-12-20T05:00Z'),'December 20, 2026','20 décembre 2026'],
-  ['instant',Date.parse('2026-07-01T04:00Z'),'July 1, 2026','1 juillet 2026'],
+  ['instant',Date.parse('2026-07-01T04:00Z'),'July 1, 2026','1er juillet 2026'],
   ['date','2026-12-20','December 20, 2026','20 décembre 2026'],
   ...[[0,'12:00 AM','0 h 00','00:00'],[719,'11:59 AM','11 h 59','11:59'],[720,'12:00 PM','12 h 00','12:00'],
     [721,'12:01 PM','12 h 01','12:01'],[1439,'11:59 PM','23 h 59','23:59']]
