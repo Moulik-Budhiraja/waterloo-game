@@ -12,6 +12,7 @@ import {sportsMessages} from '../sports-rules/messages.ts'
 import {athleticsMessages} from '../warriors-athletics-schedule/messages.ts'
 import {traitMessages} from '../personality-traits/messages.ts'
 import {moodMessages} from '../moods-and-emotions/messages.ts'
+import {datingMessages} from '../dating-and-romance/messages.ts'
 import {gameMessages} from '../tabletop-minigames/messages.ts'
 import type {Profile} from './formats.ts'
 
@@ -105,6 +106,7 @@ export const messages=[
   ...materialMessages,
   ...traitMessages,
   ...moodMessages,
+  ...datingMessages,
   ...sportsMessages,
   ...athleticsMessages,
   ...gameMessages,
