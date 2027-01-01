@@ -264,7 +264,7 @@ export function connect(ctx:Context,policy:Policy){
       }
       if(durability!=='durable')ctx.checkpoint()
       return durability==='durable'
-    },!!links.get(ctx.city)?.qa)
+    },!!links.get(ctx.city)?.qa,()=>durability==='conflict')
     ctx.onCleanup(()=>{
       if(city.money!==binding)return
       const {cash,owed}=city.data

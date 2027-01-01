@@ -1,5 +1,5 @@
 import data from '../../../public/assets/things/banking-and-cards/coverage.json' with {type:'json'}
-import {boundary} from '../game-clock/calendar.ts'
+import {boundary,calendarBook,key} from '../game-clock/calendar.ts'
 import {dateOf,following} from './records.ts'
 import type {Batch,Location,Network,Person} from './index.ts'
 
@@ -31,12 +31,14 @@ export const coverage:Batch={
 }
 export const campusHours=sites.find(s=>s.id==='laurel-slc')!.hours!
 
-/** Whether a place is open now, and the next moment it opens. */
+const calendar=calendarBook()
+/** Whether a place is open now, and the next moment it opens. Tellers also keep statutory holidays. */
 export function opening(t:Pick<Location,'kind'|'hours'>,holidays:Set<string>,at:number){
   if(!t.hours)return {open:true,next:null}
   let date=dateOf(at)
   for(let i=0;i<15;i++,date=following(date)){
-    const row=t.kind==='teller'&&holidays.has(date)?null:t.hours[new Date(date+'T00:00Z').getUTCDay()]
+    const shut=t.kind==='teller'&&(holidays.has(date)||calendar.record(key(date),'city').holidays.length)
+    const row=shut?null:t.hours[new Date(date+'T00:00Z').getUTCDay()]
     if(!row)continue
     const from=boundary(date,row[0])
     if(at<from)return {open:false,next:from}

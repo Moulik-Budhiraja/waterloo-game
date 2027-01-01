@@ -3,7 +3,8 @@ export type Pose=Vec & {world:string,yaw?:number,pitch?:number,eye?:Vec,stance?:
 type Detail='motion'|'appearance'|'face'|'action'|'print'|'plate'
 export type Point=Vec & {role:string,detail?:Detail,value?:string,normal?:Vec,mask?:boolean,V?:number,index?:number,length?:number}
 export type Sound=Vec & {kind:string,R?:number,subtype?:string,words?:string,voice?:string}
-export type Sample={motionRevision?:number,world:string,revision:number,level?:number,place?:string,actor?:string,participants?:string[],action?:string,required?:string[],points:Point[],sound?:Sound}
+/** `routine` marks a noise of everyday use, like a latch. People react to it, and nobody remembers it. */
+export type Sample={routine?:boolean,motionRevision?:number,world:string,revision:number,level?:number,place?:string,actor?:string,participants?:string[],action?:string,required?:string[],points:Point[],sound?:Sound}
 export type Event=Sample & {owner:string,serial:number,time:number}
 const materials={clear:[.8,4],tinted:[.5,4],leaves:[.6,0],person:[0,0],post:[0,2],door:[0,8],panel:[0,8],wall:[0,16],floor:[0,24],terrain:[0,24],open:[1,0]}
 export type Layer={id:string,kind:keyof typeof materials}
@@ -18,7 +19,7 @@ export function validate(e:Sample){
  const key=(v:unknown)=>typeof v==='string'&&v.length>0
  const text=(v:unknown)=>v===undefined||typeof v==='string'
  return !!e&&key(e.world)&&Number.isSafeInteger(e.revision)&&e.revision>=0&&Array.isArray(e.points)&&
-  text(e.place)&&text(e.action)&&(!e.actor||key(e.actor))&&
+  text(e.place)&&text(e.action)&&(e.routine===undefined||typeof e.routine==='boolean')&&(!e.actor||key(e.actor))&&
   (!e.participants||Array.isArray(e.participants)&&e.participants.every(key))&&
   (!e.required||Array.isArray(e.required)&&e.required.every(key))&&
   (e.points.length>0||!!e.sound)&&e.points.every(p=>valid(p)&&key(p.role)&&text(p.value)&&

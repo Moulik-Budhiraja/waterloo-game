@@ -54,7 +54,9 @@ export function sounds(ctx:Context,bank:Mechanism,serial:()=>number,noiseSerial:
       return
     }
     if(!loop)counts.incidents++
+    // A forced or broken door is an act that people remember. The rest is ordinary use.
     if(!loop)ctx.get<Perception>('perception').emit({owner:id,serial:noiseSerial(),world:'waterloo',revision:0,
+      routine:!['torn','impact','shatter'].includes(cue),
       time:ctx.player.elapsed,level:bank.assembly.cut.level,action:cue,actor:actor||p.actor||undefined,
       points:[{x,y,z,role:'leaf',detail:'action'}],sound:{x,y,z,kind:force(cue)||cue==='slap'?'impact':'latch',subtype:model+'-'+cue}})
     if(foley)return

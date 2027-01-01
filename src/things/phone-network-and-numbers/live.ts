@@ -59,6 +59,12 @@ export function mobile(city:Connections,phone:Carrier,clock:GameClock,sample:()=
     active=on;phone.activity('screen',on)
     if(!on){home='';refusal=undefined}
   }
+  // Nobody reads the screen through a wait, so the battery drains at the
+  // standby rate. The phone wakes on the same page unless it went flat.
+  function sleep(){
+    phone.activity('screen',false)
+    return ()=>{if(active)phone.activity('screen',true)}
+  }
   function dataRefusal(cause:string):Line{
     return cause==='weak signal'?label('phone.network.two-bars'):
       ()=>ref('phone.network.data-refused',{reason:literal(copy(signal(cause)))})
@@ -151,5 +157,5 @@ export function mobile(city:Connections,phone:Carrier,clock:GameClock,sample:()=
     if(e.type==='statusChanged'&&e.reason.endsWith('%')&&e.device===phone.status()?.id)city.notify(ref('phone.network.battery',{level:literal(e.reason)}))
   })
   sync()
-  return {open,remote,listingRefusal,screen,sync,options,off}
+  return {open,remote,listingRefusal,screen,sleep,sync,options,off}
 }

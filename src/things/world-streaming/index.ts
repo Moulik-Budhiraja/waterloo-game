@@ -154,7 +154,8 @@ export class WorldStreaming{
       const startup=Promise.allSettled(entries.map(e=>stage(p,e.page,ctrl.signal))).then(results=>{
         const batches=results.flatMap(q=>q.status==='fulfilled'?[q.value]:[])
         try{
-          if(this.stopped||ctrl.signal.aborted||entries.some(e=>this.live.get(e.page.key)!==e)||batches.length!==entries.length)throw abort()
+          if(this.stopped||ctrl.signal.aborted||entries.some(e=>this.live.get(e.page.key)!==e))throw abort()
+          for(const q of results)if(q.status==='rejected')throw q.reason
           batches.forEach((b,i)=>{b.publish();entries[i].batches.set(p.id,b)})
         }catch(error){
           for(const b of batches.reverse()){safely(()=>b.rollback());safely(()=>b.dispose())}
