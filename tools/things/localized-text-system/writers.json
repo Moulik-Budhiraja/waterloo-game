@@ -470,7 +470,6 @@
     "src/connections.ts | show | name",
     "src/connections.ts | show | name",
     "src/connections.ts | show | name",
-    "src/connections.ts | show | names[c.body]",
     "src/device-services.ts | show | firstName(r.id)",
     "src/device-services.ts | show | firstName(r.id)",
     "src/device-services.ts | show | firstName(r.id)",
