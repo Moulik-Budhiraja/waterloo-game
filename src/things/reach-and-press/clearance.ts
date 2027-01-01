@@ -47,21 +47,25 @@ export function open(room:Room,faces:Face[],{x,y,z,a,tilt}:Patch){
     return !rails.some(w=>intersects(p,p,{...w,r:w.r+r,base:-Infinity,top:Infinity}))
   }
   let stances=[.37,.42,.47,.52,.57].filter(d=>free(-.19,d,.3)&&free(.06,d-.05,.06)).map(d=>box(-.44,.6-y,d-.25,.06,1.7-y,d+.25))
+  if(!stances.length)return false
   const flat=tilt>1.5,at=new V(x,y,z),around=new Box3(new V(x-1,.6,z-1),new V(x+1,1.7,z+1)),t=new Triangle(),size=new Box3()
   const hits=(space:Box3)=>space.intersectsBox(size)&&space.intersectsTriangle(t)
-  for(const face of faces){
-    if(!stances.length)return false
+  // Whatever blocks this patch most likely blocks the next one too. Put it
+  // first in the list.
+  const blocked=(i:number)=>{faces.unshift(...faces.splice(i,1));return false}
+  for(const [i,face] of faces.entries()){
     if(!face.box.intersectsBox(around))continue
     seen(face,at,a,t)
     size.setFromPoints([t.a,t.b,t.c])
     stances=stances.filter(body=>!hits(body))
+    if(!stances.length)return blocked(i)
     if(!flat&&tilt){
       for(const k of ['a','b','c'] as const)t[k].applyAxisAngle(right,tilt)
       size.setFromPoints([t.a,t.b,t.c])
     }
-    if((flat?over:ahead).some(hits))return false
+    if((flat?over:ahead).some(hits))return blocked(i)
   }
-  return stances.length>0
+  return true
 }
 // The first things a level hand meets on its way to something it cannot get
 // at, such as the door of a cooler or the glass over a counter. Chest height
