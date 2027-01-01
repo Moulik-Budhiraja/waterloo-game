@@ -122,8 +122,8 @@ export function createMemories(o:Options){
     engine.settled(d.id);ready='';held=0;tries=0;stale=true
   }
 
-  /** The key of the team that somebody could follow on one side of a result. */
-  const teamKey=(g:Outcome,i:0|1)=>{const sport=o.calendar.find(g.id)?.sport??(g.league?o.calendar.parse(g.league)?.sport:undefined);return sport?g.teams[i]+'/'+sport:g.league?g.league+'/'+g.teams[i]:undefined}
+  /** The key of the team that somebody could follow on one side of a result. It stays the same from season to season. */
+  const teamKey=(g:Outcome,i:0|1)=>{const sport=o.calendar.find(g.id)?.sport??(g.league?o.calendar.parse(g.league)?.sport:undefined);return sport?g.teams[i]+'/'+sport:g.league?g.league.replace(/\/\d{4}$/,'')+'/'+g.teams[i]:undefined}
   let heard:{at:number,count:number,rows:{g:Outcome,keys:string[]}[]}|undefined
   /** Results of the last two weeks, up to the last full hour. */
   function lately(){
@@ -150,7 +150,7 @@ export function createMemories(o:Options){
     for(const {league,team} of teams(id)){
       const last=recent.filter(({g})=>g.league===league&&g.teams.includes(team)).at(-1)
       const rows=last?service.table(league):[],row=rows.find(x=>x.team===team)
-      if(row)out.push({kind:'table',league,at:last!.g.at,team,name:row.name,rank:row.rank,of:rows.length})
+      if(row?.rank)out.push({kind:'table',league,at:last!.g.at,team,name:row.name,rank:row.rank,of:rows.length})
     }
     return Object.freeze(out.sort((a,b)=>b.at-a.at).slice(0,memory.topics))
   }
@@ -178,7 +178,7 @@ export function createMemories(o:Options){
   // Leagues begin, and people die, at any time.
   let shape=''
   const off=[r.subscribe(undefined,e=>{if(e.kinds.includes('death'))stale=true}),
-    service.subscribe(owner+'/memories',e=>{if(e.type==='table')stale=true})]
+    service.subscribe(owner+'/memories',e=>{if(e.type==='table'){stale=true;heard=undefined}})]
   engine.recall({played:(person,id)=>{const k=knows(person,id);return !!k&&k.as!=='saw'},talk})
   return {talk,
     update(dt:number){

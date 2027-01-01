@@ -88,6 +88,7 @@ export class Devices {
         const {x,y,z}=c.p
         a.left={x,y,z};c.state.record(label('device-services.history.left-phone-at-dana-porter'));c.mobile?.sync();c.close()
       },{physical:true}))
+      c.scores?.options(choices)
     }else{
       if(a.left&&!a.revoked)choices.push(choice(label('device-services.choice.sign-out-phone'),()=>{
         a.revoked=true;message(a,fixed('device-services.inbox.phone-access-revoked'));c.state.save();c.phone()

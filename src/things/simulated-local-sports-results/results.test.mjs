@@ -88,7 +88,10 @@ test('full draw through the shared reducer',()=>{
   const expected=all.filter(f=>f.status==='scheduled')
   const missing=expected.filter(g=>!t.service.snapshot(g.id).winner)
   assert.deepEqual(missing.map(g=>g.row).slice(0,10),[])
-  assert.equal(t.service.results(0,at).length,expected.length)
+  // The playoffs that follow from these games have results of their own.
+  const drawn=new Set(all.map(g=>g.id)),results=t.service.results(0,at)
+  assert.equal(results.filter(r=>drawn.has(r.id)).length,expected.length)
+  assert(results.every(r=>drawn.has(r.id)||r.id.includes('/playoffs/')))
   assert.equal(t.engine.service.results(0,at,{sport:'football'}).length,44+1)
   assert.equal(t.engine.service.table('oua/football/2026').length,11)
   assert.equal(matchId(derby),'warriors-9409/2026-10-03')
