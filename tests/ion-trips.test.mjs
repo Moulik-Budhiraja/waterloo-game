@@ -220,7 +220,7 @@ function mapTravel(moving,support){
     controls:{activity,reconcile:()=>reconcile(activity,support,undefined,undefined,{moving:moving()},'free')},
     get paused(){return page.paused},toggle(){page.paused=!page.paused;activity.sync('map',{focus:page.paused?{owner:'map',page:'map'}:null})},
     city:{notify:text=>notices.push(text),state:{data:{}}},words:label,
-    document:{body:{classList:{contains:()=>true}}},leadBlocksTravel:()=>false,pets:{s:{}},life:{},
+    document:{body:{classList:{contains:()=>true}}},leadBlocksTravel:()=>false,watchLink:()=>()=>{},pets:{s:{}},life:{},
     // The first thing a journey does once it may begin.
     closeWeather(){throw new Error('departed')}})
   return {notices,page,click:()=>travel(0,{x:1,z:2,yaw:0,pitch:0})}

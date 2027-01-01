@@ -75,13 +75,16 @@ function pool(limit:number){
 }
 function safely(fn:()=>void){try{fn()}catch(e){console.error(e)}}
 function dispose(e:Entry){for(const b of [...e.batches.values()].reverse())safely(()=>b.dispose());e.batches.clear()}
-async function read(url:string,signal:AbortSignal){
-  const r=await fetch(root+url,{signal:AbortSignal.any([signal,AbortSignal.timeout(45000)])})
+// steady.ts asks again after a dropped or stalled connection. A total time
+// limit here would also count the wait behind every other file.
+async function read(url:string,signal:AbortSignal,again?:RequestInit){
+  const r=await fetch(root+url,{signal,...again})
   if(!r.ok)throw Error(url+' HTTP '+r.status)
   return r.arrayBuffer()
 }
+class Damaged extends Error{}
 async function verify(ref:Ref,b:ArrayBuffer){
-  if(b.byteLength!==ref.bytes||Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('')!==ref.digest)throw Error('Integrity '+ref.url)
+  if(b.byteLength!==ref.bytes||Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('')!==ref.digest)throw new Damaged('Integrity '+ref.url)
   return b
 }
 async function stage(p:Provider,page:Page,signal:AbortSignal,visible=false,target?:Position){
@@ -95,7 +98,7 @@ async function stage(p:Provider,page:Page,signal:AbortSignal,visible=false,targe
       disposed=true
       try{b.dispose()}finally{drain()}
     }}
-  }catch(e){drain();throw Error('stage '+p.id+' '+page.key+' '+e)}
+  }catch(e){drain();throw Error('stage '+p.id+' '+page.key+' '+e,{cause:e})}
 }
 export class WorldStreaming{
   private live=new Map<AreaKey,Entry>()
@@ -205,10 +208,18 @@ export class WorldStreaming{
     if(!/^[0-9a-f]{64}$/.test(ref.digest)||!['bin','json','png'].some(ext=>ref.url===ref.digest+'.'+ext)||!Number.isSafeInteger(ref.bytes)||ref.bytes<1)throw Error('Invalid payload reference')
     this.reserved+=ref.bytes
     this.reservePeak=Math.max(this.reservePeak,this.reserved)
-    try{
-      const b=await this.jobs.run(signal,()=>read(ref.url,signal))
+    const get=async(again?:RequestInit)=>{
+      const b=await this.jobs.run(signal,()=>read(ref.url,signal,again))
       try{return await this.decodes.run(signal,()=>verify(ref,b))}
       catch(error){b.transfer?.(0);throw error}
+    }
+    try{
+      // The server would keep confirming a cached copy by its name alone.
+      // Fetch the bytes once more before calling the file itself damaged.
+      return await get().catch(error=>{
+        if(!(error instanceof Damaged))throw error
+        return get({cache:'reload'})
+      })
     }finally{this.reserved-=ref.bytes}
   }
   // Isolated single-sheet audit includes non-playable survey margins.
