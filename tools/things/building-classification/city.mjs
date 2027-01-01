@@ -49,6 +49,11 @@ const materials=new Set(['brick','stone','concrete','wood','vinyl','metal','stuc
 const cleared=e=>e.flights.filter(f=>f[1]>=9&&f[2]<15).at(-1)?.[0]??''
 const flight=(e,since)=>e.flights.filter(f=>f[1]>=12&&f[2]>=60&&f[0]>since).at(-1)
 const lidar=date=>'lidar-'+date.slice(0,4)
+// The eave is read from the lowest tenth of the outline. Under 1.5 m that is open
+// ground inside it, so use the median height less the same pitch. That gives the
+// recorded storeys of 48% of 239 such buildings, and the low eave those of 35%.
+const sunken=f=>f[8]>0&&f[8]<150
+const eaveOf=f=>!sunken(f)?f[8]:Math.round(f[5]-(f[9]!=null&&f[10]<50?Math.min(.9,f[9]/100)*110:0))
 // Agrees with 77% of 443 mapped roof shapes. Most misses are hips read as gables.
 function roofOf([,,,,,,,,,slope,flat,along,across]){
   if(slope==null)return
@@ -89,20 +94,24 @@ function reading(e,repeated,since){
 
   // Measured heights first: several readings below need a storey estimate.
   const m=flight(e,since)
-  if(m&&m[8]>0){r.eave=m[8]/100;a.lidar={date:m[0],eave:r.eave,ridge:m[7]/100,pitch:m[9]==null?null:m[9]/100}}
+  if(m&&eaveOf(m)>0){r.eave=eaveOf(m)/100;a.lidar={date:m[0],eave:r.eave,ridge:m[7]/100,pitch:m[9]==null?null:m[9]/100,...sunken(m)&&{from:'median height'}}}
   const guess=Math.max(1,Math.round((r.eave??5)/3)),flats=whole(Number(tag('building:flats')?.[1]['building:flats']))
 
   if(k)register(k)
   else open()
   structure()
-  // Mappers count the homes in a building. Suites and permits only imply them.
-  if(flats&&r.proof.unitCount?.source!=='kitchener'&&(homes.has(r.type)||r.type==='mixed'))set('unitCount',flats,at('osm','building:flats tag',r.unitCount&&r.unitCount!==flats?{alternatives:[{source:r.proof.unitCount.source,value:r.unitCount}]}:{}))
   year()
 
   // Heights, counts and finishes recorded by mappers fill what a register lacks.
   const levels=tag('building:levels'),n=whole(Number(levels?.[1]['building:levels']))
   if(k&&whole(k.storeys))set('storeys',k.storeys,at('kitchener','Register STORIES',n&&n!==k.storeys?{alternatives:[{source:'osm',field:'building:levels',value:n}]}:{}))
   else if(n)set('storeys',n,at('osm','building:levels tag'))
+  // Mappers count the homes in a building. Suites and permits only imply them. A
+  // count that cannot fit these floors is the whole site's.
+  if(flats&&r.proof.unitCount?.source!=='kitchener'&&(homes.has(r.type)||r.type==='mixed')){
+    if(r.area*(r.storeys??floors(r.eave,true))/flats<25)a.propertyUnits=flats
+    else set('unitCount',flats,at('osm','building:flats tag',r.unitCount&&r.unitCount!==flats?{alternatives:[{source:r.proof.unitCount.source,value:r.unitCount}]}:{}))
+  }
   const top=tag('roof:shape'),form=Object.hasOwn(shapes,top?.[1]['roof:shape']??'')?shapes[top[1]['roof:shape']]:undefined,fit=m&&roofOf(m)
   if(form)set('roof',form,at('osm','roof:shape tag',fit&&fit!==form?{alternatives:[{source:lidar(m[0]),fit}]}:{}))
   else if(fit)set('roof',fit,at(lidar(m[0]),'Lidar roof pitch',{date:m[0],meaning:'capture',extent:'main roof'}),'interpreted')

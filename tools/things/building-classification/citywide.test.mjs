@@ -157,6 +157,13 @@ test('a flight from before the building says nothing about it',()=>{
   // Without a known year the same reading counts.
   assert.equal(describe(evidence({flights:[low]})).r.eave,3)
 })
+test('open ground inside an outline does not lower the eave of a tower',()=>{
+  // 155 Caroline St S in May 2018: 28.6 m at the median, 0.6 m at the lowest tenth.
+  const {r,attributes}=describe(evidence({flights:[['2018-05-08',2138,80,59,882,2858,3142,3264,16,39,25,49,51,28]]}))
+  assert.deepEqual([r.eave,attributes.lidar.from],[28.15,'median height'])
+  const porch=describe(evidence({flights:[['2018-05-08',90,100,200,300,400,450,500,151,40,0,80,5,20]]}))
+  assert.deepEqual([porch.r.eave,porch.attributes.lidar.from],[1.51,undefined])
+})
 test('a home count that cannot fit its own floors is not lent',()=>{
   // One permit for a whole site sits on this outline: 167 homes in 675 m².
   const site={type:'mixed',area:225,storeys:3,unitCount:167},next={type:'mixed',area:217,storeys:3}
@@ -179,9 +186,10 @@ test('a tower is flat unless a mapper says otherwise',()=>{
 })
 test('a mapped number of flats counts after the register and before neighbours',()=>{
   const flats=(n,source='way/1')=>[['self',source,{building:'apartments','building:flats':String(n)},'2025-01-01']],block={sub:'APARTMENT',storeys:14}
-  const {r}=describe(evidence({register:block,tags:flats(224)}))
+  const tower=extra=>evidence({parts:box(0,0,6000,3000),...extra})
+  const {r}=describe(tower({register:block,tags:flats(224)}))
   assert.deepEqual([r.unitCount,r.proof.unitCount.source,r.proof.unitCount.confidence],[224,'osm','observed'])
-  assert.equal(describe(evidence({register:{...block,units:152},tags:flats(224)})).r.unitCount,152)
+  assert.equal(describe(tower({register:{...block,units:152},tags:flats(224)})).r.unitCount,152)
   // Suites and permits only imply a count, so the tag replaces them.
   const suites=describe(evidence({tags:flats(21),civic:[1,2,3].map(n=>['10 ELM ST','UNIT '+n,0])}))
   assert.equal(suites.r.unitCount,21)
@@ -190,7 +198,10 @@ test('a mapped number of flats counts after the register and before neighbours',
   assert.deepEqual([describe(evidence({register:few})).r.type,describe(evidence({register:few,tags:flats(6)})).r.type],['duplex','apartment'])
   const row=describe(evidence({tags:[['self','way/1',{'building:flats':'40'},'2025-01-01']],civic:['10','12','14'].map(n=>[n+' ELM ST','',0])}))
   assert.deepEqual([row.r.type,row.r.unitCount,row.attributes.parts],['row',40,[]])
-  for(const bad of ['0','2.5','1A,1,2'])assert.equal(describe(evidence({register:block,tags:flats(bad)})).r.unitCount,undefined)
+  // Two storeys of 100 m² hold the three bays. The 40 flats are the whole site's.
+  const site=describe(evidence({tags:[['self','way/1',{'building:flats':'40','building:levels':'2'},'2025-01-01']],civic:['10','12','14'].map(n=>[n+' ELM ST','',0])}))
+  assert.deepEqual([site.r.unitCount,site.attributes.propertyUnits,site.attributes.parts.length],[undefined,40,3])
+  for(const bad of ['0','2.5','1A,1,2'])assert.equal(describe(tower({register:block,tags:flats(bad)})).r.unitCount,undefined)
 })
 test('a source is dated by its last edit, never by the download',()=>{
   const city=['City','https://example.org/licence','Credit'],layer={url:'https://example.org/0',count:1,pages:[],edited:Date.UTC(2026,11,8)}
@@ -219,6 +230,9 @@ test('an estimated year stays an estimate and loses to dated surveys',()=>{
   assert.equal(lost.era,'2016-2021')
   assert.equal(lost.basis.era.alternatives[0].year,2024)
   assert.deepEqual(lost.basis.era.interval,[2015,2018])
+  // The period can hold while the year itself is disproved.
+  const late=classify({...base,estimate:{...estimate,year:2021},interval:[0,2018]},{})
+  assert.deepEqual([late.era,late.basis.era.originalYear,late.basis.era.alternatives[0].year],['2016-2021',undefined,2021])
 })
 test('the short donor lists lead choose() to the same decision as the full ones',()=>{
   let seed=7

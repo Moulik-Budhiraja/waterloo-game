@@ -143,7 +143,7 @@ export function classify(r,observations){
  }
  else if(r.interval&&r.periods.length===1)set('era',r.periods[0],'Dated presence interval',{confidence:'interpreted'})
  // A register's own estimate stays an estimate. It never dates a neighbour.
- else if(r.periods.includes(era(r.estimate?.year)))set('era',era(r.estimate.year),r.estimate.reason,{originalYear:r.estimate.year})
+ else if(r.periods.includes(era(r.estimate?.year)))set('era',era(r.estimate.year),r.estimate.reason,r.estimate.year>present?{}:{originalYear:r.estimate.year})
  // The commonest period of the census area beats dated neighbours, which are mostly
  // recent. Of 11,758 assessed Kitchener homes it is right for 67% and they for 42%.
  else if(home&&Math.max(...periodIds.map(i=>r.census?.periods[i]??0))>0){
