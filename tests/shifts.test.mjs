@@ -290,7 +290,8 @@ for(const lee of [true,false])test(`18:30 meal call-out ${lee?'hands over to Lee
  assert.equal(page.text.split('\n')[0],lee?'Lee took over.':'Lee is busy. Pickup is suspended.')
  assert.doesNotMatch(page.text,/14:20/)
  assert.equal(s().paid,240)
- assert.deepEqual(s().receipts,receipts)
+ // Only the till wage learns that its shift was left. The lessons and every amount stay.
+ assert.deepEqual(s().receipts,receipts.map(r=>r.task==='Biryani till'?{...r,missed:true}:r))
  assert.equal(city.data.cash,cash)
 })
 for(const route of ['decline','call out','miss'])test(`natural reserve handoff updates the displayed ${route} reply without rewriting history`,()=>{
