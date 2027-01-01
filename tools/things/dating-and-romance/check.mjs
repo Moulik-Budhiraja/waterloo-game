@@ -4,7 +4,7 @@ import {couples} from './couples.mjs'
 import {realpathSync} from 'node:fs'
 import {build} from 'esbuild'
 import {catalogPlugin} from '../feature-modules/catalog.mjs'
-import {readFileSync,existsSync,mkdtempSync,rmSync} from 'node:fs'
+import {cpSync,readFileSync,existsSync,mkdtempSync,rmSync} from 'node:fs'
 import {chromium} from 'playwright-core'
 import {join,resolve,sep} from 'node:path'
 import assert from 'node:assert/strict'
@@ -24,14 +24,15 @@ const {outputFiles}=await build({
 const scratch=mkdtempSync(join(out,'view-'))
 let browser
 try{
-  for(const name of ['world-streaming','navigation']){
-    const {pack}=await import('../'+name+'/pack.mjs')
-    pack(scratch)
-  }
+  const {version}=(await import('../world-streaming/pack.mjs')).pack(scratch);(await import('../navigation/pack.mjs')).pack(scratch)
+  // The game's build adds the footprint pages the same way.
+  const footprints='/assets/things/building-classification'
+  cpSync('public'+footprints,scratch+footprints,{recursive:true})
+  ;(await import('../building-classification/pages.mjs')).packPages(scratch,version,JSON.parse(readFileSync('public/assets/campus.json')).tiles)
   browser=await chromium.launch({channel:'chrome',args:['--mute-audio','--enable-gpu','--ignore-gpu-blocklist','--use-angle=metal']})
   console.log('Chrome',browser.version())
   assert(['1','2'].includes(process.argv[2]))
-  const model=(await build({entryPoints:['tools/things/dating-and-romance/couples.mjs'],bundle:true,format:'iife',globalName:'coupleTrials',write:false})).outputFiles[0].text
+  const model=(await build({entryPoints:['tools/things/dating-and-romance/couples.mjs'],bundle:true,format:'iife',globalName:'coupleTrials',footer:{js:'globalThis.coupleTrials=coupleTrials'},write:false})).outputFiles[0].text
   const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1})
   const errors=[]
   let starting=true,bootShaders=0
@@ -125,6 +126,14 @@ try{
     const click=async name=>panel.getByText(name,{exact:true}).first().click({timeout:3000})
     const scores=()=>page.evaluate(()=>['player','p0003'].map((a,i)=>walk.relationshipProbe.pair(a,i?'player':'p0003').tuple))
     const text=()=>panel.innerText()
+    // After a long skip the town draws a frame before anybody can press a key.
+    const skip=t=>page.evaluate(t=>{walk.datingQA.advanceTo(t);walk.update(0,true);walk.ui.seek(500);walk.render()},t)
+    const french=()=>page.evaluate(()=>{
+      const n=document.createElement('div');document.body.append(n)
+      const menu=walk.settingsQA.mountOptions(n,['settings-menu.language'])
+      n.querySelector('#settings-settings-menu-language-fr-ca').click();menu.remove();n.remove()
+      walk.update(0,true);walk.ui.seek(500)
+    })
     let time=0
     const later=async ms=>at(time+=ms)
     const say=async(name,answer,shot)=>{
@@ -137,6 +146,7 @@ try{
       return text()
     }
     const nora=()=>page.evaluate(()=>walk.datingQA.service.evenings('player').map(e=>[e.status,e.start,e.end,e.key]))
+    try{
     if(mode==='couples'){
       await page.evaluate(model)
       for(const [n,variants] of Object.entries(couples)){
@@ -177,15 +187,17 @@ try{
       })
       starting=false
       assert.deepEqual(await nora(),[booked]);await pair('date-reloaded')
-      await page.evaluate(t=>walk.datingQA.advanceTo(t),booked[1]-1);assert.equal((await nora())[0][0],'booked')
-      await page.evaluate(t=>walk.datingQA.advanceTo(t),booked[1]);assert.equal((await nora())[0][0],'kept');await snap('date-started')
+      await skip(booked[1]-1);assert.equal((await nora())[0][0],'booked')
+      await skip(booked[1]);assert.equal((await nora())[0][0],'kept');await snap('date-started')
       await key('e');await click('Talk about us');await snap('date-closing')
       await click("I'd like to do this again");assert.match(await text(),/Thanks for telling me/)
       await key('Escape')
-      await page.evaluate(t=>walk.datingQA.advanceTo(t),booked[2]);assert.equal((await nora())[0][0],'completed');await snap('date-over')
+      await skip(booked[2]);assert.equal((await nora())[0][0],'completed');await snap('date-over')
       const score=await scores();console.log(score)
       assert.deepEqual(score.map(v=>v[3]),[3,3])
       console.log(await record());await snap('date-record-after')
+      await french();assert.match(await text(),/Nora/);assert.doesNotMatch(await text(),/Dates and partner|Walk with|Back/)
+      console.log(await text());await snap('date-record-french')
       await pair('date-after')
     }else if(mode==='together'){
       await pair('together-before')
@@ -193,7 +205,7 @@ try{
       await page.evaluate(()=>{
         walk.datingQA.service.issue('p0003','profile','p0003',{open:true,willing:true,activity:'walks',publish:true,enrolled:false,prompt:false})
         for(const n of [1,2]){
-          const r=walk.residents.get('p0003').revision,minute=Math.floor(walk.datingQA.now()/60000),receipt='earlier/'+n
+          const r=walk.residents.service.get('p0003').revision,minute=Math.floor(walk.datingQA.now()/60000),receipt='earlier/'+n
           const {status}=walk.relationshipProbe.commit(receipt,1,{p0003:r},[{kind:'date',actor:'player',subject:'p0003',minute,receipt,fact:receipt,
             eligible:true,related:false,ages:[21,28],consent:[true,true],interested:[true,true]}])
           if(status!=='committed')throw Error(status)
@@ -207,7 +219,7 @@ try{
       const page1=await record();console.log(page1);await snap('together-record')
       assert.match(page1,/Nora hopes to hear from you by 5:03.*September 19, 2026/i)
       await key('Escape')
-      time=2*86400000;await at(time);await later(2000)
+      time=2*86400000;await skip(epoch+time);await later(2000)
       await key('e');assert.match(await text(),/What's on your mind/);await snap('together-hello')
       await say("What's on your mind?",/I'd like us to talk more/,'together-need')
       await click('I hear you');await snap('together-topics')
@@ -301,6 +313,11 @@ try{
         }
       }
       await pair(mode+'-after')
+    }
+    }catch(e){
+      await snap(mode+'-failed')
+      console.error(mode,'failed with',await text(),await page.evaluate(()=>[walk.homes.offer(),walk.datingQA.now(),walk.datingQA.service.evenings('player')]))
+      throw e
     }
     assert.deepEqual(errors,[])
     await page.goto('about:blank')
