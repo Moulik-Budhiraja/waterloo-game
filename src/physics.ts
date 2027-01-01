@@ -333,17 +333,18 @@ export class Physics {
     }
     return best
   }
-  height(x:number,z:number){
+  // Where storeys overlap, take the one closest to the given height.
+  height(x:number,z:number,near=this.walkY){
     if(x>638&&x<673&&z>873&&z<900){
-      const deck=heightsDeckLevel(x,z,this.walkY)
+      const deck=heightsDeckLevel(x,z,near)
       if(deck!==undefined)return deck
     }
     if(!this.current&&busArea(x,z)){
-      const cabin=boardingFloor(x,z,this.walkY)
+      const cabin=boardingFloor(x,z,near)
       if(cabin!==undefined)return cabin
     }
     if(this.raisedParking&&nearDeck(x,z)){
-      const deck=deckWalk(x,z,this.walkY)
+      const deck=deckWalk(x,z,near)
       if(deck!==undefined)return deck
     }
     if(this.passage)return deckProgress(this.passage,x,z).y
@@ -362,7 +363,7 @@ export class Physics {
       if(Math.abs(u)<e.w/2+.057&&v>=-.115&&v<.48)return e.y
     }
     if(this.stairs.length){
-      const run=this.flightAt(x,z)
+      const run=this.flightAt(x,z,near)
       if(run)return run.y
     }
     if(!this.current){
@@ -378,7 +379,7 @@ export class Physics {
     let y=this.plan.floor(x,z)
     const faces=this.current||this.plan.terrain.surfaces?undefined:this.curbs?.at(x,z)
     if(faces)for(const face of faces)y=Math.max(y,face(x,z))
-    return parkFloor(x,z,y+this.elevation,this.walkY)
+    return parkFloor(x,z,y+this.elevation,near)
   }
   blocked(x:number,y:number,z:number,r=.29,h=1.74,camera:boolean|'arm'=false,skipTraffic=false,terminal?:Barrier){
     return !!this.homeDoors?.blocked(x,y,z,r,h,camera)||!!this.movingDoors?.blocked(x,y,z,r,h,camera)||!!this.closure?.blocked(x,y,z,r,h,camera)||this.parcels.blocked(x,y,z,r,h,camera)||this.walls.blocked(x,y,z,r,h,camera)||this.furniture.blocked(x,y,z,r,h,camera)||this.coach.blocked(x,y,z,r,h,camera)||this.outdoor.blocked(x,y,z,r,h,camera,false,terminal)||this.vehicles.blocked(x,y,z,r,h,camera,skipTraffic)

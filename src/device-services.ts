@@ -183,6 +183,7 @@ export class Devices {
               ref('device-services.reply.you-re-amount-short-i-can-wait',{amount:cents(item.price-c.state.data.cash)}))
             if(a.left||a.revoked)return reply(fixed('device-services.reply.bring-your-signed-in-phone-for-pairing'))
             if(c.state.property?.storage()===false)return reply(fixed('device-services.reply.retrieve-backpack'))
+            if(c.state.property?.roomForDevice(key,sale.version,r.id,sale.amount)===false)return reply(fixed('device-services.reply.backpack-full'))
             if(distance(c.p,r)>1.12)return reply(fixed('device-services.reply.step-closer-so-i-can-pass-it-over'))
             c.show(firstName(r.id),
               label('device-services.dialogue.that-works-ready-to-pay'),[choice(ref('device-services.button.pay-amount',{amount:Math.round((item.price)*100)}),
@@ -334,7 +335,8 @@ export class Devices {
     if(c.p.elapsed-q.start>=1.5){
       if(!c.allows('use','devices',1))return c.close()
       c.notify(settle(c.state,q.key,q.version,q.id,'player')?ref('device-services.hint.name-paired',{name:verbatim(equipment[q.key].name)}):
-        label('device-services.notice.sale-unavailable'))
+        label(c.state.property?.roomForDevice(q.key,q.version,q.id,equipment[q.key].price)===false?
+          'device-services.notice.backpack-full':'device-services.notice.sale-unavailable'))
       c.close()
     }
   }

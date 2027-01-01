@@ -4,7 +4,7 @@ import {registerHooks} from 'node:module'
 import {CityState,firstName,prices} from '../src/city-state.ts'
 import {bindCity} from '../src/things/inventory-and-ownership/city.ts'
 import {createInventory,itemId,key} from '../src/things/inventory-and-ownership/index.ts'
-import {arrange,equipment} from '../src/device-market.ts'
+import {arrange,equipment,settle} from '../src/device-market.ts'
 import {Object3D} from 'three'
 import {literal,ref,resolve} from '../src/things/localized-text-system/index.ts'
 import {character,Encounters} from '../src/encounters.ts'
@@ -160,6 +160,69 @@ for(const model of ['basic','fold'])test(`${model} seller asks for the dropped b
   assert.equal(meeting.buyer,'player')
   assert.equal(state.data.cash,60-equipment[model].price)
   assert.equal(property.online(model==='fold'?'fold':'phone'),true)
+})
+
+for(const model of ['basic','fold'])for(const rival of [false,true])test(`${model} seller names a full backpack before Pay, and the notice only blames it when ${rival?'nobody else bought it first':'it fills up later'}`,()=>{
+  const {city,crowd,id,choose,has,displayed}=conversation()
+  const inventory=createInventory(),pack=itemId('city-property','pack'),seller=crowd.selected[0],said=[]
+  const {state}=city
+  state.data.cash=60
+  const property=bindCity(state,inventory,()=>780,n=>'resident/'+n)
+  city.devices=Object.assign(Object.create(Devices.prototype),{city,client:'Phone',mobile:new Object3D(),notebook:new Object3D()})
+  city.p.grounded=true
+  city.notify=field=>said.push(field.key)
+  seller.actor={person:{}}
+  city.life.hands={present:(_,point)=>point.clone()}
+  assert.ok(arrange(state,model,{id,x:1,z:0,place:model==='fold'?'University Shops Plaza':'Arts Quad'}))
+  const meeting=city.devices.a.offers[model]
+  let batch=0
+  const fill=()=>inventory.register('supplies-'+ ++batch,1,{units:Array.from({length:12-inventory.contents(pack).length},(_,i)=>({
+    key:String(i),owner:'player',place:{parent:pack,slot:'main'},def:{kind:'notebook',mass:100,size:[150,100,10]}}))})
+  function empty(){
+    const producer='supplies-'+batch,held=inventory.contents(pack).filter(v=>v.def.kind==='notebook')
+    const request={actor:'player',producer,serial:inventory.serial(producer),minute:780,expected:{},
+      changes:held.map(v=>({id:v.id,kind:'retire',cause:'used up'}))}
+    assert.equal(inventory.commit({...request,expected:inventory.preview(request).expected}).status,'committed')
+  }
+  function offer(){
+    city.talk(seller)
+    choose('device-services.button.inspect-item')
+    choose('device-services.button.offer-amount')
+  }
+  function pay(){
+    choose('device-services.button.pay-amount')
+    city.p.elapsed+=1.5
+    city.devices.tick({})
+  }
+  fill();offer()
+  const [reply]=displayed()
+  assert.equal(reply.key,'device-services.reply.backpack-full')
+  assert.match(resolve(reply,'en-CA').text,/backpack is full/)
+  assert.match(resolve(reply,'fr-CA').text,/sac à dos est plein/)
+  assert.ok(!has('device-services.button.pay-amount'))
+  city.close();empty()
+  offer();fill();pay()
+  assert.deepEqual(said.splice(0),['device-services.notice.backpack-full'])
+  assert.equal(state.data.cash,60)
+  assert.equal(meeting.buyer,undefined)
+  assert.equal(property.online('phone'),true)
+  empty()
+  // Any other refusal keeps the general notice.
+  offer();state.data.cash=0;pay()
+  assert.deepEqual(said.splice(0),['device-services.notice.sale-unavailable'])
+  state.data.cash=60
+  if(rival){
+    offer();choose('device-services.button.pay-amount')
+    assert.ok(settle(state,model,meeting.version,id,123))
+    city.p.elapsed+=1.5;city.devices.tick({})
+    assert.deepEqual(said,['device-services.notice.sale-unavailable'])
+    assert.equal(state.data.cash,60)
+    return
+  }
+  offer();pay()
+  assert.deepEqual(said,['device-services.hint.name-paired'])
+  assert.equal(meeting.buyer,'player')
+  assert.equal(state.data.cash,60-equipment[model].price)
 })
 
 for(const [page,parent] of [

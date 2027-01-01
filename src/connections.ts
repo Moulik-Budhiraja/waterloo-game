@@ -536,6 +536,7 @@ export class Connections {
         },{physical:true}))
       }
     }
+    if(this.canDropEmpties())choices.push(choice(label('phone.home.empties'),()=>{this.close();this.dropEmpties()},{physical:true}))
     const stock=shop&&box(shop)?this.stock(previewStock):undefined
     const currentOrder=stock?counterOffer(stock,d.supply??null):undefined
     if(shop&&this.canTake(shop,this.servicePoint?.(),stock))choices.push(choice(label('phone.home.take'),()=>{
@@ -1058,6 +1059,16 @@ export class Connections {
     this.state.residents?.line(b.id,'bag-taken')
     this.state.incident('Bag taken',18,b.witnesses??this.perception?.prepare('bag',this.satchels.move?.source,undefined,b.id)()??this.witnesses(b.id))
     this.notify(ref('connections.hint.name-s-satchel-t-to-drop',{name:verbatim(firstName(b.id))}))
+  }
+  private canDropEmpties(){
+    return !!this.state.food?.empties?.()&&!this.state.data.custody&&!this.drive.car&&!this.life.motion&&!this.life.reading&&
+      !this.life.seat&&!this.activity?.read().support&&this.allows('use','life')
+  }
+  private dropEmpties(){
+    if(!this.canDropEmpties())return
+    const food=this.state.food!
+    this.notify(label(!food.dropEmpties()?'connections.notice.move-to-a-clear-spot':
+      food.empties()?'connections.notice.dropped-some-empties':'connections.notice.dropped-empties'))
   }
   drop(){
     const e=this.crowd.encounters
