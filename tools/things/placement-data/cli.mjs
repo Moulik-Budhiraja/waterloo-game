@@ -4,6 +4,7 @@ import {Readable} from 'node:stream'
 import {pipeline} from 'node:stream/promises'
 import {fileURLToPath} from 'node:url'
 import {gunzipSync} from 'node:zlib'
+import {createRequire} from 'node:module'
 import {observations} from './adapters.mjs'
 import {requireValue as check,shape} from './geometry.mjs'
 import {validate,resolve as reconcile,key,json,hash,unique,compare} from './records.mjs'
@@ -60,8 +61,15 @@ function current(paths,owner,family){
     check(hash(fs.readFileSync(safe(paths.p,c.file)))===c.digest,'cell digest '+c.file)
   }
   const index=read(safe(paths.audit,revision+'.json'),m.auditDigest)
-  const audit=reader(index,p=>read(safe(paths.audit,partFile(p)),p.digest))
+  const audit=reader(index,p=>read(safe(paths.audit,partFile(p)),p.digest),function*(){for(const c of m.cells)yield read(safe(paths.p,c.file),c.digest).rows})
   return {revision,...m,audit,auditFiles:[revision+'.json',...(index.parts??[]).map(partFile)]}
+}
+// A family may store bare evidence and name the module beside its tools that turns
+// it into placements. The code always comes from this checkout, never from the data.
+function deriver(paths,owner,config){
+  if(!config.derive)return
+  check(key(owner)&&/^[a-z0-9-]+\.mjs$/.test(config.derive),'derive module')
+  return createRequire(import.meta.url)('../'+owner+'/'+config.derive).derive(config,file=>read(safe(paths.t,file)))
 }
 function compile(paths,owner,family,previous,max){
   const config=read(safe(paths.t,'family.json'))
@@ -72,12 +80,12 @@ function compile(paths,owner,family,previous,max){
     return {...c,geometry:shape(c.geometry,'game',null,c.geometry.type==='Polygon'?c.geometry.coordinates[0][0]:c.geometry.coordinates[0][0][0]).geometry}
   }))
   const counts={total:0,city:{},variant:{},confidence:{},status:{},sources:{}}
-  const all=[]
+  const all=[],derived=deriver(paths,owner,config)
   for(const input of config.inputs){
     try{
       check(Object.hasOwn(config.sources,input.source)&&input.map&&Number.isInteger(input.count)&&input.count>=0,'input declaration')
       check(input.file.split('/')[0]!=='audit','audit input')
-      const data=read(safe(paths.t,input.file))
+      const data=derived?.(input)??read(safe(paths.t,input.file))
       for(const observation of observations(data,input,config.sources[input.source]))all.push(observation)
       counts.sources[input.source]=(counts.sources[input.source]??0)+input.count
     }catch(e){throw Error(input.file+' row/input '+e.message)}
@@ -174,7 +182,7 @@ function recover(paths,live){
     // A writer from before the split journalled names alone.
     const {file,digest}=typeof entry==='string'?{file:entry,digest:entry.slice(-69,-5)}:entry
     if(file==='manifest.json'||keep.has(file))continue
-    const isAudit=/^([a-f0-9]{2}_)?[a-f0-9]{64}\.json$/.test(file)
+    const isAudit=/^([a-f0-9]{2}_|history_)?[a-f0-9]{64}\.json$/.test(file)
     check(isAudit||/^-?\d+_-?\d+_[a-f0-9]{64}\.json$/.test(file),'invalid recovery file')
     const dest=safe(isAudit?audit:p,file)
     if(fs.existsSync(dest)&&hash(fs.readFileSync(dest))===digest)fs.unlinkSync(dest)

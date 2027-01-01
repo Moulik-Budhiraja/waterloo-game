@@ -4,10 +4,11 @@
 //
 // Measured eaves / 3 m give the recorded storeys of 72% of 53,222 Kitchener
 // houses, and are within one storey for 99.9%.
-import {measure,era,classify} from './classify.mjs'
+import {measure,era,classify,misread,floors,residential} from './classify.mjs'
 import {comparables} from './comparables.mjs'
 
-export const taken='2026-12-31'
+// The first download began at 2027-01-01T01:14Z.
+export const taken='2027-01-01'
 const prefix='building-classification/footprints/'
 const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')
 const whole=n=>Number.isSafeInteger(n)&&n>0?n:undefined
@@ -44,8 +45,9 @@ const permitted={'Single Detached Dwelling':'detached','Detached House (1 or 2 U
 const shapes={gabled:'gable',hipped:'hip',flat:'flat',pyramidal:'hip',skillion:'mono-pitch',gambrel:'gambrel',mansard:'mansard',round:'curved',half_hipped:'hip'}
 const materials=new Set(['brick','stone','concrete','wood','vinyl','metal','stucco','glass'])
 
-// The newest flight that measured enough of the roof.
-const flight=e=>e.flights.filter(f=>f[1]>=12&&f[2]>=60).at(-1)
+// The last flight over open ground, and the newest later one that measured enough of the roof.
+const cleared=e=>e.flights.filter(f=>f[1]>=9&&f[2]<15).at(-1)?.[0]??''
+const flight=(e,since)=>e.flights.filter(f=>f[1]>=12&&f[2]>=60&&f[0]>since).at(-1)
 const lidar=date=>'lidar-'+date.slice(0,4)
 // Agrees with 77% of 443 mapped roof shapes. Most misses are hips read as gables.
 function roofOf([,,,,,,,,,slope,flat,along,across]){
@@ -59,7 +61,13 @@ export function shared(rows){
   for(const {register:a} of rows)if(a?.units>=7&&a.property)for(const k of [a.property+'/'+a.units])groups.set(k,(groups.get(k)??0)+1)
   return ({register:a},floors)=>!!a?.property&&groups.get(a.property+'/'+a.units)>1&&floors/a.units<45
 }
+// A flight from before the building measured whatever stood there then. The year may
+// itself rest on the measured height, so read the evidence again without that flight.
 export function describe(e,repeated=()=>false){
+  const first=reading(e,repeated,cleared(e)),{year,interval,estimate}=first.r,built=String(year??(interval?'':estimate?.year??''))
+  return first.flown&&first.flown<built?reading(e,repeated,built):first
+}
+function reading(e,repeated,since){
   const k=e.register,at=(source,reason,extra={})=>({source,date:taken,meaning:'snapshot',reason,...extra})
   const shape=measure(e.parts[0].map(r=>r.slice(0,-1).map(([x,y])=>[x/100,y/100])))
   const size=e.parts.reduce((s,g)=>s+g.reduce((n,r,i)=>n+(i?-1:1)*Math.abs(r.reduce((a,[x,y],j)=>j?a+r[j-1][0]*y-x*r[j-1][1]:a,0))/2e4,0),0)
@@ -69,7 +77,7 @@ export function describe(e,repeated=()=>false){
   const city=e.city==='both'||!e.city?(e.source==='waterloo'?'Waterloo':'Kitchener'):e.city
   const r={id:prefix+e.id,source:e.source==='kitchener'?'kitchener':e.source==='waterloo'?'waterloo-outlines':'osm',date:taken,city,
     anchor:e.anchor.map(v=>v/100),area:Math.round(size*100)/100,aspect:Math.round(shape.aspect*1000)/1000,long:shape.long,short:shape.short,
-    neighbourhood:e.hood?slug(e.hood):undefined,proof:{},minimum:{}}
+    neighbourhood:e.hood?slug(e.hood):undefined,census:e.census?{area:e.census[0],periods:e.census[1]}:undefined,proof:{},minimum:{}}
   // Some register names are editing notes.
   const titled=k?.name&&!/ORTHO|REVIEW|ADDED|DELETED|UPDATED?\b/i.test(k.name)?k.name:null
   const a={name:titled??tag('name')?.[1].name??e.place?.[1]??null,code:null,edge:e.source==='osm'?'roof':'outline',parts:[],subtype:null,uses:[],condition:'standing',
@@ -80,13 +88,15 @@ export function describe(e,repeated=()=>false){
   if(e.place){r.place=e.place;a.references={[e.place[0]]:e.place[1]}}
 
   // Measured heights first: several readings below need a storey estimate.
-  const m=flight(e)
+  const m=flight(e,since)
   if(m&&m[8]>0){r.eave=m[8]/100;a.lidar={date:m[0],eave:r.eave,ridge:m[7]/100,pitch:m[9]==null?null:m[9]/100}}
-  const guess=Math.max(1,Math.round((r.eave??5)/3))
+  const guess=Math.max(1,Math.round((r.eave??5)/3)),flats=whole(Number(tag('building:flats')?.[1]['building:flats']))
 
   if(k)register(k)
   else open()
   structure()
+  // Mappers count the homes in a building. Suites and permits only imply them.
+  if(flats&&r.proof.unitCount?.source!=='kitchener'&&(homes.has(r.type)||r.type==='mixed'))set('unitCount',flats,at('osm','building:flats tag',r.unitCount&&r.unitCount!==flats?{alternatives:[{source:r.proof.unitCount.source,value:r.unitCount}]}:{}))
   year()
 
   // Heights, counts and finishes recorded by mappers fill what a register lacks.
@@ -105,10 +115,10 @@ export function describe(e,repeated=()=>false){
   a.collective=!!r.collective
   a.group=r.group??null
   // Each numbered bay of one outline is a part with its single home.
-  if(r.bays===numbers.length&&numbers.length>1||r.pair&&numbers.length===2)a.parts=numbers.map(n=>({key:'bay-'+slug(n),address:n,units:1}))
+  if((r.bays===numbers.length&&numbers.length>1||r.pair&&numbers.length===2)&&(r.unitCount??numbers.length)===numbers.length)a.parts=numbers.map(n=>({key:'bay-'+slug(n),address:n,units:1}))
   // An individual bay fronts its narrow side. A whole terrace fronts its long one.
   r.frontage=Math.round(100*(r.area<=130?r.short:r.long))
-  return {r,attributes:a}
+  return {r,attributes:a,flown:m?.[0]}
 
   function structure(){
     if(r.type||r.allowed)return
@@ -141,7 +151,7 @@ export function describe(e,repeated=()=>false){
     // Two thirds of the sheds given a year after 2021 already stood in the May 2018
     // flight. On an outbuilding the year tells when it was first mapped.
     const outbuilding=['SHED','GARAGE'].includes(k?.sub)&&note!=='CONFIRMED'&&y
-    const solid=e.flights.filter(f=>f[1]>=9),clear=solid.filter(f=>f[2]<15).at(-1)?.[0]??''
+    const solid=e.flights.filter(f=>f[1]>=9),clear=cleared(e)
     const stood=solid.find(f=>f[2]>=80&&f[0]>clear)?.[0],mapped=own.map(t=>t[2]).filter(d=>d>clear).sort()[0]
     const first=[stood,mapped,outbuilding&&y+'-12-31'].filter(d=>d&&d>clear).sort()[0],by=+first?.slice(0,4)
     if(y&&!outbuilding){
@@ -190,7 +200,7 @@ export function describe(e,repeated=()=>false){
     else if(sub==='APARTMENT')use('apartment')
     else if(sub==='MULTIPLE'){
       if(lodging){use('lodging','interpreted');r.collective=true}
-      else if(k.units===2||few&&!k.units&&guess<=2&&r.area<160)use('duplex','interpreted','Small multiple dwelling with two to six homes')
+      else if((k.units||flats)===2||few&&!k.units&&!flats&&guess<=2&&r.area<160)use('duplex','interpreted','Small multiple dwelling with two to six homes')
       else use('apartment',many||k.units>=3?'observed':'interpreted','Register subcategory MULTIPLE and its count of homes')
       if(few)r.minimum={unitCount:2}
     }else if(sub==='ADU')use('accessory-dwelling')
@@ -258,8 +268,9 @@ export function describe(e,repeated=()=>false){
 export function city(rows,published){
   const repeated=shared(rows),inputs=rows.map(e=>describe(e,repeated))
   // Mixed use needs its own floor evidence, so it dates neighbours but never names them.
-  const basis={},floors={type:{confidence:'inferred'}}
-  const donors=[...published,...inputs.map(({r})=>({...r,era:era(r.year),basis:r.type==='mixed'?floors:basis}))]
+  const basis={},unnamed={type:{confidence:'inferred'}}
+  const roof=r=>misread(r,r.storeys??floors(r.eave,residential(r.type)))?undefined:r.roof
+  const donors=[...published,...inputs.map(({r})=>({...r,era:era(r.year),roof:roof(r),basis:r.type==='mixed'?unnamed:basis}))]
   // A donor needs a known form, and that form must be observed or interpreted.
   const pools=comparables(donors.filter(d=>d.type)),examples=Object.fromEntries(published.map(d=>[d.id,d]))
   const pick=n=>examples[prefix+'campus-'+n]

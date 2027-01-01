@@ -1,5 +1,5 @@
 import {complete} from './first.mjs'
-import {extend} from './citywide.mjs'
+import {extend,places} from './citywide.mjs'
 import {gunzipSync} from 'node:zlib'
 import {pages,base} from './pages.mjs'
 import {ShapeUtils,Vector2} from 'three'
@@ -158,7 +158,7 @@ export function readBuildings(root,audit=false){
 // Build a private release including the companion page references. Nothing
 // becomes visible to a reader until the whole directory has been verified.
 export function release(action,root,packed){
-  const files=extend(complete(inventory()))
+  const files=extend(complete(inventory(),places()))
   const version=read(join(packed,'assets/things/world-streaming/start.json')).version
   const tiles=read('public/assets/campus.json').tiles
   if(action==='check'){

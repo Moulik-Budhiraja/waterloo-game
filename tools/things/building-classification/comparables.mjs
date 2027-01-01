@@ -15,10 +15,13 @@ export function similar(r,d){
   const [a,b]=[stack(r),stack(d)]
   return Math.max(a,b)<=1.25*Math.min(a,b)
 }
+// A permit for a whole site can sit on one small outline. Nobody lends or borrows
+// homes that would each get under 25 m² of floor.
+const roomy=(r,d)=>d.unitCount*25<=Math.min(stack(r),stack(d))
 const counted=new Set(['unitCount','businessUnits']),light=new Set(['shed','garage','shelter'])
 // Two readings of "comparable" that choose() leaves open. An institution's brick
 // store says nothing about the finish of a garden shed.
-export const suits=(r,f,d)=>(!counted.has(f)||similar(r,d))&&(f!=='cladding'||!light.has(r.type)||!r.land||r.land===d.land)
+export const suits=(r,f,d)=>(!counted.has(f)||similar(r,d))&&(f!=='unitCount'||roomy(r,d))&&(f!=='cladding'||!light.has(r.type)||!r.land||r.land===d.land)
 export function comparables(rows){
   const near=new Map(),far=new Map(),dated=new Map()
   for(const d of rows)for(const f of fields){

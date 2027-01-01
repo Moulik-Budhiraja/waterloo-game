@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {join} from 'node:path'
-import {gzipSync} from 'node:zlib'
+import {gunzipSync,gzipSync} from 'node:zlib'
 import {pack,unpack} from '../../../src/things/placement-data/packed.ts'
 import {cellRows} from '../../../src/things/placement-data/decode.ts'
 import {createService} from '../../../src/things/placement-data/service.ts'
@@ -78,6 +78,45 @@ test('a packed family reads the same as a plain one and names linked features',a
   run('build','example','homes',{root:small})
   const later=readFamily('example','homes',{root:small,audit:true})
   assert.equal(later.audit.history[layer+'/house-0'].length,2)
+})
+test('a packed family stores each row once, in its cells, and keeps one file of history',t=>{
+  const root=fs.mkdtempSync('../history-')
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}))
+  const dir=family(root,{packed:true}),file=join(dir,'family.json'),id=layer+'/house-40'
+  const build=(options={})=>run('build','example','homes',{root,...options}),whole=()=>readFamily('example','homes',{root,audit:true}).audit
+  const audit=()=>fs.readdirSync(join(dir,'audit')).sort(),stored=()=>unpack(JSON.parse(fs.readFileSync(join(dir,'audit',audit().find(f=>f.startsWith('history_'))))))
+  build()
+  assert.equal(audit().length,2)
+  assert.deepEqual([stored().records,stored().history],[[],{}])
+  const edit=change=>{const config=JSON.parse(fs.readFileSync(file));change(config);fs.writeFileSync(file,json(config))}
+  // Retire one house while its source still lists it, then drop it from the source.
+  const active=whole().records.find(r=>r.id===id)
+  edit(c=>{c.decisions['house-40']={retired:{date:'2026-06-01',reason:'Demolished'}}})
+  build()
+  assert.deepEqual(stored().records.map(r=>[r.id,r.status]),[[id,'retired']])
+  assert.deepEqual(whole().history[id].map(s=>s.row.status).sort(),['active','retired'])
+  assert.deepEqual(whole().history[id].find(s=>s.row.status==='active').row,active)
+  const drop=id=>{
+    const rows=unpack(JSON.parse(gunzipSync(fs.readFileSync(join(dir,'rows.json.gz'))))).filter(r=>r.id!==id)
+    fs.writeFileSync(join(dir,'rows.json.gz'),gzipSync(JSON.stringify(pack(rows,layer))))
+    edit(c=>{c.inputs[0].count=rows.length})
+  }
+  drop('h40')
+  const before=readFamily('example','homes',{root}).revision,files=audit()
+  assert.throws(()=>build({beforeSwitch(){throw Error('stopped')}}),/stopped/)
+  assert.deepEqual([readFamily('example','homes',{root}).revision,audit()],[before,files])
+  build()
+  // Three later editions never lose or repeat what was recorded.
+  for(const locator of ['second','third','second'])edit(c=>{c.sources.town.locator=locator}),build()
+  assert.equal(audit().length,2)
+  assert.equal(whole().records.find(r=>r.id===id).status,'retired')
+  assert.deepEqual(whole().history[layer+'/house-0'].map(s=>s.sources.town.locator).sort(),['homes','second','third'])
+  assert.equal(run('check','example','homes',{root}).revision,readFamily('example','homes',{root}).revision)
+  // An unexplained disappearance still fails, and so does a damaged history.
+  drop('h0')
+  assert.throws(()=>build(),/unexplained disappearance example\/homes\/house-0/)
+  fs.appendFileSync(join(dir,'audit',audit().find(f=>f.startsWith('history_'))),' ')
+  assert.throws(()=>readFamily('example','homes',{root,audit:true}),/digest/)
 })
 test('a link must name a published footprint and a declared source',t=>{
   const root=fs.mkdtempSync('../links-')

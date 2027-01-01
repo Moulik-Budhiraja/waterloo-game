@@ -3,10 +3,11 @@ import assert from 'node:assert/strict'
 import {prepare,link,relate,inverse,Index,shared,displacement} from './crosswalk.mjs'
 import {reconcile} from './ledger.mjs'
 import {area,loops,wall,material,civic} from './evidence.mjs'
-import {describe,shared as repeated} from './city.mjs'
+import {city,describe,shared as repeated} from './city.mjs'
 import {comparables,similar,suits} from './comparables.mjs'
 import {choose,classify,bands} from './classify.mjs'
 import {open,packed} from './citywide.mjs'
+import {layerSource} from './gather.mjs'
 
 // Integer centimetres, as every frozen outline is stored.
 const box=(x,y,w=1000,h=1000)=>[[[[x,y],[x+w,y],[x+w,y+h],[x,y+h],[x,y]]]]
@@ -136,6 +137,72 @@ test('addresses divide an outline, and one property total is not a count per bui
   const {r,attributes}=describe(rows[0],repeated(rows))
   assert.deepEqual([r.unitCount,attributes.propertyUnits],[undefined,120])
   assert.equal(describe(rows[0],repeated([rows[0]])).r.unitCount,120)
+})
+test('a flight from before the building says nothing about it',()=>{
+  const tower={sub:'APARTMENT',year:2022,yearNote:'CONFIRMED',storeys:39},low=flight('2018-05-08',100)
+  const old=describe(evidence({register:tower,flights:[low]}))
+  assert.deepEqual([old.r.year,old.r.eave,old.r.roof,old.attributes.lidar],[2022,undefined,undefined,undefined])
+  const new_=describe(evidence({register:tower,flights:[low,flight('2025-11-14',100)]}))
+  assert.equal(new_.attributes.lidar.date,'2025-11-14')
+  // A flight in the year itself may show the finished building.
+  assert.equal(describe(evidence({register:{...tower,year:2018},flights:[low]})).r.eave,3)
+  // The same outline was open ground after the old roof was measured.
+  const cleared=describe(evidence({flights:[flight('2014-11-03',100),flight('2018-05-08',0)]}))
+  assert.deepEqual([cleared.r.eave,cleared.r.interval[0]],[undefined,2018])
+  // Without a known year the same reading counts.
+  assert.equal(describe(evidence({flights:[low]})).r.eave,3)
+})
+test('a home count that cannot fit its own floors is not lent',()=>{
+  // One permit for a whole site sits on this outline: 167 homes in 675 m².
+  const site={type:'mixed',area:225,storeys:3,unitCount:167},next={type:'mixed',area:217,storeys:3}
+  assert(similar(next,site)&&!suits(next,'unitCount',site)&&suits(next,'storeys',site))
+  assert(suits(next,'unitCount',{...site,unitCount:26}))
+  // It has to fit the smaller borrower as well.
+  assert(!suits(next,'unitCount',{...site,unitCount:27}))
+})
+test('a tower is flat unless a mapper says otherwise',()=>{
+  const high=[['2025-11-14',90,100,300,300,300,300,300,300*14,40,0,80,50,50]],tower=(id,x,extra)=>evidence({id,parts:box(x,0,4000,4000),anchor:[x+500,500],flights:high,
+    register:{sub:'APARTMENT',storeys:14,units:100,occupancy:'RESIDENTIAL OCCUPANCIES >=7'},...extra})
+  const rows=[tower('read',0),tower('unread',6000,{flights:[]}),tower('mapped',12000,{tags:[['self','way/1',{'roof:shape':'hipped','building:material':'brick'},'2025-01-01']]}),
+    tower('walkup',18000,{register:{sub:'APARTMENT',storeys:3,units:20}})]
+  const [read,unread,mapped,walkup]=city(rows,[]).map(decide=>decide().result)
+  assert.deepEqual([read.roof,read.basis.roof.confidence],['flat','inferred'])
+  assert.deepEqual(read.basis.roof.alternatives.map(a=>a.fit),['hip'])
+  assert.deepEqual([unread.roof,unread.basis.roof.confidence],['flat','inferred'])
+  assert.deepEqual([mapped.roof,mapped.basis.roof.confidence],['hip','observed'])
+  assert.deepEqual([walkup.roof,walkup.basis.roof.confidence],['hip','interpreted'])
+})
+test('a mapped number of flats counts after the register and before neighbours',()=>{
+  const flats=(n,source='way/1')=>[['self',source,{building:'apartments','building:flats':String(n)},'2025-01-01']],block={sub:'APARTMENT',storeys:14}
+  const {r}=describe(evidence({register:block,tags:flats(224)}))
+  assert.deepEqual([r.unitCount,r.proof.unitCount.source,r.proof.unitCount.confidence],[224,'osm','observed'])
+  assert.equal(describe(evidence({register:{...block,units:152},tags:flats(224)})).r.unitCount,152)
+  // Suites and permits only imply a count, so the tag replaces them.
+  const suites=describe(evidence({tags:flats(21),civic:[1,2,3].map(n=>['10 ELM ST','UNIT '+n,0])}))
+  assert.equal(suites.r.unitCount,21)
+  // Six flats are no duplex, and numbered bays of one home each cannot hold 40.
+  const few={sub:'MULTIPLE',occupancy:'RESIDENTIAL OCCUPANCIES 2-6'}
+  assert.deepEqual([describe(evidence({register:few})).r.type,describe(evidence({register:few,tags:flats(6)})).r.type],['duplex','apartment'])
+  const row=describe(evidence({tags:[['self','way/1',{'building:flats':'40'},'2025-01-01']],civic:['10','12','14'].map(n=>[n+' ELM ST','',0])}))
+  assert.deepEqual([row.r.type,row.r.unitCount,row.attributes.parts],['row',40,[]])
+  for(const bad of ['0','2.5','1A,1,2'])assert.equal(describe(evidence({register:block,tags:flats(bad)})).r.unitCount,undefined)
+})
+test('a source is dated by its last edit, never by the download',()=>{
+  const city=['City','https://example.org/licence','Credit'],layer={url:'https://example.org/0',count:1,pages:[],edited:Date.UTC(2026,11,8)}
+  assert.deepEqual([layerSource(layer,city).date,layerSource(layer,city).meaning],['2026-12-08','edit'])
+  assert.throws(()=>layerSource({...layer,edited:undefined},city),/edit date/)
+})
+test('a home without a dated record takes the period most common in its census area',()=>{
+  const home={id:'t',source:'waterloo-outlines',city:'Waterloo',type:'detached',anchor:[0,0],area:100,aspect:1,roof:'gable',cladding:'brick',storeys:2}
+  const census={area:'2021S051235300027',periods:[0,20,140,35,0,0,0,0]},recent={era:[{...home,id:'n',era:'2011-2015',year:2014,basis:{}}]}
+  const {era,basis}=classify({...home,census},recent)
+  assert.deepEqual([era,basis.era.confidence,basis.era.area,basis.era.frequency],['1981-1990','inferred',census.area,140])
+  // Dated surveys still bound it, then neighbours, then the city.
+  assert.equal(classify({...home,census,interval:[0,1980]},recent).era,'1961-1980')
+  assert.equal(classify({...home,census,interval:[2012,2014]},recent).era,'2011-2015')
+  assert.equal(classify({...home},recent).era,'2011-2015')
+  assert.equal(classify({...home,census:{...census,periods:[0,0,0,0,0,0,0,0]}},{}).era,'1961-1980')
+  assert.equal(classify({...home,type:'shed',census},recent).basis.era.area,undefined)
 })
 test('an estimated year stays an estimate and loses to dated surveys',()=>{
   const base={id:'t',source:'kitchener',city:'Kitchener',type:'detached',anchor:[0,0],area:100,aspect:1,roof:'gable',cladding:'brick',storeys:2}
