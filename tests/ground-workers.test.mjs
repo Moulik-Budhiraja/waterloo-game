@@ -170,6 +170,12 @@ test('a crash, a silent worker or a failed load releases every caller, and two e
   assert.equal(workers.build(request('d'),()=>true),undefined)
   assert.equal(made.length,2)
 
+  // A script that never arrives holds the loading screen for less time.
+  const stalled=manual(1);t.after(stalled.restore)
+  const late=stalled.workers.build(request('a'),()=>true)
+  t.mock.timers.tick(3000)
+  assert.equal(await late,undefined)
+
   const broken=new TileWorkers(1,()=>{throw Error('blocked')})
   broken.prepare({})
   assert.equal(await broken.build(request('a'),()=>true),undefined)

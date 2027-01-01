@@ -119,6 +119,8 @@ export class TileWorkers{
   // Before the first tile they just wait for a slow download of the city.
   this.rest=this.line.length||!this.serial?0:this.rest+1
   if(this.rest>=3){this.stop();return}
-  for(const m of this.crew)if(m.job&&++m.quiet>=(m.ready?10:5)){this.fail('no reply for '+m.job.request.key);return}
+  // A script still missing when its first tile is due has stalled, and the
+  // player is waiting behind the loading screen.
+  for(const m of this.crew)if(m.job&&++m.quiet>=(m.ready?10:3)){this.fail('no reply for '+m.job.request.key);return}
  }
 }
