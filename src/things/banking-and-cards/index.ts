@@ -74,6 +74,8 @@ export function createBanking(ctx:Context,policy:Policy={}){
   let own=store.snapshot(id).status,ledger=store.snapshot('economy').status,busy=false
   // Never replace a save this version could not read.
   const locked=!saved&&own!=='empty'||!readable.includes(ledger)
+  // The host leaves this record as it is while the inventory can't be read, yet it still counts as durable.
+  const held=!readable.includes(store.snapshot('inventory-and-ownership').status)
   const denied=()=>locked||own==='conflict'||!readable.includes(ledger)
   const vault=economy.bindBank(policy.allow??(()=>true))
   ctx.onCleanup(vault.release)
@@ -88,7 +90,9 @@ export function createBanking(ctx:Context,policy:Policy={}){
   const watchers=new Map<string,Set<(event:Update|Alert|Service)=>void>>()
   const merchants=new Map<string,Merchant>(),remotes=new Set<string>(),payments=new WeakMap<PaymentGrant,{session:Session,used?:true}>()
   const contacts=new Map<string,Payee & {revision:number}>(),sent=new Map<string,number>()
-  const accruals=new Map<string,Accrual>(),done=new Map<string,number>(),alerts=new Map<string,Alert>(saved?.alerts?.map(a=>[a.id,a])),stuck=new Set<string>()
+  // The last close this record had seen: the ones after it in the ledger still have to be released.
+  const done=new Map<string,number>(saved?.accruals?.map(a=>[a.person+'\n'+a.kind,a.serial-1]))
+  const accruals=new Map<string,Accrual>(),alerts=new Map<string,Alert>(saved?.alerts?.map(a=>[a.id,a])),stuck=new Set<string>()
   const residents=new Map<string,Person>(),holidays=new Set<string>(),losses=new Set<string>(saved?.losses)
   const mandates=new Map<string,Mandate>(saved?.mandates?.map(m=>[m.id,m]))
   // Interest state that the saved ledger already agrees with.
@@ -557,7 +561,7 @@ export function createBanking(ctx:Context,policy:Policy={}){
   }
   // Release the ledger's delivery once both records are on disk.
   function acknowledge(){
-    if(own!=='durable'||ledger!=='durable')return
+    if(held||own!=='durable'||ledger!=='durable')return
     for(const o of outcomes.values())if(settled.has(o.sequence)&&!acked.has(o.sequence)){
       acked.add(o.sequence);economy.ack(o.terms.producer,o.terms.serial)
     }

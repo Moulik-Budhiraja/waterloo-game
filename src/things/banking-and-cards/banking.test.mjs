@@ -22,6 +22,8 @@ async function town({db=new Map(),network='laurel-ledger',kind='bank',wallet=tru
     {id:'save-state',createStore:list=>createStore(list,()=>disk),setup:ctx=>({service:ctx.ownedStore.connect(ctx.signal)})},
     {id:'inventory-and-ownership',version:1,scope:'world',accepts:inventory,requires:['save-state'],setup(ctx){
       const inv=q.inv=createInventory(ctx.saved,ctx.checkpoint,ctx.signal)
+      // What the real one does while its record can't be read.
+      if(ctx.get('save-state').snapshot('inventory-and-ownership').status==='newer')return {service:inv,save:inv.save,holds:['banking-and-cards'],update(){inv.pause(true)}}
       inv.adopt({people:['p0001','p0005',...(wallet?['player']:[])],marks:[],items:[]})
       return {service:inv,save:inv.save}
     }},
@@ -686,4 +688,27 @@ test('operators pay out from funded money and collect only what an agreement all
   const seen=at(mine);assert.equal(take(1,{revision:seen}).status,'committed');assert.equal(take(2,{revision:seen}).reason,'stale')
   assert.equal(q.economy.balance(mine),1000);assert(accepts(q.save()))
   q.clock=m.end;assert.equal(take(2).reason,'expired')
+})
+test('a visit that cannot read the inventory keeps every receipt the saved bank record still needs',async()=>{
+  const I='waterloo.thing.1.inventory-and-ownership',B='waterloo.thing.1.banking-and-cards',who='p0100',saved=account(who,'savings')
+  const acks=q=>JSON.parse(q.db.get('waterloo.thing.1.economy')).data.acks.length,night=(q,date)=>{q.day(date);q.host.update({dt:2,elapsed:2,local:{}})}
+  const play=async newer=>{
+    let q=await cities()
+    for(const [id,cents] of [[saved,5e6],[account(who),1e6]])
+      assert.equal(q.economy.open({producer:'seed'+id,serial:1,actor:'world',reason:'opening',place:'x',instant:wednesday,id,cents}).status,'committed')
+    q.meet(who);q.fund(50000);assert.equal(q.phone({kind:'move',cents:40000}).status,'committed')
+    night(q,'2026-12-24');q.host.flush();q.host.stop()
+    const before=acks(q),record=q.db.get(B),row=JSON.parse(q.db.get(I)),readable=JSON.stringify(row)
+    assert(before>0)
+    if(newer)q.db.set(I,JSON.stringify({...row,version:2}))
+    q=await cities({db:q.db});night(q,'2026-12-24');night(q,'2026-12-25');night(q,'2026-12-26')
+    assert.equal(q.phone({kind:'move',cents:1000,n:2},{actor:who,owner:who}).status,'committed')
+    night(q,'2026-12-27')
+    q.host.flush();q.host.stop()
+    if(newer){assert.equal(acks(q),before);assert.equal(q.db.get(B),record);q.db.set(I,readable)}
+    q=await cities({db:q.db});q.meet(who);night(q,'2026-12-28');q.host.flush();q.host.stop()
+    const {accruals,outcomes,holders}=JSON.parse(q.db.get(B)).data
+    return {accruals,outcomes,holders,acks:acks(q),balances:[bank,q.savings,saved,account(who)].map(id=>JSON.parse(q.db.get('waterloo.thing.1.economy')).data.journal.flatMap(r=>r.entries).findLast(e=>e.id===id)?.after)}
+  }
+  assert.deepEqual(await play(true),await play(false))
 })
