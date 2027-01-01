@@ -25,7 +25,7 @@ test('1. one catchment and one settlement per interval',()=>{
     const s=b.read({...open,B})
     close(s.depthM,D);close(s.L+s.P,4*B);close(s.weight,D/.05)
   }
-  // The pavement, feet and tyres read the same numbers from one table.
+  // The drawn coat and every contact read the same numbers from one table.
   const cover=new Cover(),gpu=field(),shader={uniforms:{},vertexShader:'',fragmentShader:''}
   cover.update(b)
   for(const B of [1,.5,.37339197,.2,0])close(depth(cover.sample(B,1.3)),b.read({...open,B}).depthM)

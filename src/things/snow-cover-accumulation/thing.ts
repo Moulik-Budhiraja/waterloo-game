@@ -119,7 +119,8 @@ function install(ctx:Context){
     return current.read({B,V:canopy?1:h.E,z:h.normal[2],road:road(h)},{L:B*L,P:B*P},to,from,
       canopy?undefined:r=>light.trace(h.world,r.sun))
   }
-  // Pavement, feet and tyres share one table and one map of the shade.
+  // The drawn coat, plants and sample() share one table and one map of the
+  // shade. Feet and tyres do not read it yet. See falling.ts.
   function contact(h:Surface){
     if(!enabled)return null
     if(pin!==null||!carrying)return pin??0
