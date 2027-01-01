@@ -16,6 +16,9 @@ import type {Motors} from './motors.ts'
 import type {Walker} from './physics.ts'
 import {rolling,chassisShade} from './motors.ts'
 import {key,CityState} from './city-state.ts'
+// Seconds the scripted drive waits before it gives the controls back. The
+// lights take 66 s to come round, so a queue of cars gets longer than that.
+const fixedWait=6,trafficWait=90
 export async function installFleet(site:CampusProps,motors:Motors,p:Walker,sellerModel:T.Group,wallet:CityState,watching:(x:number,y:number,z:number)=>boolean,minute:()=>number,camera:import('./camera.ts').Chase,avatar:Person,activity?:()=>import('./things/player-activity-state/index.ts').PlayerActivity|undefined){
   const names=['sedan','utility','hatch']
   const [asset,{scene:packet},...visitors]=await Promise.all(['fleet','fleet-exchange',...names.map(n=>'visitor-'+n)].map(n=>loadCold('/assets/'+n+'.glb')))
@@ -32,7 +35,7 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
     state.cash.resident=Math.round(wallet.data.cash*100)
     return state
   }
-  let state=load(),busy=false,error=false
+  let state=load(),busy=false,error=false,blocked=false
   const seller=new Person(sellerModel,3).resident(['fleet','seller'])
   const buyer=new Person(sellerModel,5).resident(['fleet','buyer'])
   packet.visible=false
@@ -116,7 +119,7 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
       ref('fleet.repair.estimate',{amount:60000}),ref('fleet.repair.pay',{amount:64000}),
       ref('fleet.sale.papers',{amount:2000}),ref('fleet.sale.offer',{amount:value(state)}),
       state.plate?sold:words('fleet.sale.register'),sold]
-    const field=exchange?words('fleet.sale.exchange'):error?words('fleet.sale.retry'):labels[stage]
+    const field=exchange?words('fleet.sale.exchange'):blocked?words('fleet.route.blocked'):error?words('fleet.sale.retry'):labels[stage]
     for(const {stop,q,spare} of points){
       const atDoor=stage===6&&!state.missing
       q.radius=stop===location&&!atDoor?1.22:-1
@@ -124,7 +127,8 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
       relabel(q,field);relabel(spare,field)
     }
   }
-  let trip:ReturnType<typeof route>=[],distance=0,speed=0,finish:(()=>void)|undefined
+  let trip:ReturnType<typeof route>=[],distance=0,speed=0,finish:((arrived:boolean)=>void)|undefined
+  let mark=0,held=0,fixed=0
   let pose=stops[state.location],zoom=camera.distance
   let escape:ReturnType<typeof route>=[],travelled=0
   function depart(dt:number){
@@ -143,6 +147,10 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
     if(!escape.length||Math.hypot(x-p.x,z-p.z)>85){
       escape=[];car.visible=shade.visible=false
     }else draw()
+  }
+  function end(arrived:boolean){
+    distance=speed=mark=held=fixed=0
+    camera.distance=zoom;finish?.(arrived);finish=undefined
   }
   function step(dt:number){
     const leg=trip[0]
@@ -163,7 +171,16 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
     const yaw=Math.atan2(-tangent.x,-tangent.z)+(reverse?Math.PI:0)
     const a=pose[3]+T.MathUtils.clamp(wrap(yaw-pose[3]),-dt*1.4,dt*1.4)
     const [fx,fz]=local(x,z,a,0,reverse?2.1:-2.1)
-    if(site.physics.vehicles.blocked(fx,y+.16,fz,.96,1.22)){speed=0;return true}
+    if(site.physics.vehicles.blocked(fx,y+.16,fz,.96,1.22)){
+      speed=0
+      // Creeping up behind something does not start the wait again.
+      if(Math.abs(distance-mark)>2){mark=distance;held=fixed=0}
+      held+=dt
+      // Traffic moves on. A bike left in the lane never does.
+      fixed=site.physics.vehicles.blocked(fx,y+.16,fz,.96,1.22,false,true)?fixed+dt:0
+      if(fixed>fixedWait||held>trafficWait){trip=[];end(false)}
+      return true
+    }
     if(stop&&next>stop.at)reader?.(stop.movement,stop.at-next)
     if(next===length)reader?.('',0)
     distance=next
@@ -172,7 +189,7 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
     camera.yaw+=wrap(a-camera.yaw)*(1-Math.exp(-dt*4))
     if(next===length){
       trip.shift();distance=speed=0
-      if(!trip.length){camera.distance=zoom;finish?.();finish=undefined}
+      if(!trip.length)end(true)
     }
     return true
   }
@@ -188,7 +205,7 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
     const owner='transport',a=activity?.()
     const token=loss?undefined:a?.begin('enter',{owner,subtype:'fleet',target:stop,movement:'owner-controlled'})
     if(activity&&!loss&&!token)return
-    busy=true;error=false
+    busy=true;error=blocked=false
     try{
       const revision=state.revision
       if(state.stage===3||state.stage===5){
@@ -198,7 +215,14 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
         trip=route(site.plan.data.drives!,stop,to)
         zoom=camera.distance;camera.distance=8
         camera.place(pose[3],.34)
-        await new Promise<void>(done=>finish=done)
+        const {x,z,heading}=p
+        if(!await new Promise<boolean>(done=>finish=done)){
+          // No trip was made, so record none. Step out where it began.
+          blocked=true;pose=stops[stop];sync()
+          p.teleport(x,site.physics.height(x,z),z,heading)
+          camera.place(heading,.21)
+          return
+        }
       }
       if((state.stage===1&&!alternate&&!state.disputed)||state.stage===11){
         // Check the price and title before either party offers the packet.

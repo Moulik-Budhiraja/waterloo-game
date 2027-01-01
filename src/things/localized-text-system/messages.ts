@@ -216,6 +216,7 @@ export const messages=[
   message("fleet.route.refuel","fleet · route",{"fuel":"decimal","amount":"price"},"{fuel} L · Add 10 L for {amount}",null),
   message("fleet.route.occupied","fleet · route",{"name":"literal"},"{name} took 10 · Park in 6",null),
   message("fleet.route.park","fleet · route",{},"Park at plaza · Bay 10",null),
+  message("fleet.route.blocked","fleet · route",{},"Way blocked · Clear it and try again","Voie bloquée · Dégagez-la et réessayez"),
   message("fleet.keys.missing","fleet · keys",{},"Report missing Civic",null),
   message("fleet.keys.spare","fleet · keys",{},"Retrieve spare key",null),
   message("fleet.keys.store","fleet · keys",{},"Store spare in driver’s door",null),
