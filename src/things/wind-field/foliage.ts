@@ -40,7 +40,7 @@ export function plants(gfx:Graphics,material:T.MeshLambertMaterial,owner:string,
       '#include <begin_vertex>','#include <begin_vertex>\n'+(tree?crownMotion:plantMotion))
     return true
   }
-  reader(gfx,(field,revision)=>{
+  const withdraw=reader(gfx,(field,revision)=>{
     const patches=new Map<T.InstancedMesh,Patch>()
     const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:material.map,alphaTest:material.alphaTest})
     const distance=new T.MeshDistanceMaterial({map:material.map,alphaTest:material.alphaTest})
@@ -65,6 +65,8 @@ export function plants(gfx:Graphics,material:T.MeshLambertMaterial,owner:string,
       if(!visible())return
       const key=field.placement()
       for(const tier of stands)for(const {crown:mesh,radius} of tier){
+        // Each kind of leaf casts its own shadow.
+        if(mesh.material!==material)continue
         const n=mesh.count
         let patch=patches.get(mesh)
         const {instanceMatrix:m}=mesh
@@ -110,5 +112,7 @@ export function plants(gfx:Graphics,material:T.MeshLambertMaterial,owner:string,
       }
     }
   })
+  // Leaves that are gone need no wind. Their reader would keep the texture alive.
+  material.addEventListener('dispose',withdraw)
   return compile
 }

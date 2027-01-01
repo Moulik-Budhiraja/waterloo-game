@@ -135,7 +135,7 @@ export class Cycles {
   if(saved){
    Object.assign(r,{inventory:saved.inventory,licensed:saved.licensed,lease:saved.lease,started:p.elapsed-saved.elapsed,debt:saved.debt})
    this.available=!r.lease
-   this.delivered=saved.delivered??0;this.fuel=saved.fuel;this.charge=saved.charge;this.leg=saved.leg;this.guest=saved.guest;this.met=saved.met;this.hasHelmet=!!saved.hasHelmet
+   this.delivered=saved.delivered??0;this.fuel=saved.fuel;this.charge=r.lease?saved.charge:100;this.leg=saved.leg;this.guest=saved.guest;this.met=saved.met;this.hasHelmet=!!saved.hasHelmet
    this.vehicles[1].at.copy(bay(this.leg))
   }
   r.title=r.inventory.keys=d.keys.includes('plaza-motorcycle')
@@ -271,7 +271,7 @@ export class Cycles {
     const remaining=Math.max(0,due-r.cents)
     if(!this.payRental({lease:false,debt:remaining},money=>money.rental(due),due)){this.note=fixed('cycle.status.payment');return}
     r.debt=remaining
-    this.available=true;r.lease=this.helmet=false
+    this.available=true;r.lease=this.helmet=false;this.charge=100
     this.note=remaining?ref('cycle.status.returned-short',{paid:due-remaining,debt:remaining}):ref('cycle.status.returned',{amount:due})
    }else if(this.canRetryFuel()){
     if(r.cents<emergencyFuel.amount)this.note=ref('cycle.status.fuel-short',{amount:emergencyFuel.amount})
