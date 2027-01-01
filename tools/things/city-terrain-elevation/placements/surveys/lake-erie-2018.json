@@ -1,0 +1,834 @@
+[
+ {
+  "id": "lake-erie-2018-535-4811",
+  "geometry": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -2051.67,
+      1101.07
+     ],
+     [
+      -1051.42,
+      1106.34
+     ],
+     [
+      -1056.76,
+      2106.78
+     ],
+     [
+      -2056.86,
+      2101.51
+     ],
+     [
+      -2051.67,
+      1101.07
+     ]
+    ]
+   ]
+  },
+  "anchor": [
+   -1554.18,
+   1603.93
+  ],
+  "properties": {
+   "key": "lake-erie-2018-535-4811",
+   "city": "Waterloo",
+   "variant": "flight-tile",
+   "confidence": "observed",
+   "attributes": {
+    "flight": "lake-erie-2018",
+    "acquired": [
+     "2018-03",
+     "2018-05"
+    ],
+    "crs": "NAD83(CSRS) UTM 17N, epoch 2010",
+    "vertical": "CGVD2013",
+    "scale": 0.5,
+    "status": "selected",
+    "payload": "sha256:13bfbf19fa8ca96269b7695d991c86872cf403c9c185f2c868930ce5cce48d7b"
+   }
+  }
+ },
+ {
+  "id": "lake-erie-2018-535-4812",
+  "geometry": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -2046.47,
+      100.62
+     ],
+     [
+      -1046.08,
+      105.89
+     ],
+     [
+      -1051.42,
+      1106.34
+     ],
+     [
+      -2051.67,
+      1101.07
+     ],
+     [
+      -2046.47,
+      100.62
+     ]
+    ]
+   ]
+  },
+  "anchor": [
+   -1548.91,
+   603.48
+  ],
+  "properties": {
+   "key": "lake-erie-2018-535-4812",
+   "city": "Waterloo",
+   "variant": "flight-tile",
+   "confidence": "observed",
+   "attributes": {
+    "flight": "lake-erie-2018",
+    "acquired": [
+     "2018-03",
+     "2018-05"
+    ],
+    "crs": "NAD83(CSRS) UTM 17N, epoch 2010",
+    "vertical": "CGVD2013",
+    "scale": 0.5,
+    "status": "selected",
+    "payload": "sha256:93c6f3c145bfaa62e0ec19feb0e46d03b3cdf1e6764cf1211a1c1cde06cb1197"
+   }
+  }
+ },
+ {
+  "id": "lake-erie-2018-535-4813",
+  "geometry": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -2041.27,
+      -899.82
+     ],
+     [
+      -1040.73,
+      -894.55
+     ],
+     [
+      -1046.08,
+      105.89
+     ],
+     [
+      -2046.47,
+      100.62
+     ],
+     [
+      -2041.27,
+      -899.82
+     ]
+    ]
+   ]
+  },
+  "anchor": [
+   -1543.64,
+   -396.96
+  ],
+  "properties": {
+   "key": "lake-erie-2018-535-4813",
+   "city": "Waterloo",
+   "variant": "flight-tile",
+   "confidence": "observed",
+   "attributes": {
+    "flight": "lake-erie-2018",
+    "acquired": [
+     "2018-03",
+     "2018-05"
+    ],
+    "crs": "NAD83(CSRS) UTM 17N, epoch 2010",
+    "vertical": "CGVD2013",
+    "scale": 0.5,
+    "status": "selected",
+    "payload": "sha256:f9a9d270a8566b8657555da19ba0d7d3d1011123192a992018b244d5f26fcc00"
+   }
+  }
+ },
+ {
+  "id": "lake-erie-2018-535-4814",
+  "geometry": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -2036.07,
+      -1900.27
+     ],
+     [
+      -1035.38,
+      -1894.99
+     ],
+     [
+      -1040.73,
+      -894.55
+     ],
+     [
+      -2041.27,
+      -899.82
+     ],
+     [
+      -2036.07,
+      -1900.27
+     ]
+    ]
+   ]
+  },
+  "anchor": [
+   -1538.36,
+   -1397.41
+  ],
+  "properties": {
+   "key": "lake-erie-2018-535-4814",
+   "city": "Waterloo",
+   "variant": "flight-tile",
+   "confidence": "observed",
+   "attributes": {
+    "flight": "lake-erie-2018",
+    "acquired": [
+     "2018-03",
+     "2018-05"
+    ],
+    "crs": "NAD83(CSRS) UTM 17N, epoch 2010",
+    "vertical": "CGVD2013",
+    "scale": 0.5,
+    "status": "selected",
+    "payload": "sha256:cfaf705a2b2a026fa203899d4d9b8cb500279b3db0fa230cf49ebe755656208d"
+   }
+  }
+ },
+ {
+  "id": "lake-erie-2018-536-4811",
+  "geometry": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -1051.42,
+      1106.34
+     ],
+     [
+      -51.18,
+      1111.76
+     ],
+     [
+      -56.67,
+      2112.2
+     ],
+     [
+      -1056.76,
+      2106.78
+     ],
+     [
+      -1051.42,
+      1106.34
+     ]
+    ]
+   ]
+  },
+  "anchor": [
+   -554.01,
+   1609.27
+  ],
+  "properties": {
+   "key": "lake-erie-2018-536-4811",
+   "city": "Waterloo",
+   "variant": "flight-tile",
+   "confidence": "observed",
+   "attributes": {
+    "flight": "lake-erie-2018",
+    "acquired": [
+     "2018-03",
+     "2018-05"
+    ],
+    "crs": "NAD83(CSRS) UTM 17N, epoch 2010",
+    "vertical": "CGVD2013",
+    "scale": 0.5,
+    "status": "selected",
+    "payload": "sha256:b4d6e67d190283601d4755410b590882fcdc052697efc0b602c27cfe6a6d67ba"
+   }
+  }
+ },
+ {
+  "id": "lake-erie-2018-536-4812",
+  "geometry": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -1046.08,
+      105.89
+     ],
+     [
+      -45.68,
+      111.31
+     ],
+     [
+      -51.18,
+      1111.76
+     ],
+     [
+      -1051.42,
+      1106.34
+     ],
+     [
+      -1046.08,
+      105.89
+     ]
+    ]
+   ]
+  },
+  "anchor": [
+   -548.59,
+   608.83
+  ],
+  "properties": {
+   "key": "lake-erie-2018-536-4812",
+   "city": "Waterloo",
+   "variant": "flight-tile",
+   "confidence": "observed",
+   "attributes": {
+    "flight": "lake-erie-2018",
+    "acquired": [
+     "2018-03",
+     "2018-05"
+    ],
+    "crs": "NAD83(CSRS) UTM 17N, epoch 2010",
+    "vertical": "CGVD2013",
+    "scale": 0.5,
+    "status": "selected",
+    "payload": "sha256:861eb806e89defc5b79ac161a07a026c298a2ca98ea9f0ac6c30f1ed6f845605"
+   }
+  }
+ },
+ {
+  "id": "lake-erie-2018-536-4813",
+  "geometry": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -1040.73,
+      -894.55
+     ],
+     [
+      -40.19,
+      -889.13
+     ],
+     [
+      -45.68,
+      111.31
+     ],
+     [
+      -1046.08,
+      105.89
+     ],
+     [
+      -1040.73,
+      -894.55
+     ]
+    ]
+   ]
+  },
+  "anchor": [
+   -543.17,
+   -391.62
+  ],
+  "properties": {
+   "key": "lake-erie-2018-536-4813",
+   "city": "Waterloo",
+   "variant": "flight-tile",
+   "confidence": "observed",
+   "attributes": {
+    "flight": "lake-erie-2018",
+    "acquired": [
+     "2018-03",
+     "2018-05"
+    ],
+    "crs": "NAD83(CSRS) UTM 17N, epoch 2010",
+    "vertical": "CGVD2013",
+    "scale": 0.5,
+    "status": "selected",
+    "payload": "sha256:51487ed82b4fa40c32114069521cedce9894b281e05c36858366abeb884c9f22"
+   }
+  }
+ },
+ {
+  "id": "lake-erie-2018-536-4814",
+  "geometry": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -1035.38,
+      -1894.99
+     ],
+     [
+      -34.69,
+      -1889.57
+     ],
+     [
+      -40.19,
+      -889.13
+     ],
+     [
+      -1040.73,
+      -894.55
+     ],
+     [
+      -1035.38,
+      -1894.99
+     ]
+    ]
+   ]
+  },
+  "anchor": [
+   -537.75,
+   -1392.06
+  ],
+  "properties": {
+   "key": "lake-erie-2018-536-4814",
+   "city": "Waterloo",
+   "variant": "flight-tile",
+   "confidence": "observed",
+   "attributes": {
+    "flight": "lake-erie-2018",
+    "acquired": [
+     "2018-03",
+     "2018-05"
+    ],
+    "crs": "NAD83(CSRS) UTM 17N, epoch 2010",
+    "vertical": "CGVD2013",
+    "scale": 0.5,
+    "status": "selected",
+    "payload": "sha256:b127005dd1d3ebfaf7d5fd3ec1a085ce29cd7453cef973bb0cd88d1149eb3a3a"
+   }
+  }
+ },
+ {
+  "id": "lake-erie-2018-537-4811",
+  "geometry": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -51.18,
+      1111.76
+     ],
+     [
+      949.07,
+      1117.32
+     ],
+     [
+      943.43,
+      2117.77
+     ],
+     [
+      -56.67,
+      2112.2
+     ],
+     [
+      -51.18,
+      1111.76
+     ]
+    ]
+   ]
+  },
+  "anchor": [
+   446.16,
+   1614.76
+  ],
+  "properties": {
+   "key": "lake-erie-2018-537-4811",
+   "city": "Waterloo",
+   "variant": "flight-tile",
+   "confidence": "observed",
+   "attributes": {
+    "flight": "lake-erie-2018",
+    "acquired": [
+     "2018-03",
+     "2018-05"
+    ],
+    "crs": "NAD83(CSRS) UTM 17N, epoch 2010",
+    "vertical": "CGVD2013",
+    "scale": 0.5,
+    "status": "selected",
+    "payload": "sha256:75443bc7b117d6f8b3ef789220e13b4ba03d544fbb8338055281a649c145c8cc"
+   }
+  }
+ },
+ {
+  "id": "lake-erie-2018-537-4812",
+  "geometry": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -45.68,
+      111.31
+     ],
+     [
+      954.71,
+      116.88
+     ],
+     [
+      949.07,
+      1117.32
+     ],
+     [
+      -51.18,
+      1111.76
+     ],
+     [
+      -45.68,
+      111.31
+     ]
+    ]
+   ]
+  },
+  "anchor": [
+   451.73,
+   614.32
+  ],
+  "properties": {
+   "key": "lake-erie-2018-537-4812",
+   "city": "Waterloo",
+   "variant": "flight-tile",
+   "confidence": "observed",
+   "attributes": {
+    "flight": "lake-erie-2018",
+    "acquired": [
+     "2018-03",
+     "2018-05"
+    ],
+    "crs": "NAD83(CSRS) UTM 17N, epoch 2010",
+    "vertical": "CGVD2013",
+    "scale": 0.5,
+    "status": "selected",
+    "payload": "sha256:b2f1d3e298a465b77178581f02f4971401b8e293255578261547fbbf98ffb1f3"
+   }
+  }
+ },
+ {
+  "id": "lake-erie-2018-537-4813",
+  "geometry": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -40.19,
+      -889.13
+     ],
+     [
+      960.35,
+      -883.56
+     ],
+     [
+      954.71,
+      116.88
+     ],
+     [
+      -45.68,
+      111.31
+     ],
+     [
+      -40.19,
+      -889.13
+     ]
+    ]
+   ]
+  },
+  "anchor": [
+   457.3,
+   -386.12
+  ],
+  "properties": {
+   "key": "lake-erie-2018-537-4813",
+   "city": "Waterloo",
+   "variant": "flight-tile",
+   "confidence": "observed",
+   "attributes": {
+    "flight": "lake-erie-2018",
+    "acquired": [
+     "2018-03",
+     "2018-05"
+    ],
+    "crs": "NAD83(CSRS) UTM 17N, epoch 2010",
+    "vertical": "CGVD2013",
+    "scale": 0.5,
+    "status": "selected",
+    "payload": "sha256:61b102003f85f5be9be0a4ef6d5720349d7c0be80e9e2165b4b812a5fac428c4"
+   }
+  }
+ },
+ {
+  "id": "lake-erie-2018-537-4814",
+  "geometry": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -34.69,
+      -1889.57
+     ],
+     [
+      966,
+      -1883.99
+     ],
+     [
+      960.35,
+      -883.56
+     ],
+     [
+      -40.19,
+      -889.13
+     ],
+     [
+      -34.69,
+      -1889.57
+     ]
+    ]
+   ]
+  },
+  "anchor": [
+   462.87,
+   -1386.56
+  ],
+  "properties": {
+   "key": "lake-erie-2018-537-4814",
+   "city": "Waterloo",
+   "variant": "flight-tile",
+   "confidence": "observed",
+   "attributes": {
+    "flight": "lake-erie-2018",
+    "acquired": [
+     "2018-03",
+     "2018-05"
+    ],
+    "crs": "NAD83(CSRS) UTM 17N, epoch 2010",
+    "vertical": "CGVD2013",
+    "scale": 0.5,
+    "status": "selected",
+    "payload": "sha256:6362db921d28ecbb80a8cd7cca14e73b748c14d927ca2f430efc92aca5c2296f"
+   }
+  }
+ },
+ {
+  "id": "lake-erie-2018-538-4811",
+  "geometry": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      949.07,
+      1117.32
+     ],
+     [
+      1949.31,
+      1123.04
+     ],
+     [
+      1943.52,
+      2123.48
+     ],
+     [
+      943.43,
+      2117.77
+     ],
+     [
+      949.07,
+      1117.32
+     ]
+    ]
+   ]
+  },
+  "anchor": [
+   1446.33,
+   1620.4
+  ],
+  "properties": {
+   "key": "lake-erie-2018-538-4811",
+   "city": "Waterloo",
+   "variant": "flight-tile",
+   "confidence": "observed",
+   "attributes": {
+    "flight": "lake-erie-2018",
+    "acquired": [
+     "2018-03",
+     "2018-05"
+    ],
+    "crs": "NAD83(CSRS) UTM 17N, epoch 2010",
+    "vertical": "CGVD2013",
+    "scale": 0.5,
+    "status": "selected",
+    "payload": "sha256:2ff7848d49210fc5b7fbef91f196b328bf792de16453f3be216a3a9d51c6b312"
+   }
+  }
+ },
+ {
+  "id": "lake-erie-2018-538-4812",
+  "geometry": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      954.71,
+      116.88
+     ],
+     [
+      1955.1,
+      122.6
+     ],
+     [
+      1949.31,
+      1123.04
+     ],
+     [
+      949.07,
+      1117.32
+     ],
+     [
+      954.71,
+      116.88
+     ]
+    ]
+   ]
+  },
+  "anchor": [
+   1452.05,
+   619.96
+  ],
+  "properties": {
+   "key": "lake-erie-2018-538-4812",
+   "city": "Waterloo",
+   "variant": "flight-tile",
+   "confidence": "observed",
+   "attributes": {
+    "flight": "lake-erie-2018",
+    "acquired": [
+     "2018-03",
+     "2018-05"
+    ],
+    "crs": "NAD83(CSRS) UTM 17N, epoch 2010",
+    "vertical": "CGVD2013",
+    "scale": 0.5,
+    "status": "selected",
+    "payload": "sha256:20158d20ccbe523959a6f6d831e9380212be953a091af72847d9a01c9017766a"
+   }
+  }
+ },
+ {
+  "id": "lake-erie-2018-538-4813",
+  "geometry": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      960.35,
+      -883.56
+     ],
+     [
+      1960.89,
+      -877.84
+     ],
+     [
+      1955.1,
+      122.6
+     ],
+     [
+      954.71,
+      116.88
+     ],
+     [
+      960.35,
+      -883.56
+     ]
+    ]
+   ]
+  },
+  "anchor": [
+   1457.76,
+   -380.48
+  ],
+  "properties": {
+   "key": "lake-erie-2018-538-4813",
+   "city": "Waterloo",
+   "variant": "flight-tile",
+   "confidence": "observed",
+   "attributes": {
+    "flight": "lake-erie-2018",
+    "acquired": [
+     "2018-03",
+     "2018-05"
+    ],
+    "crs": "NAD83(CSRS) UTM 17N, epoch 2010",
+    "vertical": "CGVD2013",
+    "scale": 0.5,
+    "status": "selected",
+    "payload": "sha256:743fc73629c51b66f88ee415c92d4afe9c16d6ea77e2f03d6bcc208446f05732"
+   }
+  }
+ },
+ {
+  "id": "lake-erie-2018-538-4814",
+  "geometry": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      966,
+      -1883.99
+     ],
+     [
+      1966.69,
+      -1878.27
+     ],
+     [
+      1960.89,
+      -877.84
+     ],
+     [
+      960.35,
+      -883.56
+     ],
+     [
+      966,
+      -1883.99
+     ]
+    ]
+   ]
+  },
+  "anchor": [
+   1463.48,
+   -1380.91
+  ],
+  "properties": {
+   "key": "lake-erie-2018-538-4814",
+   "city": "Waterloo",
+   "variant": "flight-tile",
+   "confidence": "observed",
+   "attributes": {
+    "flight": "lake-erie-2018",
+    "acquired": [
+     "2018-03",
+     "2018-05"
+    ],
+    "crs": "NAD83(CSRS) UTM 17N, epoch 2010",
+    "vertical": "CGVD2013",
+    "scale": 0.5,
+    "status": "selected",
+    "payload": "sha256:85a884eba0d428d73db9a57aa9128a079f825c7a79664cc792deaa145797d6b5"
+   }
+  }
+ }
+]
