@@ -302,7 +302,13 @@ export const trials={
     const {run,page,press,email,phone,hang,text,rows,row,unread,shot,settled,mail,reload}=game
     await seven(game)
     // The laptop shares the account. The phone still decides its own pages.
-    await run(()=>{const a=walk.city.devices.a;a.offers.fold={...a.offers.fold,buyer:'player',version:1}})
+    assert(await run(()=>{
+      const c=walk.city,a=c.devices.a,seller=c.stops[0],version=a.version+1
+      return c.state.property.device('fold',version,seller.id,'player',0,()=>{
+        a.offers.fold={seller,version,amount:0,buyer:'player'};a.version=version
+        return true
+      })
+    }),'The laptop should change hands')
     await run(()=>walk.city.devices.use('Laptop'));await settled()
     assert.match(await text(),/Email · 7 unread/)
     await press(/^Email/);assert.deepEqual(await rows(),[7,6,5,4,3,2]);await shot('laptop')
@@ -321,8 +327,29 @@ export const trials={
     await press(row(5));await settled()
     await run(()=>walk.mailQA.revoke());assert.doesNotMatch(await text(),/QA Foods|Email/)
     await run(()=>walk.mailQA.restore())
+  },
+
+  async french(game){
+    const {run,page,press,phone,hang,text,rows,row,mail,shot,settled,panel,note}=game
+    await phone();await press('Brancher la batterie externe')
+    await page.waitForFunction(()=>walk.phoneQA.phone.status().source==='pack')
+    await press('Horaire');await press('S’inscrire');await press('Attendre le début du cours');await hang()
+    assert.equal((await mail()).letters.length,2)
+    await seven(game)
+    await phone();await press(/^Courriel · 9 non lus/)
+    assert.equal((await rows()).length,6)
+    await shot('inbox')
+    const wide=()=>panel.locator('.ui-pages').evaluate(n=>[n.scrollWidth,n.clientWidth])
+    const widths=[await wide()]
+    await press(row(2));await settled()
+    assert.match(await text(),/passe de MC 2054 à MC 2065/)
+    assert.doesNotMatch(await text(),/class|room|From /)
+    widths.push(await wide());await shot('letter')
+    note('content and frame widths',widths)
+    for(const [content,frame] of widths)assert(content<=frame)
   }
 }
 const later=JSON.stringify({version:2,data:{letters:'from a later game'}})
 trials.newer.before=`if(!localStorage.getItem('waterloo.thing.1.email-and-notices'))localStorage.setItem('waterloo.thing.1.email-and-notices',${JSON.stringify(later)})`
 trials.restart.expected=[/Denied mail write|email-and-notices/]
+trials.french.before=`localStorage.setItem('waterloo.thing.1.localized-text-system',JSON.stringify({version:1,data:{locale:'fr-CA',text:2,subtitle:1}}))`

@@ -63,12 +63,13 @@ export const emailMessages=[
 
   message('subject.cover',{date:'instant',start:'phone',end:'phone'},'Can you work {date}, {start} to {end}?',
     'Pouvez-vous travailler le {date}, de {start} à {end} ?'),
-  message('cover.ask',{employer:'literal',role:['till']},
-    {select:'role',branches:{till:'{employer} needs someone to cover the till.'}},
-    {select:'role',branches:{till:'{employer} cherche quelqu’un pour tenir la caisse.'}}),
-  message('cover.pay',{amount:'price',rate:['regular','lead']},
-    {select:'rate',branches:{regular:'The shift pays {amount} an hour.',lead:'The shift pays {amount} an hour, your shift lead rate.'}},
-    {select:'rate',branches:{regular:'Le quart est payé {amount} l’heure.',lead:'Le quart est payé {amount} l’heure, votre taux de chef d’équipe.'}}),
+  message('cover.ask',{employer:'literal',role:['till'],amount:'price',rate:['regular','lead']},
+    {select:'role',branches:{till:{select:'rate',branches:{
+      regular:'{employer} needs someone to cover the till. The shift pays {amount} an hour.',
+      lead:'{employer} needs someone to cover the till. The shift pays {amount} an hour, your shift lead rate.'}}}},
+    {select:'role',branches:{till:{select:'rate',branches:{
+      regular:'{employer} cherche quelqu’un pour tenir la caisse. Le quart est payé {amount} l’heure.',
+      lead:'{employer} cherche quelqu’un pour tenir la caisse. Le quart est payé {amount} l’heure, votre taux de chef d’équipe.'}}}}),
   message('cover.answer',{time:'phone'},'Accept or decline in Shifts before {time}. After that, the offer closes.',
     'Acceptez ou refusez dans Quarts de travail avant {time}. L’offre prend fin ensuite.'),
 

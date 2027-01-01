@@ -53,9 +53,10 @@ async function open(browser,url,name,before){
     starting=false
     await page.evaluate(async()=>{
       const w=walk,c=w.chase.camera
-      w.residents.pin();w.controls.clear();c.fov=56;c.updateProjectionMatrix()
+      w.residents.pin();w.controls.clear()
       if(!await w.go(57.8,58.1,1.438,.084))throw Error('Arts Quad')
-      await w.streaming.drain();w.update(0,true);w.render()
+      await w.streaming.drain();w.update(0,true)
+      c.fov=56;c.updateProjectionMatrix();w.render()
     })
   }
   await load()
@@ -65,7 +66,8 @@ async function open(browser,url,name,before){
     async shot(label){
       const file=view=>resolve(out,name+'-'+label+view+'.jpg')
       const eye=()=>page.evaluate(()=>{const {p,chase}=walk;return {player:[p.x,p.y,p.z],eye:chase.camera.position.toArray()}})
-      await page.evaluate(()=>walk.render())
+      // The follow camera takes the player's lens setting on every update, so the lens is set as each picture is taken.
+      await page.evaluate(()=>{const c=walk.chase.camera;c.fov=56;c.updateProjectionMatrix();walk.render()})
       poses.push([label,await eye()])
       await page.screenshot({path:file(''),type:'jpeg',quality:90})
       await page.evaluate(()=>{
@@ -108,12 +110,15 @@ async function open(browser,url,name,before){
 
 async function play(root){
   const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
-  let browser
+  let browser,late=false
+  // A page that never answers must not hold the machine. Whatever is left is reported as not run.
+  const limit=setTimeout(()=>{late=true;console.error('Stopped after ten minutes');void browser?.close();setTimeout(()=>process.exit(1),20000).unref()},600000)
   try{
     const [line]=await once(server.stdout,'data'),url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]
     browser=await chromium.launch({channel:'chrome',args:['--mute-audio','--enable-gpu','--ignore-gpu-blocklist','--use-angle=metal']})
     report.chrome=browser.version()
     for(const name of names.length?names:Object.keys(trials)){
+      if(late){report.trials[name]={passed:false,error:'Not run'};continue}
       const run=trials[name],{before,expected=[]}=run,result=report.trials[name]={passed:false,notes:[]}
       let session
       try{
@@ -139,6 +144,7 @@ async function play(root){
       writeFileSync(resolve(out,'report'+(names.length?'-'+names.join('-'):'')+'.json'),JSON.stringify(report,null,2))
     }
   }finally{
+    clearTimeout(limit)
     await browser?.close()
     server.kill()
   }

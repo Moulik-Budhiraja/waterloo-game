@@ -35,8 +35,7 @@ export function compose(f:Fact):Letter{
     body:[ref('email-and-notices.hire.welcome',{employer,role:f.role}),
       ref('email-and-notices.hire.training',{count:f.lessons,amount:f.cents}),fixed('email-and-notices.hire.next'),...site]}
   return {sender,subject:ref('email-and-notices.subject.cover',{date:f.start,start:minute(f.start),end:minute(f.end)}),
-    body:[ref('email-and-notices.cover.ask',{employer,role:f.role}),
-      ref('email-and-notices.cover.pay',{amount:f.cents,rate:f.lead?'lead':'regular'}),
+    body:[ref('email-and-notices.cover.ask',{employer,role:f.role,amount:f.cents,rate:f.lead?'lead':'regular'}),
       ref('email-and-notices.cover.answer',{time:minute(f.until)}),...site]}
 }
 export const senderName=(f:Fact)=>words(compose(f).sender)
