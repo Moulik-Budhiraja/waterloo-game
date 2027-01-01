@@ -173,7 +173,8 @@ export function repository(root=process.env.WORLD_SOURCE||process.cwd(),ref='ref
   const run=(...args)=>execFileSync('git',args,{...options,env,cwd:job.source}).toString().trim()
   try{
    run('read-tree',job.base)
-   run('add','-A','--','.')
+   // Without this, Git for Windows stages paths over 260 characters as deleted.
+   run('-c','core.longpaths=true','add','-A','--','.')
    if(run('diff','--cached','--name-only',job.base,'--','node_modules','dist',':(glob)**/.env*',':(glob)**/*.pem',':(glob)**/*.key'))
     throw Error('Move credentials and generated directories outside the source folder')
    const tree=run('write-tree')
@@ -188,7 +189,7 @@ export function repository(root=process.env.WORLD_SOURCE||process.cwd(),ref='ref
   try{
    const patch=join(temp,'changes.patch')
    diff(a,b,'--output='+patch)
-   if(lstatSync(patch).size)execFileSync('git',['apply','--whitespace=nowarn',patch],{...options,cwd:source,
+   if(lstatSync(patch).size)execFileSync('git',['-c','core.longpaths=true','apply','--whitespace=nowarn',patch],{...options,cwd:source,
     env:{...process.env,GIT_CEILING_DIRECTORIES:dirname(source)}})
   }finally{rmSync(temp,{recursive:true,force:true})}
  }
