@@ -1456,6 +1456,19 @@ export class Connections {
         this.close()
       }
     }
+    this.warnUnsaved()
     this.refreshHint()
+  }
+  private unsavedSince?:number
+  private unsavedWarning?:string
+  // The game stays playable when a save is refused, so say that it will not
+  // last. Let any notice on screen finish, then try once more first.
+  private warnUnsaved(){
+    const {unsaved}=this.state,now=this.p.elapsed
+    if(!unsaved){this.unsavedSince=this.unsavedWarning=undefined;return}
+    this.unsavedSince??=now
+    if(this.unsavedWarning===unsaved||now-this.unsavedSince<1||this.until>now||this.open||this.state.save())return
+    this.unsavedWarning=this.state.unsaved
+    this.notify(label(this.unsavedWarning==='conflict'?'connections.notice.save-conflict':'connections.notice.save-failed'))
   }
 }
