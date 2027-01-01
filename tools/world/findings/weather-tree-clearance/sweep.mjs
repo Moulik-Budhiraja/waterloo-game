@@ -22,9 +22,17 @@ export const cap=Math.hypot(...breeze(180,210))
 export function shader(stand){
   const {vertexShader,fragmentShader}=ShaderLib.lambert
   const s={vertexShader,fragmentShader,uniforms:{}}
-  stand.crown.material.onBeforeCompile(s)
-  const expected='uniform vec2 breeze;uniform float age;\n'+vertexShader.replace('#include <begin_vertex>',`
+  stand.crown.material.onBeforeCompile(s,{})
+  // Ice reads the resting normal and never writes the vertex position.
+  const expected='varying float iceAmount;uniform vec4 fogIce;uniform vec2 breeze;uniform float age;\n'+vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
+    vec3 iceNormal=normal;
+    #ifdef USE_INSTANCING
+      mat3 iceBasis=mat3(instanceMatrix);
+      iceNormal=iceBasis*(normal/max(vec3(.000001),vec3(dot(iceBasis[0],iceBasis[0]),dot(iceBasis[1],iceBasis[1]),dot(iceBasis[2],iceBasis[2]))));
+    #endif
+    iceNormal=normalize(mat3(modelMatrix)*iceNormal);
+    iceAmount=fogIce.x*(.25+max(0.,dot(iceNormal.xz,fogIce.yz)))*.8*(1.-fogIce.w);
     vec3 anchor=instanceMatrix[3].xyz;
     float t=1.7*age+anchor.x*1.4+anchor.z;
     float h=clamp(position.y*.1,0.,1.);

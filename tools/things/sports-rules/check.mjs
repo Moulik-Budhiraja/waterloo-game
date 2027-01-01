@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url'
 import {build} from 'esbuild'
 import {chromium} from 'playwright-core'
 import {catalogSource} from '../feature-modules/catalog.mjs'
-import {pack} from '../world-streaming/pack.mjs'
+import {pack,isPacked} from '../world-streaming/pack.mjs'
 
 assert.equal(process.argv[2],'10','Milestone 10 is built, and its run repeats the trials of milestones 1 to 9')
 const out=resolve(process.argv[3])
@@ -60,7 +60,7 @@ async function visit(name,run,when=noon){
       const u=new URL(route.request().url()),file=u.pathname.slice(1)
       assert.equal(u.hostname,'127.0.0.1')
       if(!file)return route.fulfill({path:'index.html',contentType:'text/html'})
-      if(file.startsWith('assets/things/world-streaming/'))return route.fulfill({path:join(out,file)})
+      if(isPacked(file))return route.fulfill({path:join(out,file)})
       if(file==='core.js')return route.fulfill({path:'node_modules/three/build/three.core.js',contentType:'text/javascript'})
       if(file==='conditions')return route.fulfill({json:{clock:when,report:null}})
       if(code[file])return route.fulfill({body:code[file],contentType:file.endsWith('css')?'text/css':'text/javascript'})
