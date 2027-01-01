@@ -79,7 +79,17 @@ export function couples(s:Book,k:Kit){
   const person=(x:string)=>x===player||!!r.get(x)&&!r.current(x)?.absent&&r.get(x)!.death===undefined
   const other=(v:{host:string,guest:string}|{a:string,b:string},x:string)=>'host' in v?v.host===x?v.guest:v.host:v.a===x?v.b:v.a
   const has=(e:Evening,...who:string[])=>who.every(x=>x===e.host||x===e.guest)
-  const upcoming=(a:string,b:string)=>Object.values(s.dates).filter(e=>underway(e)&&has(e,a,b)).sort((x,y)=>x.start-y.start)[0]
+  // Past dates pile up in the record. Only the open ones are looked at again.
+  const live=new Set(Object.values(s.dates))
+  function open(){
+    for(const e of live)if(!underway(e))live.delete(e)
+    return live
+  }
+  function upcoming(a:string,b:string){
+    let first:Evening|undefined
+    for(const e of open())if(has(e,a,b)&&(!first||e.start<first.start))first=e
+    return first
+  }
   const reference=()=>'date/'+ ++s.serial
 
   // --- Scores. Each effect is its own one-step producer in the resident
@@ -118,7 +128,7 @@ export function couples(s:Book,k:Kit){
     return {key,ref:t.reference,host,guest,activity,place:t.place,point:t.point,start:t.start,end:t.end,status:'booked',receipt:'date/'+key,replies:{},...(spoken?{spoken:true as const}:{})}
   }
   function admit(e:Evening,at:number){
-    s.dates[e.key]=e
+    s.dates[e.key]=e;live.add(e)
     const pair=pairKey(e.host,e.guest),pact=s.pacts[pair]
     // One agreed later date per request moves its deadline.
     for(const q of pact?.requests??[])if(q.together!==undefined)q.later??=e.key
@@ -131,7 +141,7 @@ export function couples(s:Book,k:Kit){
     if(s.dates[q.key])return receipt(s.dates[q.key])
     if(k.locked())return
     const {host,guest,terms:t}=q
-    const clash=Object.values(s.dates).some(e=>underway(e)&&(has(e,host)||has(e,guest))&&e.start<t.end&&t.start<e.end&&e.receipt!==q.prior)
+    const clash=[...open()].some(e=>(has(e,host)||has(e,guest))&&e.start<t.end&&t.start<e.end&&e.receipt!==q.prior)
     if(clash||!permit(host,guest,t))return {key:q.key,status:'changed' as const,receipt:'refused/'+q.key}
     const e=row(q,spoken)
     admit(e,q.instant)
@@ -362,7 +372,7 @@ export function couples(s:Book,k:Kit){
     for(const v of [key(a,b),key(b,a)])delete s.refused[v]
     delete s.news[pair]
     // Invitations between either of them and somebody else end here.
-    for(const x of Object.values(s.dates))if(underway(x)&&!has(x,a,b)&&(has(x,a)||has(x,b)))s.voided.push(x.ref)
+    for(const x of open())if(!has(x,a,b)&&(has(x,a)||has(x,b)))s.voided.push(x.ref)
     for(const [q,v] of Object.entries(s.leads))if(q!==pair&&[a,b].some(x=>x===v.by||x===v.to))delete s.leads[q]
     s.voided=[...new Set(s.voided)]
     k.save();k.emit('partnershipChanged',a,b)
@@ -380,7 +390,7 @@ export function couples(s:Book,k:Kit){
     return true
   }
   function cancelPending(a:string,b:string){
-    const pair=pairKey(a,b),refs=Object.values(s.dates).filter(e=>underway(e)&&has(e,a,b)).map(e=>e.ref)
+    const pair=pairKey(a,b),refs=[...open()].filter(e=>has(e,a,b)).map(e=>e.ref)
     if(s.asks[pair]&&!s.asks[pair].answered){refs.push(s.asks[pair].ref);s.asks[pair].answered=true}
     s.voided=[...new Set([...s.voided,...refs])]
     delete s.leads[pair];dirty=true
@@ -399,26 +409,31 @@ export function couples(s:Book,k:Kit){
     q.delivered=at;dirty=true
     k.emit('attentionDue',q.by,other(p,q.by))
   }
+  let checked=-1
   function attention(at:number){
-    for(const [pair,p] of Object.entries(s.pacts))if([p.a,p.b].some(x=>x!==player&&r.get(x)?.death!==undefined)){
+    const now=Math.floor(at/minute)
+    if(now!==checked)for(const [pair,p] of Object.entries(s.pacts))if([p.a,p.b].some(x=>x!==player&&r.get(x)?.death!==undefined)){
       // A death is not a breakup. Nothing more is owed and nothing is taken back.
       delete s.pacts[pair];k.split(p.a,p.b,false);cancelPending(p.a,p.b)
     }
+    checked=now
     for(;;){
       let next:undefined|{at:number,run:()=>void}
-      const consider=(t:number,run:()=>void)=>{if(t<=at&&(!next||t<next.at))next={at:t,run}}
+      const consider=(p:Pact,by:string,t:number,run:()=>void)=>{
+        if(t<=at&&(!next||t<next.at)&&person(by)&&person(other(p,by)))next={at:t,run}
+      }
       for(const p of Object.values(s.pacts))for(const by of [p.a,p.b]){
         // The player decides for themselves when something is missing.
-        if(by===player||!person(by)||!person(other(p,by)))continue
+        if(by===player)continue
         const open=kinds.map(kind=>p.requests.find(q=>q.by===by&&q[kind]!==undefined))
         for(const [i,kind] of kinds.entries()){
           const q=open[i]
           if(q){
-            if(q.delivered!==undefined)consider(patience(p,q,kind),()=>{end(by,other(p,by),at)})
+            if(q.delivered!==undefined)consider(p,by,patience(p,q,kind),()=>{end(by,other(p,by),at)})
             continue
           }
           const t=due(p,by,kind)
-          consider(t,()=>{
+          consider(p,by,t,()=>{
             p.requests.push({by,...Object.fromEntries(kinds.filter((v,j)=>!open[j]&&due(p,by,v)===t).map(v=>[v,t]))})
             dirty=true
           })
@@ -515,7 +530,7 @@ export function couples(s:Book,k:Kit){
   function at(t:number){
     if(spoken?.agenda.active.size){spoken.book.cursor=Math.max(spoken.book.cursor,t);spoken.agenda.tick()}
     flush();moves(t);attention(t)
-    for(const e of Object.values(s.dates))if(underway(e)&&t>=e.end+minute&&
+    for(const e of open())if(t>=e.end+minute&&
       !(e.spoken?spoken?.book.plans??[]:msg.reserved(id)).some(p=>p.seats.some(v=>v.key===e.key))){
       // No plan is left to say what happened, so nobody is blamed.
       e.status='cancelled';effect({key:e.key+'/cancel',kind:'cancel',actor:e.guest,subject:e.host,promise:e.key,at:t})
@@ -590,12 +605,9 @@ export function couples(s:Book,k:Kit){
   }
   if(s.spoken)talk()
   return {source,restore,at,boundaries,current,consider,touch,upcoming,reply,leave,send,asking,offer,lead,inviting,propose,asked,suits,commit,end,cancelPending,
-    plans,due,home,move,lodging,cohabiting,occupants,settled,hear,pairKey,free,
+    plans,due,home,move,lodging,cohabiting,occupants,hear,
     book:(host:string,guest:string,t:Terms)=>agree(host,guest,t,now()),
     adopt(a:string,b:string){s.pacts[pairKey(a,b)]??=pact(a,b,now())},
-    active:()=>!!(s.effects.length||spoken?.agenda.active.size||Object.keys(s.pacts).length||Object.values(s.moves).some(m=>m.status==='agreed')),
     reference,
-    request:(by:string,to:string)=>s.pacts[pairKey(by,to)]?.requests.find(q=>q.by===by&&q.delivered===undefined),
-    touched(){dirty=true}}
+    request:(by:string,to:string)=>s.pacts[pairKey(by,to)]?.requests.find(q=>q.by===by&&q.delivered===undefined)}
 }
-export type Couples=ReturnType<typeof couples>

@@ -135,9 +135,13 @@ test('an invitation a resident is still typing survives a reload and arrives onc
   assert.equal(x.d.ask(A,B,()=>true,()=>{},true),true)
   x.advance(567);x.d.update()
   const offers=()=>x.msg.save().lines.filter(l=>l.offer)
-  for(let i=1;i<=3;i++){x.advance(567+i*1000);x.reload();x.d.update();same(offers(),[])}
-  for(let i=1;i<=20;i++){x.advance(i*M);x.d.update()}
-  same(offers().map(l=>[l.from,l.to]),[[B,A]])
+  // Invitations wait for the quarter hour, here 17:15, and take 3604 ms.
+  x.advance(12*M+1000)
+  assert.equal(x.msg.save().turns.find(v=>v.actor===B)?.stage,'typing')
+  x.reload()
+  same(offers(),[])
+  for(let i=13;i<=20;i++){x.advance(i*M);x.d.update()}
+  same(offers().map(l=>[l.from,l.to,l.sent]),[[B,A,U+12*M+1000+3604]])
 })
 test('a request lost before it was sent is texted again, once',t=>{
   const x=world(t,{ties:known(A,B,[3,20,9,4,0],'partners'),grants:true})
