@@ -410,6 +410,8 @@ export function createAdmissions(input:Inputs){
   if(stopped)return
   for(const actor of [...unverified]){
    const v=state.visits.find(v=>v.actor===actor),p=state.present.find(p=>p.actor===actor)
+   // Their time to leave came while the page was closed.
+   if(!v&&!p){unverified.delete(actor);continue}
    const found=known(actor)?input.located?.(actor,v?.site??p!.site):false
    if(found===undefined)continue
    if(found)unverified.delete(actor)

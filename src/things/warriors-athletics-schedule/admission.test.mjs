@@ -694,3 +694,29 @@ test('a skip over several days records the games it passed and calls none of the
  clock.skip({owner:'qa',id:'month',reason:'wait',untilMs:back})
  assert.ok(s.cues().length&&s.cues().every(c=>back-c.instant<3*1440*minute&&!c.voiced));s.stop()
 })
+test('a game called off right after a quiet skip says so at that time, out loud',()=>{
+ const day='2026-10-31',{clock,s}=world(local(day,95)),heard=[]
+ s.bind('public-address-announcements',{announce:c=>heard.push(c.kind)})
+ const skip=clock.skip({owner:'qa',id:'quiet',reason:'wait',untilMs:local(day,300)})
+ assert.deepEqual([skip.status,skip.crossed.length],['complete',0])
+ const game=s.day(day).accepted.find(r=>r.kind==='varsity')
+ assert.equal(s.amend({receipt:'off',provider:'host',expected:s.snapshot().revision,instant:clock.now().instant,id:game.id,cancel:'flood'}).status,'accepted')
+ const cue=s.cues().find(c=>c.kind==='cancelled'&&c.id.startsWith(game.fixtureId))
+ assert.deepEqual([cue.local.slice(-5),cue.voiced,heard],['05:00',true,['cancelled']])
+ s.stop()
+})
+test('the schedule goes on when a fan’s time to leave came while the page was closed',()=>{
+ const ground='pac-main',first=world(local(tuesday,800)),{s,ask}=first
+ const booking={...slot('g',tuesday,ground,'basketball','varsity',local(tuesday,780),local(tuesday,900),24,'qa'),peak:9}
+ assert.equal(s.amend({receipt:'b',provider:'qa',expected:0,instant:local(tuesday,800),id:'g',booking}).status,'accepted')
+ assert.equal(s.enterSession(ask('guest/A','g',local(tuesday,800),{role:'fan',ticket:true})).status,'accepted')
+ const saved=JSON.parse(JSON.stringify(s.save()));s.stop()
+ for(const back of [880,931]){
+  let looked
+  const next=world(local(tuesday,back),{saved,located:()=>looked})
+  looked=false
+  for(let i=0;i<3;i++){next.s.update();next.clock.step(1)}
+  assert.equal(next.s.status().unverified,0)
+  next.s.stop()
+ }
+})

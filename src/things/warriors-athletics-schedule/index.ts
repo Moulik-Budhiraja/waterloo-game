@@ -406,6 +406,8 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
  }))
  cleanup.push(clock.subscribe(owner,e=>{
   if('reached' in e&&e.crossed.some(c=>c.owner===owner)){follow(e.reached);publish('clock',e.reached,'clock/'+e.revision)}
+  // A skip that passed nothing here leaves nothing to catch up on.
+  if('reached' in e)left=undefined
  }))
  // Upstream changes can arrive hundreds at a time, so only work out the day again when someone holds a place or is listening.
  function refresh(){
