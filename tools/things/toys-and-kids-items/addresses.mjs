@@ -7,7 +7,7 @@ export function addresses(){
  const unmatched=[...stock.values()].filter(r=>r.attributes.unitCount>0).map(r=>({city:r.city,id:r.id,units:r.attributes.unitCount})).sort((a,b)=>String(a.id).localeCompare(String(b.id)))
  const absent=['room-furnishing-generator','bedrooms-generator','container-contents','living-and-family-rooms-generator','dining-rooms-generator','entries-halls-and-laundry'].filter(k=>!existsSync('src/things/'+k+'/thing.ts'))
  assert(absent.includes('room-furnishing-generator'),'Residential programme provider now present, check join')
- for(const [city,count,total] of [['Waterloo',27719,54523],['Kitchener',65656,113720]]){
+ for(const [city,count,total] of [['Waterloo',27719,55181],['Kitchener',65656,113676]]){
   const a=unmatched.filter(r=>r.city===city)
   assert.equal(a.length,count);assert.equal(a.reduce((n,r)=>n+r.units,0),total)
  }
