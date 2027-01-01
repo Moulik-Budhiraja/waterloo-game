@@ -117,12 +117,14 @@ export class PetWalk{
  ownerGait=0
  moving=false
  stopForward=false
+ dropped=-Infinity
  westOpen=false
  crowd:Crowd
  avatar:Person
  constructor(crowd:Crowd,avatar:Person){
   this.crowd=crowd;this.avatar=avatar
   this.owner=new Person(crowd.models[2],12).resident(['care','Mina','Mina','student'])
+  if(this.owner.feet)this.owner.feet.steady=Infinity
   crowd.group.add(this.owner.group)
   this.owner.group.visible=false
   interrupt(this.s)
@@ -218,7 +220,7 @@ export class PetWalk{
   this.writeCare('save')
  }
  leave(){
-  if(this.s.phase==='taking'){this.s.phase='waiting';this.s.reach=0;this.s.revision++}
+  if(this.s.phase==='taking'){this.s.phase='waiting';this.s.revision++}
   interrupt(this.s);this.save()
  }
  at(t:number){
@@ -288,7 +290,7 @@ export class PetWalk{
    }
    this.save()
   }})
-  if(s.release)return
+  if(s.release||s.reach)return
   if(!this.open&&['idle','talk','accepted','waiting'].includes(s.phase))return
   switch(s.phase){
    case 'idle':if(home)return choice('talk',fixed('interaction.pet.talk'));break
@@ -365,18 +367,25 @@ export class PetWalk{
   if(s.phase==='idle'||s.phase==='closed')return false
   if(!this.available()){
    if(s.phase==='walking'||taking||s.fitting)this.leave()
+   if(s.phase==='waiting')s.reach=0
    return false
   }
   const driving=s.phase==='walking'
   if(driving&&(!this.open||!this.near(p,s.t,1.7)))interrupt(s)
+  const blend=(value:number,on:boolean)=>Math.min(1,Math.max(0,value+(on?1:-1)*dt*4))
   const start=this.at(0)
   if(taking){
    const dist=Math.hypot(start.hx-p.x,start.hz-p.z),f=Math.min(1,dt*1.25/(dist||1))
    const x=p.x+(start.hx-p.x)*f,z=p.z+(start.hz-p.z)*f
    const yaw=p.heading+wrap(start.a-p.heading)*Math.min(1,dt*6)
-   if(phys.blocked(x,phys.plan.floor(x,z)+.06,z,.28,1.65)){this.leave();return false}
+   if(phys.blocked(x,phys.plan.floor(x,z)+.06,z,.28,1.65)){
+    this.leave()
+    if(!s.reach)return false
+    p.elapsed+=dt
+    return true
+   }
    p.teleport(x,phys.plan.floor(x,z),z,yaw)
-   p.elapsed+=dt;p.moving=dist>.01?1:0;p.phase+=dt*4.85*p.moving
+   p.elapsed+=dt;p.moving=blend(p.moving,dist>.01);p.phase+=dt*4.85*p.moving
   }
   const aligned=!taking||Math.hypot(start.hx-p.x,start.hz-p.z)<.001&&Math.abs(wrap(start.a-p.heading))<.015
   const occupied=this.crowd.selected.filter(r=>r.actor?.person.group.visible).map(r=>[r.x,r.z] as [number,number])
@@ -385,13 +394,12 @@ export class PetWalk{
    return dogClear(phys,x,phys.plan.floor(x,z),z,a,occupied)&&!phys.blocked(hx,phys.plan.floor(hx,hz)+.06,hz,.28,1.65)
   },aligned&&(s.reach<1.4||this.contact))
   this.moving=s.t!==previous
-  const blend=(value:number,on:boolean)=>Math.min(1,Math.max(0,value+(on?1:-1)*dt*4))
   this.gait=blend(this.gait,this.moving&&driving&&this.at(s.t).moving>0)
   this.ownerGait=blend(this.ownerGait,s.mina!==lastMina&&!s.release)
   if(rev!==s.revision||s.time-this.lastSave>=1)this.save()
   if(taking)return true
   if(waiting&&(s.phase==='covered'||s.phase==='returned'))this.stopForward=true
-  if(!driving&&!waiting&&!s.release)return false
+  if(!driving&&!waiting&&!s.release&&!s.reach)return false
   const q=this.at(s.t)
   p.teleport(q.hx,phys.plan.floor(q.hx,q.hz),q.hz,q.a)
   p.elapsed+=dt;p.phase=q.phase*2*Math.PI/1.62;p.moving=this.gait*q.moving;p.speed=p.moving*profile(s).speed
@@ -401,6 +409,10 @@ export class PetWalk{
   const s=this.s,c=this.crowd,phys=c.phys,d=profile(s)
   c.dogs.reserved=0
   this.owner.group.visible=false
+  // Travel takes the player out of an exchange at once.
+  if(s.phase==='waiting'&&!this.near(p,0))s.reach=0
+  // Cover the first steps after control returns too.
+  if(this.available()&&this.avatar.feet&&(['taking','walking','pending','finishing'].includes(s.phase)||s.release||s.reach))this.avatar.feet.steady=p.elapsed+.5
   for(const slot of this.slots)if(slot)slot.root.visible=false
   if(this.away()||!this.open&&s.phase==='idle'||s.phase==='held'||s.phase==='transit')return
   const q=this.at(s.t),m=this.at(s.mina)
@@ -469,6 +481,10 @@ export class PetWalk{
   const f=Math.max(0,Math.min(1,(rest-.81)/1.229))
   const arc=(Math.floor(s.t/cycle)+f*f*(3-2*f))*Math.PI*Math.hypot(.76,.4775)
   c.dogs.body?.(d.name,q.x,floor(q.x,q.z),q.z)
-  slot.pose(owner?this.owner:this.avatar,q.x,floor(q.x,q.z),q.z,q.a,{lead:.4775,scale:1,chance:0},((q.phase+arc)/d.stride)%1,cord,!this.moving||s.phase==='pending'||rest>=0&&(f===0||f===1),s.end?new Vector3(...s.end):undefined)
+  const holder=owner?this.owner:this.avatar
+  // A dropped loop falls from the palm, then rises to the shared grip.
+  const end=s.end&&new Vector3(...s.end).lerp(holder.bones.HandL.localToWorld(new Vector3(0,-.064,-.018)),
+   Math.max(1-smooth(0,.43,p.elapsed-this.dropped),smooth(.94,1.38,s.reach)))
+  slot.pose(holder,q.x,floor(q.x,q.z),q.z,q.a,{lead:.4775,scale:1,chance:0},((q.phase+arc)/d.stride)%1,cord,!this.moving||s.phase==='pending'||rest>=0&&(f===0||f===1),end)
  }
 }
