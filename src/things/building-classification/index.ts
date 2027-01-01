@@ -31,7 +31,7 @@ function validate(row:Placement):asserts row is BuildingRecord{
 }
 async function read(page:Page,signal:AbortSignal,records:Map<string,Member>){
  async function bytes(file:string){
-  const response=await fetch(root+file,{signal,cache:'no-cache'})
+  const response=await fetch(root+file,{signal})
   if(!response.ok)throw Error(file+' HTTP '+response.status)
   const data=await response.arrayBuffer()
   if(signal.aborted)data.transfer?.(0)
@@ -63,7 +63,7 @@ export function buildings(stream:WorldStreaming,session:AbortSignal){
  }
  const provider:Provider={id:owner,layer,async stage(page,signal,local){
   check(page,signal)
-  const {revision,rows}=await read(page,AbortSignal.any([session,signal,AbortSignal.timeout(45000)]),records)
+  const {revision,rows}=await read(page,AbortSignal.any([session,signal]),records)
   check(page,signal)
   let members=rows.map(record=>{
    const {value}=record

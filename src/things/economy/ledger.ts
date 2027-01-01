@@ -1,6 +1,7 @@
 import {book,prepare,prepareBankTerms,type BankTerms,type Command} from './accounts.ts'
 import type {Request as Delivery} from '../inventory-and-ownership/index.ts'
 import {validate} from '../feature-modules/storage.ts'
+import {civil} from '../game-clock/calendar.ts'
 
 export const limit=1_000_000_000_000
 const kinds=['cash','chequing','savings','prepaid','till','escrow','clearing'] as const
@@ -37,7 +38,6 @@ export function canonical(v:unknown):string{
   if(v&&typeof v==='object')return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical((v as Record<string,unknown>)[k])).join(',')+'}'
   return JSON.stringify(v)
 }
-const date=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'})
 const key=(p:string,s:number)=>JSON.stringify([p,s])
 export const owner=(id:string)=>tuple(id)[0]
 export const empty=():Data=>({base:[],through:0,marks:[],journal:[],acks:[]})
@@ -96,8 +96,11 @@ export class Ledger{
     for(const r of journal){
       integer(r.sequence,this.sequence+1)
       this.sequence=r.sequence-1
-      const result=this.post(r.request,()=>true)
-      requireValid(!result.duplicate&&canonical(result.receipt)===canonical(r))
+      const result=this.post(r.request,()=>true),{date}=result.receipt
+      // Some browsers wrote the day month first. That must not cost anybody
+      // their wallet, but any other date is wrong.
+      const [y,m,d]=date.split('-')
+      requireValid(!result.duplicate&&[date,m+'/'+d+'/'+y].includes(r.date)&&canonical(result.receipt)===canonical({...r,date}))
       if(r.request.kind==='open'){
         const {id,cents}=r.request.input,p=checkpoints.get(id)
         if(p){
@@ -220,7 +223,7 @@ export class Ledger{
       bounds(id,after);integer(revision+1)
       entries.push({id,before,after,revision:revision+1,delta})
     }
-    const receipt:Receipt={sequence:this.sequence+1,date:date.format(instant),request:q,entries}
+    const receipt:Receipt={sequence:this.sequence+1,date:civil(instant),request:q,entries}
     if(prepared){
       if(q.kind==='business'&&q.input.op.type==='work')receipt.gross=prepared.gross!
       const invoices=[...prepared.book.bills.values()].filter(i=>i.links.includes(receipt.sequence))
@@ -269,5 +272,10 @@ export class Ledger{
   }
 }
 export function accepts(data:unknown){
-  try{return !!data&&canonical(new Ledger(data as Data).save())===canonical(data)}catch{return false}
+  try{
+    const {journal}=data as Data,saved=new Ledger(data as Data).save()
+    // Loading checks each date, then writes it year first.
+    for(const [i,r] of saved.journal.entries())r.date=journal[i].date
+    return canonical(saved)===canonical(data)
+  }catch{return false}
 }

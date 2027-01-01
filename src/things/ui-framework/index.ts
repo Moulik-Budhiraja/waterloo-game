@@ -86,6 +86,12 @@ export function step(index:number,columns:number,code:string,enabled:boolean[]){
 export function overlaps(a:Rect,b:Rect,gap=0){
   return a.x<b.x+b.width+gap&&b.x<a.x+a.width+gap&&a.y<b.y+b.height+gap&&b.y<a.y+a.height+gap
 }
+// Where a notice of this size goes when others are up: below each one it would cover.
+export function below(box:Rect,others:Rect[],gap=8){
+  let y=box.y
+  for(const r of others.filter(r=>r.height).sort((a,b)=>a.y-b.y))if(overlaps({...box,y},r,gap))y=r.y+r.height+gap
+  return y
+}
 export function rise(action:Rect,thumbs:Rect[]){
   return thumbs.some(t=>overlaps(action,t,8))?Math.max(0,action.y+action.height+8-Math.min(...thumbs.map(t=>t.y))):0
 }

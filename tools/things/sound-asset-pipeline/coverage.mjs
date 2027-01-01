@@ -74,5 +74,5 @@ export function coverage(root,deliveries){
   assert.throws(()=>new ScopeIndex(tiles,[{...deliveries[0],areas:['unindexed']}]),/Unindexed/)
   assert.throws(()=>consumers([...Object.keys(contracts),'unknown']),/Unknown/)
   return {revision,cities,cells,added:cells.length-141,empty:cells.filter(c=>!c.assets.length).length,
-    core:deliveries.map(d=>d.path),optional:index.active.size,consumers:consumers()}
+    core:deliveries.filter(d=>d.areas.includes('core')).map(d=>d.path),optional:index.active.size,consumers:consumers()}
 }

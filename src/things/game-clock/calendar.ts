@@ -21,6 +21,9 @@ export function offset(t:number){
   const name=zone.formatToParts(t).find(p=>p.type==='timeZoneName')!.value
   return Number(name.slice(3,6))*60
 }
+// Toronto's date, year first. Saves compare it, so it must not follow the
+// order a browser writes dates in, which has changed between versions.
+export const civil=(t:number)=>iso(Math.floor((t+offset(t)*60000)/day))
 export function resolve(date:string,minute:number,second=0,millisecond=0,east?:number){
   const base=key(date)*day
   const wall=base+integer(minute,0,1439)*60000+integer(second,0,59)*1000+integer(millisecond,0,999)
@@ -143,4 +146,7 @@ export function calendarBook(){
   }
   return {at,calendar,record,additions,clear(){years.clear();additions.clear()}}
 }
+// UW also closes its offices over the winter break. These are the published dates.
+export const officesClosed=({date,closed}:{date:string,closed:boolean})=>closed||
+  date>='2026-12-24'&&date<='2027-01-03'||date>='2027-12-24'&&date<='2028-01-03'
 export type Civil=ReturnType<ReturnType<typeof calendarBook>['at']>

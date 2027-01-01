@@ -92,7 +92,7 @@ export function groups(n,setup,eq,walk){
     }
     const {purposes,compose,admitWords}=walk.messagingQA
     const cursors={},seen=new Set()
-    eq(purposes.length,18)
+    eq(purposes.length,20)
     for(const interest of [0,1/3,2/3])for(const purpose of purposes){
       const phrase={purpose,detail:'Field $&'},style={speaker:B,interest}
       const first=compose(cursors,style,phrase)
@@ -107,12 +107,12 @@ export function groups(n,setup,eq,walk){
         eq(admitWords(cursors,line),false)
       }
     }
-    eq(seen.size,216)
+    eq(seen.size,240)
     for(const [interest,voice] of [[0,0],[1/3,1],[2/3,2],[.999,2]]){
       const phrase={purpose:'chore',detail:'the pan'}
       eq(JSON.parse(compose({},{speaker:B,interest},phrase).key)[1],voice)
     }
-    return 'Pan, clarification, refusal, clean, neutral and no observation passed. 216 unique lines and 270 admissions'
+    return 'Pan, clarification, refusal, clean, neutral and no observation passed. 240 unique lines and 300 admissions'
   }
   if(n===6){
     for(const fill of ['before','after','expire']){

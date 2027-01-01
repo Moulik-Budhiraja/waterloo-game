@@ -69,6 +69,21 @@ export function resourceIds(){
   }}
 }
 
+const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
+const version=bytes=>digest(bytes).slice(0,12)
+// Versions by folder for src/asset-versions.ts, one per file so that a deploy only
+// replaces what it changed. A name that already holds its digest needs none, the page
+// stamps its own bundle, and recordings are always revalidated.
+function assetVersions(out){
+  const folders={}
+  for(const name of readdirSync(out,{recursive:true}).map(f=>'/'+f.replaceAll(sep,'/')).sort()){
+    if(!/\.(js|json|bin|glb|svg|png|webp|jpg|woff2)$/.test(name)||name==='/main.js')continue
+    const cut=name.lastIndexOf('/')+1,hash=digest(readFileSync(out+name))
+    if(!name.includes(hash))(folders[name.slice(0,cut)]??={})[name.slice(cut)]=hash.slice(0,12)
+  }
+  return folders
+}
+
 async function build(out,view=false,verifyCopy){
   // The standalone view fixture copies only this bundler and a minimal shell.
   if(existsSync('src/things')||existsSync('package.json'))
@@ -110,8 +125,10 @@ async function build(out,view=false,verifyCopy){
       [b.id,b.base,b.h,...b.holes??[]]))
   }
   const entryPoints={main:'src/main.ts'}
-  const worker='src/things/ambient-light-and-occlusion/worker.ts'
-  if(existsSync(worker))entryPoints['assets/things/ambient-light-and-occlusion/worker']=worker
+  for(const item of ['ambient-light-and-occlusion','tree-framework']){
+    const worker='src/things/'+item+'/worker.ts'
+    if(existsSync(worker))entryPoints['assets/things/'+item+'/worker']=worker
+  }
   const inject=existsSync('tools/browser-assets.mjs')?['./tools/browser-assets.mjs']:[]
   await esbuild.build({plugins,inject,define,preserveSymlinks,absWorkingDir:process.cwd(),entryPoints,bundle:true,external:['/assets/*'],minify:true,target:['es2022','safari16'],format:'esm',outdir:out,logLevel:'info',legalComments:'linked',sourcemap:false})
   if(existsSync('tools/things/world-streaming/pack.mjs')){
@@ -125,8 +142,12 @@ async function build(out,view=false,verifyCopy){
     }
   }
   if(existsSync("tools/things/navigation/pack.mjs"))(await import("./things/navigation/pack.mjs")).pack(out)
+  writeFileSync(out+'/assets/versions.js','globalThis.assetVersions='+JSON.stringify(assetVersions(out)))
   const stamp=createHash('sha256').update(readFileSync(out+'/main.js')).update(readFileSync(out+'/main.css')).digest('hex').slice(0,12)
-  writeFileSync(out+'/index.html',readFileSync('index.html','utf8').replaceAll('__BUILD__',stamp))
+  // A file's own version, so that the server can tell whether the two belong together.
+  writeFileSync(out+'/index.html',readFileSync('index.html','utf8')
+    .replace('<script id="game-module"',list=>'<script defer src="assets/versions.js?v=__BUILD__"></script>\n  '+list)
+    .replace(/([\w./-]+)\?v=__BUILD__/g,(_,file)=>file+'?v='+version(readFileSync(join(out,file)))).replaceAll('__BUILD__',stamp))
   function compress(dir) {
     for(const file of readdirSync(dir)) {
       const name=join(dir,file)

@@ -195,11 +195,11 @@ test('interrupted contact, restored ticket, no second print and missed call',()=
  assert.equal(h.current.ticket,undefined)
  assert.equal(h.current.slot,undefined)
 })
-for(const [paid,meal] of [[0,false],[240,false],[0,true]])test(`Recovery shift reminder and shortcut: paid=${paid}, meal=${meal}`,()=>{
- const {c,h,view}=fixture(),returning=paid>0||meal,minute=meal?1111:paid?1080:840
+for(const [paid,meal,attended] of [[0,false],[240,false],[0,true],[0,false,3]])test(`Recovery shift reminder and shortcut: paid=${paid}, meal=${meal}, attended=${attended}`,()=>{
+ const {c,h,view}=fixture(),returning=paid>0||meal||attended!==undefined,minute=meal?1111:paid?1080:840
  c.setMinute(minute)
  c.state.data.health={cause:'Fall',rest:0,walk:0,latest:h.now}
- const s=c.state.data.employment={...roster(thu,minute),phase:returning?'working':'booked',paid,meal}
+ const s=c.state.data.employment={...roster(thu,minute),phase:returning?'working':'booked',paid,meal,...attended===undefined?{}:{attended}}
  syncShift(c.state,{day:thu,minute,here:false,busy:false,people:[]})
  assert.equal(s.phase,'booked')
  const before=structuredClone(s)

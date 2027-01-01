@@ -35,6 +35,7 @@ import {rainHeight} from './shelter.ts'
 import type {Batch, Uv} from './mesh.ts'
 import {LightPool,roomInputs,roomShade} from './lighting.ts'
 import {POSTER} from './mesh.ts'
+import {steadyImage} from './steady.ts'
 
 export const URL_BASE='/assets/'
 export class Signs {
@@ -1319,12 +1320,14 @@ totalEmissiveRadiance+=(diffuseColor.rgb+.049)*poolAt(vPoint)*1.17*vec3(1.,.695,
 `
 type Tex=Record<string,T.Texture>
 import {SurfaceStage} from './things/surface-weather-layer/shader.ts'
+import {TurfStage} from './things/lawn-grass-system/stage.ts'
 import {WorldFinishes} from './things/material-library/world.ts'
 export class Graphics {
   private paving=Object.assign(new T.UniformsGroup().setName('Paving'),{packedData:surveys.data})
   followMask=new Mask()
   finishes=new WorldFinishes()
   surfaceStage=new SurfaceStage()
+  turfStage=new TurfStage()
   textures:Tex={}
   time={value:0}
   junctionLens={value:new Float32Array(198).fill(-1)}
@@ -1338,7 +1341,7 @@ export class Graphics {
   async load(renderer?:T.WebGLRenderer){
     const names=['cement','wall','bark','gravel','sky','lawn','asphalt','walk','pavers','earth','canopy','oak','weave','counter','terrazzo','signs','wear','posters']
     await Promise.all([this.poster.load(),...names.map(async(name)=>{
-      const t=await loadSheet(name,URL_BASE,renderer)??await this.loader.loadAsync(URL_BASE+name+'.webp')
+      const t=await loadSheet(name,URL_BASE,renderer)??await steadyImage(URL_BASE+name+'.webp',url=>this.loader.loadAsync(url))
       t.colorSpace=T.SRGBColorSpace
       t.wrapS=t.wrapT=T.RepeatWrapping
       t.anisotropy=['pavers','walk','asphalt'].includes(name)?8:4
@@ -1402,6 +1405,7 @@ export class Graphics {
     this.surfaceStage?.track(m,interior?'rooms':!!control)
     if(this.air)receiver(this.air,m,'surface')
     if(control)wetReceiver(this,m)
+    if(control)this.turfStage?.track(m)
     Object.assign(m,{cityFinish:control?'terrain':interior?'inside':finish==='bark'?'bark':'walls'})
     rigidSurface(m)
     if(finish==='bark'){

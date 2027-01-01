@@ -57,7 +57,7 @@ export function owner(clock:Pick<GameClock,'serviceInstant'>){
 }
 const root='/assets/things/grt-network-and-timetables/'
 export async function read(signal:AbortSignal){
-  const response=await fetch(root+'index.json',{signal,cache:'no-cache'})
+  const response=await fetch(root+'index.json',{signal})
   if(!response.ok)throw Error('Timetable index '+response.status)
   const list:{digest:string,revision:string}[]=await response.json()
   return Promise.all(list.map(async m=>{

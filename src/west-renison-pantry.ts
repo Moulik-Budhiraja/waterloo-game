@@ -141,9 +141,7 @@ function microwave(r:Room,x:number,z:number,a:number){
   point.available=available
   const [cx,cz]=r.world(...local(x,z,a,.244,.295))
   const center=new T.Vector3(cx,r.y+1.271,cz)
-  const terminal=r.barriers.grid.at(cx,cz)?.find(w=>w.partition?.w===9.489&&w.partition.d===1.173&&
-    Math.hypot(w.a[0]-w.b[0],w.a[1]-w.b[1])>9&&Math.abs((cx-w.a[0])*Math.sin(r.yaw+a)+(cz-w.a[1])*Math.cos(r.yaw+a))<.1)
-  parts.set(point,{room:r,point,center,terminal,yaw:r.yaw+a,width:.112,height:.051,revision:1,
+  parts.set(point,{room:r,point,center,yaw:r.yaw+a,width:.112,height:.051,revision:1,
     reset:()=>{time=-1;lamp.visible=button.visible=false;bowl.rotation.y=0},
     guard:()=>parts.has(point)&&available(),effect:note=>start(note,.25)})
   r.cleanup.push(()=>parts.delete(point))
