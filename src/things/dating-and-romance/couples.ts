@@ -149,24 +149,24 @@ export function couples(s:Book,k:Kit){
     admit(e,q.instant)
     return receipt(e)
   }
+  // The conversation kept this booking and our own copy was lost.
+  function rebuild(p:Plan,v:Plan['seats'][number],spoken:boolean){
+    const e={...row({key:v.key,host:p.host,guest:v.guest,terms:p.terms},spoken),receipt:v.receipt!}
+    if(v.met!==undefined){
+      e.status='kept'
+      if(v.met>=e.start+5*minute)e.late=true
+    }
+    admit(e,v.at)
+    return e
+  }
   function recover(seat:string,book?:Spoken){
     if(s.dates[seat])return receipt(s.dates[seat])
     if(k.locked())return
     const all=book?.plans??msg.reserved(id)
     for(const p of all)for(const v of p.seats)if(v.key===seat){
-      const q={key:seat,host:p.host,guest:v.guest,terms:p.terms,instant:v.at}
-      if(v.receipt===undefined){
-        const prior=p.prior&&all.find(x=>x.id===p.prior!.id)?.seats.find(x=>x.guest===p.prior!.guest)?.receipt
-        return reserve({...q,...(prior?{prior}:{})},!!book)
-      }
-      // The conversation kept this booking and our own copy was lost.
-      const e={...row(q,!!book),receipt:v.receipt}
-      if(v.met!==undefined){
-        e.status='kept'
-        if(v.met>=e.start+5*minute)e.late=true
-      }
-      admit(e,v.at)
-      return receipt(e)
+      if(v.receipt!==undefined)return receipt(rebuild(p,v,!!book))
+      const prior=p.prior&&all.find(x=>x.id===p.prior!.id)?.seats.find(x=>x.guest===p.prior!.guest)?.receipt
+      return reserve({key:seat,host:p.host,guest:v.guest,terms:p.terms,instant:v.at,...(prior?{prior}:{})},!!book)
     }
   }
   function enjoyed(x:string,e:Evening){
@@ -568,15 +568,16 @@ export function couples(s:Book,k:Kit){
     if(dirty){dirty=false;k.save()}
   }
   function boundaries(t:number){
-    const list:[number,number?][]=[]
-    for(const at of spoken?.agenda.active.size?spoken.agenda.boundaries():[])list.push([at])
-    for(const m of Object.values(s.moves))if(m.status==='agreed')list.push([m.effective])
+    const list=spoken?.agenda.active.size?spoken.agenda.boundaries():[]
+    for(const m of Object.values(s.moves))if(m.status==='agreed')list.push(m.effective)
     for(const p of Object.values(s.pacts))for(const by of [p.a,p.b])if(by!==player)for(const kind of kinds){
-      const q=p.requests.find(q=>q.by===by&&q[kind]!==undefined),step=pace(p,by,kind)
-      list.push([q?.delivered!==undefined?patience(p,q,kind):due(p,by,kind),step])
+      const q=p.requests.find(q=>q.by===by&&q[kind]!==undefined)
+      list.push(q?.delivered!==undefined?patience(p,q,kind):due(p,by,kind))
     }
-    return list.filter(([at])=>at>t)
+    return list.filter(at=>at>t)
   }
+  // How long residents with a partner wait, before they ask and again after.
+  const paces=()=>[...new Set(Object.values(s.pacts).flatMap(p=>[p.a,p.b].filter(x=>x!==player).flatMap(x=>kinds.map(kind=>pace(p,x,kind)))))]
 
   // --- Residents acting for themselves, once a minute while the game runs.
   function notice(v:{topic?:string},speaker:string,to:string,kind:'attention'|'parting',detail:string,at:number){
@@ -631,7 +632,11 @@ export function couples(s:Book,k:Kit){
     // One save can be a moment older than the other. A seat the conversation
     // still holds for a finished date closes, and a date we still hold open
     // ends the way its seat did.
+    // A finished date we have no copy of is put back first. Messaging only asks
+    // us to recover the ones still open.
     for(const p of [...msg.reserved(id),...(s.spoken?.plans??[])]){
+      if(!k.locked())for(const v of p.seats)
+        if(!s.dates[v.key]&&v.receipt!==undefined&&['completed','missed','withdrawn','cancelled','replaced'].includes(v.status))rebuild(p,v,!!s.spoken?.plans.includes(p))
       const over=p.seats.some(v=>{
         const e=s.dates[v.key],status=v.verify??v.status
         // A kept seat asks result() how it ended, and a missed one runs out by itself.
@@ -647,7 +652,7 @@ export function couples(s:Book,k:Kit){
     }
   }
   if(s.spoken)talk()
-  return {source,restore,at,boundaries,current,consider,touch,upcoming,reply,leave,send,asking,offer,lead,inviting,propose,asked,suits,commit,end,cancelPending,
+  return {source,restore,at,boundaries,paces,current,consider,touch,upcoming,reply,leave,send,asking,offer,lead,inviting,propose,asked,suits,commit,end,cancelPending,
     plans,due,home,move,lodging,cohabiting,indoors,occupants,hear,
     book:(host:string,guest:string,t:Terms)=>agree(host,guest,t,now()),
     adopt(a:string,b:string){s.pacts[pairKey(a,b)]??=pact(a,b,now())},

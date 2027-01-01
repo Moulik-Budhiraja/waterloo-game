@@ -228,6 +228,33 @@ for(const older of ['messaging','dating'])for(const [status,[from,run,thread]] o
     for(let i=0;i<2;i++){x.reload();assert.equal(accepts(x.d.save()),true)}
     same([x.d.evenings(A).filter(e=>e.status===status).length,x.score(A,B),x.score(B,A)],[1,...scores])
   })
+for(const [status,[,run]] of Object.entries(endings))
+  test('a '+status+' date is remembered when dating has no record of booking it',t=>{
+    for(const lost of ['older','missing']){
+      const x=invited(t),older=structuredClone(x.d.save())
+      x.advance(2518);if(['completed','parted'].includes(status))x.advance(30*M)
+      run(x)
+      const ends=()=>[x.d.evenings(A).map(e=>[e.status,e.receipt,!!e.late]),x.seat(),x.score(A,B),x.score(B,A)],before=ends()
+      assert.equal(before[0][0][0],status)
+      x.reload(lost==='older'?older:null)
+      same(ends(),before,lost)
+      x.advance(x.clock.now().instant-U+2*M);x.d.update()
+      for(let i=0;i<2;i++){x.reload();assert.equal(accepts(x.d.save()),true);same(ends(),before,lost+' again')}
+      x.close()
+    }
+  })
+test('a date dating has no record of still counts as time together',t=>{
+  const x=world(t,{ties:known(A,B,[6,8,6,6,0],'partners'),grants:true})
+  x.partners(A,B,U-DAY)
+  const older=structuredClone(x.d.save()),draft=x.d.planner(A,B)
+  draft.select({activity:'a walk',place:'308 Lester Street',point,start:U+30*M,end:U+60*M,alternatives:[]})
+  x.advance(1000);assert.equal(draft.send(),'committed')
+  x.advance(2518);x.advance(60*M);assert.equal(x.seat(),'completed')
+  const scores=[x.score(A,B),x.score(B,A)]
+  x.reload(older)
+  const p=x.d.save().couples.pacts[JSON.stringify([A,B].sort())]
+  same([p.contact,p.together,x.score(A,B),x.score(B,A)],[U+60*M,U+60*M,...scores])
+})
 test('a date called off by blocking somebody is only called off once when messaging is older',t=>{
   const x=invited(t)
   x.advance(2518)
@@ -657,3 +684,29 @@ test('loading during a date does not lose what the player just said about it',t=
     same([x.seat(),line(y).delivered!==undefined],[status,true],what)
   }
 })
+// B misses the player, and nobody answers. Each case names when the warning
+// is heard. Something unrelated happens a day in, between two minutes.
+const noon=U+DAY+30500
+const warned={
+  'by text':[x=>{x.advance(M);x.d.update();return U+62052},-2*DAY+M],
+  'in person':[x=>{x.state.meet=(a,b,t)=>t>=noon;return noon},-2*DAY+M],
+  'after a call':[x=>{
+    x.state.meet=()=>true
+    let called
+    x.state.each=i=>{if(i>=noon&&!called){called=true;x.talked('call',A,B)}}
+    return U+3*DAY
+  },-DAY+7*M]}
+for(const [how,[start,contact]] of Object.entries(warned))
+  test('a breakup comes two days after a warning '+how+', however the wait is split',t=>{
+    for(const stops of [[6],[1.5,6],[1,2,3,4,5,6]]){
+      const x=world(t,{ties:known(A,B,[6,8,6,6,0],'partners'),grants:true}),pair=JSON.stringify([A,B].sort())
+      x.f.phone.power('wall',true);x.partners(A,B,U+contact)
+      x.clock.participate('noon',{snapshot:()=>({}),advance(){},reduce(){},validate:()=>true,commit(){},restore(){},
+        nextBoundary:(after,through)=>after<noon&&through>=noon?{id:'noon',instant:noon}:null})
+      const heard=start(x)
+      for(const day of stops)x.advance(day*DAY)
+      const at=x.d.save().couples.news[pair]?.instant
+      same([x.d.partner(A),at-heard],[undefined,2*DAY],stops.join())
+      x.close()
+    }
+  })

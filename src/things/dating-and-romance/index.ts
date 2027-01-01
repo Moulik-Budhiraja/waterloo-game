@@ -649,16 +649,19 @@ export function dating(r:Residents,social:Relationships,msg:Messaging,phone:Phon
     }finally{batch=false;if(dirty){dirty=false;checkpoint()}}
   }
   const releaseClock=clock.participate(id,{
-    due:(_,through)=>turns.size>0||couple.boundaries(now()).some(([at])=>at<=through),
-    snapshot:()=>({cursor:now(),due:[...[...turns].flatMap(t=>[[t.start+234],[t.start+567]] as [number,number?][]),...couple.boundaries(now())]}),
+    due:(from,through)=>turns.size>0||couple.boundaries(now()).some(at=>at<=through)||couple.paces().some(n=>from+n<=through),
+    snapshot:()=>({cursor:now(),due:new Set([...[...turns].flatMap(t=>[t.start+234,t.start+567]),...couple.boundaries(now())]),paces:couple.paces()}),
     nextBoundary(after,through,draft){
-      const instant=Math.min(...draft.due.map(([at])=>at).filter(at=>at>after))
+      // Any stop can deliver a warning, or an answer that settles one. What that
+      // starts falls due a full interval later, still inside the same wait.
+      // Warnings count from their own instant, and time together from its minute.
+      for(const n of draft.paces)for(const at of [after+n,after-after%60000+n])if(at<=through)draft.due.add(at)
+      let instant=Infinity
+      for(const at of draft.due)if(at<=after)draft.due.delete(at);else if(at<instant)instant=at
       return instant<=through?{id:'speech',instant}:null
     },
     advance(_,through,draft){draft.cursor=through},
-    // An expectation met or answered at one boundary can fall due again a
-    // full interval later, still inside the same wait.
-    reduce(event,draft){draft.due=draft.due.flatMap(([at,step])=>at>event.instant?[[at,step]]:step&&at===event.instant?[[at+step,step]]:[])},
+    reduce(){},
     validate:draft=>natural(draft.cursor),commit(){},restore(){}
   })
   const unclock=clock.subscribe(id,e=>{
