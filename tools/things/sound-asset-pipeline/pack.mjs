@@ -4,7 +4,7 @@ import {pathToFileURL} from 'node:url'
 import {ScopeIndex} from '../../../src/things/sound-asset-pipeline/scopes.ts'
 import {json} from './rights.mjs'
 import {compile} from './catalogue.mjs'
-import {migration} from './migration.mjs'
+import {production} from './production.mjs'
 
 export const folder='assets/things/sound-asset-pipeline'
 const audio=/\.(mp3|wav|wave|m4a|oga|ogg|flac|aac|opus|webm|mp4|aif|aiff|caf|wma|weba)$/i
@@ -23,7 +23,8 @@ export function inventory(root,reverse=false){
 
 // Reviewed replacements supply their complete graph and restricted proof map
 // here. Only the five inherited inputs have an evidence-gap fallback.
-export function audit(root='public',{view=true,reverse=false,now,catalogue=migration(),proof}={}){
+export function audit(root='public',{view=true,reverse=false,now,catalogue,proof}={}){
+  if(!catalogue)({catalogue,proof}=production())
   const bank=reverse?{...catalogue,sources:catalogue.sources.toReversed(),deliveries:catalogue.deliveries.toReversed()}:catalogue
   const release=compile(bank,inventory(root,reverse),{view,now,proof})
   // The streamed runtime intentionally empties plan.data.tiles. Pin the
