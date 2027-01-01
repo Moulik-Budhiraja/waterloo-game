@@ -7,7 +7,7 @@ import {action as promptText,caption} from './things/localized-text-system/contr
 import {allowed} from './things/player-activity-state/live.ts'
 import {box,load,previewStock,type Stock,shortage,shortageCaption,shortageReasons,cargo,kitchenLines,nextStop,stockOffer,counterOffer,transfer,steward,pickupSpot,customer} from './supply.ts'
 import {collisionAid} from './recovery.ts'
-import {shiftWaitRefused,mealDue,serviceNotice,shiftPage,syncShift,trainingWindow,type Workplace} from './shifts.ts'
+import {shiftWaitRefused,mealDue,serviceNotice,shiftPage,syncShift,trainingWindow,wageEvent,type Workplace} from './shifts.ts'
 import {Devices} from './device-services.ts'
 import {handset,paintApps,refreshClock,type HandsetRenderer} from './handset.ts'
 import {touches} from './contact.ts'
@@ -129,6 +129,7 @@ export class Connections {
   counter:()=>Product|undefined
   constructor(life:Life,p:Walker,crowd:Crowd,cam:Chase,motors:Motors,scene:Scene,clear:()=>void,enabled:()=>boolean,counter:()=>Product|undefined){
     this.life=life
+    this.state.today=()=>this.workDay()
     this.p=p
     this.crowd=crowd
     this.cam=cam
@@ -688,7 +689,8 @@ export class Connections {
       const d=this.state.data,s=d.employment!,before=s.day*1440+s.minute
       // A minute's drift can turn the displayed ten-minute wait into a missed shift.
       if(field.key==='shifts.button.wait-10-minutes'&&before!==stamp){this.refreshShift();return}
-      const undo={employment:structuredClone(s),cash:d.cash,history:d.history.slice(),historyText:d.historyText?.slice()}
+      // Once the wallet is connected it owns the cash, and the city can only read it.
+      const undo={employment:structuredClone(s),...this.state.money?{}:{cash:d.cash},history:d.history.slice(),historyText:d.historyText?.slice()}
       s.reply='';delete s.replyFields
       const original=this.panel.firstElementChild,originalPage=this.panel.dataset.page
       run()
@@ -696,8 +698,12 @@ export class Connections {
       if(changedTime){
         if(this.waitUntil){
           if(!this.waitUntil(s.day*1440+s.minute,'shift')){
+            const {employment,history,historyText}=d,wage=wageEvent(undo.employment)
             Object.assign(d,undo)
-            if(this.drive?.car)shiftWaitRefused(undo.employment,'driver')
+            // A refused wait takes back the wage with the work. If the wallet can't, keep both.
+            if(s.receipts.length>undo.employment.receipts.length&&this.state.money&&!this.state.money.reverse(wage))
+              Object.assign(d,{employment,history,historyText})
+            else if(this.drive?.car)shiftWaitRefused(undo.employment,'driver')
             else if(this.crowd.phys?.riding||this.life?.commute?.aboard)shiftWaitRefused(undo.employment,'transit')
           }
         }else this.setMinute(s.minute)
@@ -740,7 +746,7 @@ export class Connections {
     const contacts=this.stops.filter(r=>(d.people[r.id]?.trust??0)>=0)
     const choices:Choice[]=[]
     const a=contacts[d.jobs%contacts.length],b=contacts[(d.jobs+1)%contacts.length]
-    const available=(c:Contact)=>!d.people[c.id]?.lunchReceived&&(this.state.food?.canReceive(c.id)??true)
+    const available=(c:Contact)=>!this.state.lunch(c.id)&&(this.state.food?.canReceive(c.id)??true)
     const hungry=contacts.filter(available)
     const customer=hungry[d.jobs%hungry.length]
     const show=(reason?:Line)=>this.show(ref('connections.heading.courier-count-completed',{count:d.jobs}),[
@@ -950,7 +956,7 @@ export class Connections {
       }
       this.close()
     }
-    const lunch=d.people[r.id]?.lunchReceived
+    const lunch=this.state.lunch(r.id)
     if(lunch&&trait.interest<.4){
       line=ref('connections.speech.lunch-received',{item:verbatim(foods[lunch])})
     }else if(stationary&&!d.work&&!d.reports&&this.state.remember(r.id).trust>=0&&r.action!=='dining'){
@@ -1341,7 +1347,8 @@ export class Connections {
       const elapsed=p.elapsed-start
       const paused=crowd.encounters.active.has(id)||(crowd.flee.get(id)??0)>p.elapsed
       const receiving=meal.receipt&&elapsed<.65
-      const eating=state.food?.meal(id,dt,!receiving&&!paused&&!!r?.actor?.person.group.visible)
+      // A customer left alone still finishes, or they could never take another lunch.
+      const eating=state.food?.meal(id,dt,!receiving&&!paused)
       const left=eating?.left??portions[type]-Math.floor(elapsed/interval)
       const held=hands.held
       if(held)held.visible=false

@@ -39,7 +39,7 @@ export function owners(clock:GameClock,c:Connections,h:Home,storm:(instant:numbe
     const {money,...fields}=home
     Object.assign(h,fields)
   }
-  function settle(draft:Draft,t:Civil){
+  function settle(draft:Draft,t:Civil,skipped:boolean){
     const {data:d,home}=draft
     const state=Object.create(Object.getPrototypeOf(c.state)) as CityState
     state.data=d;state.save=()=>true
@@ -50,7 +50,7 @@ export function owners(clock:GameClock,c:Connections,h:Home,storm:(instant:numbe
       a.latest=Math.max(a.latest,stamp)
       if(a.slot!==undefined&&a.latest>a.slot+10&&!a.seen){delete a.slot;delete a.ticket}
     }
-    syncShift(state,{day:t.dayKey,minute:t.minute,here:c.atTill(),busy:!!(c.drive.car||d.custody||c.out),people:c.workers})
+    syncShift(state,{day:t.dayKey,minute:t.minute,here:c.atTill(),busy:!!(c.drive.car||d.custody||c.out),skipped,people:c.workers})
     household(home,t)
     picnic(state,c.workers,t.dayKey,t.minute,weather?.at(t.instant)??storm(t.instant))
     if(d.supply){
@@ -91,7 +91,7 @@ export function owners(clock:GameClock,c:Connections,h:Home,storm:(instant:numbe
       return list
     },
     advance(from,to,draft,v){
-      if(Math.floor(from/60000)!==Math.floor(to/60000))settle(draft,v.now)
+      if(Math.floor(from/60000)!==Math.floor(to/60000))settle(draft,v.now,to-from>=60000)
     },
     reduce(){},validate:({data})=>Number.isFinite(data.cash),commit:apply,restore:apply
   }
