@@ -27,12 +27,15 @@ export function compose(f:Fact):Letter{
     }
   }
   const employer=verbatim(f.employer),sender=ref('city.dialog.original',{value:employer})
+  if(f.category==='interview'){
+    const application=verbatim(f.application)
+    return {sender,subject:ref('email-and-notices.subject.interview',{employer}),
+      body:[ref('email-and-notices.interview.invite',{role:f.role}),fixed('email-and-notices.interview.open'),
+        f.site?ref('email-and-notices.interview.details',{site:verbatim(f.site),application}):ref('email-and-notices.interview.application',{application})]}
+  }
   const site=f.site?[ref('email-and-notices.letter.site',{site:verbatim(f.site)})]:[]
-  if(f.category==='interview')return {sender,subject:ref('email-and-notices.subject.interview',{employer}),
-    body:[ref('email-and-notices.interview.invite',{employer,role:f.role}),fixed('email-and-notices.interview.open'),...site,
-      ref('email-and-notices.interview.application',{application:verbatim(f.application)})]}
   if(f.category==='hire')return {sender,subject:ref('email-and-notices.subject.hire',{employer}),
-    body:[ref('email-and-notices.hire.welcome',{employer,role:f.role}),
+    body:[ref('email-and-notices.hire.welcome',{role:f.role}),
       ref('email-and-notices.hire.training',{count:f.lessons,amount:f.cents}),fixed('email-and-notices.hire.next'),...site]}
   return {sender,subject:ref('email-and-notices.subject.cover',{date:f.start,start:minute(f.start),end:minute(f.end)}),
     body:[ref('email-and-notices.cover.ask',{employer,role:f.role,amount:f.cents,rate:f.lead?'lead':'regular'}),

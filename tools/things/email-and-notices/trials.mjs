@@ -21,6 +21,13 @@ async function enrol(game){
   await power(game)
   await game.press('Timetable');await game.press(/^Enrol$/)
 }
+/** The label of a choice can be read without scrolling. */
+async function inView({button,panel},label){
+  const [words,frame]=await Promise.all([button(label).evaluate(b=>{
+    const r=document.createRange();r.selectNodeContents(b);return r.getBoundingClientRect().bottom
+  }),panel.locator('.ui-pages').evaluate(n=>n.getBoundingClientRect().bottom)])
+  assert(words<=frame,label+' ends at '+words+', below '+frame)
+}
 /** Seven applications to one employer, each published on its own. */
 async function seven({run}){
   return run(invites=>{
@@ -35,6 +42,7 @@ async function empty({run,panel,hang}){
   await run(async()=>{
     walk.things.stop();localStorage.removeItem('waterloo.thing.1.email-and-notices');await walk.things.restart()
     walk.freeze();walk.residents.pin()
+    await walk.materialQA.mode({legacy:true});await walk.materialQA.settled()
   })
 }
 
@@ -122,7 +130,7 @@ export const trials={
     assert.deepEqual(await rows(),[1])
     await press(row(1));await settled()
     assert.match(await text(),/This interview is still open/)
-    await shot('invitation')
+    await inView(game,'Open Shifts');await shot('invitation')
     await press('Open Shifts');await press('Ask the cook')
     assert.deepEqual([await phase(),kinds(await mail())],['training',['interview','hire']])
     await hang();await email()
@@ -133,7 +141,7 @@ export const trials={
     await shot('interview-over')
     await press('Back');await press(row(2));await settled()
     assert.match(await text(),/3 one-hour lessons, paid \$18 an hour/)
-    await shot('hired')
+    await inView(game,'Open Shifts');await shot('hired')
     assert.deepEqual([await phase(),kinds(await mail())],['training',['interview','hire']])
   },
 
@@ -158,7 +166,7 @@ export const trials={
       assert.deepEqual([fact.category,fact.cents,fact.lead],['cover',lead?2100:1800,lead])
       await hang();await email();await press(row(n));await settled()
       assert.match(await text(),pay);assert.match(await text(),/open until 14:15/)
-      await shot(lead?'offer-lead':'offer')
+      await inView(game,'Open Shifts');await shot(lead?'offer-lead':'offer')
       await hang()
       const times=[]
       for(const m of [854,855,859,860])times.push(await minute(day,m))
@@ -205,7 +213,7 @@ export const trials={
       assert.deepEqual([way,await on(),await rows(),await unread()],[way,'email-inbox',[7,6,5,4,3,2],8])
       assert.match(await text(),/Show new · 1/)
     }
-    await shot('show-new')
+    await aim(button('Show new'));await shot('show-new')
     await press('Show new');assert.deepEqual(await rows(),[8,7,6,5,4,3])
     const style=await page.addStyleTag({content:'[data-mail-body]{visibility:hidden}'})
     const left=async()=>{const {letters,reads}=await mail();return letters.length-reads.length}
