@@ -6,6 +6,7 @@ import {pack} from '../tools/things/world-streaming/pack.mjs'
 import {base,packPages} from '../tools/things/building-classification/pages.mjs'
 import {buildings} from '../src/things/building-classification/index.ts'
 import classification from '../src/things/building-classification/thing.ts'
+import {Navigation} from '../src/things/navigation/index.ts'
 import {LocalGround,Session,grid} from '../src/things/world-streaming/ground.ts'
 import {LocalScene} from '../src/things/world-streaming/local.ts'
 import {select,key,WorldStreaming} from '../src/things/world-streaming/index.ts'
@@ -142,7 +143,7 @@ test('all packed cells, cover nibbles, grade cuts and normals match the original
     assert.deepEqual(packed.fixed,legacy.fixed)
     assert.equal(packed.local.fixed,packed.fixed)
   })
-  await t.test('every square around the library and University Shops Plaza opens with its buildings',async t=>{
+  await t.test('every square around the library and University Shops Plaza opens with its buildings and walking routes',async t=>{
     // Serve this pack over the committed assets, as the browser checks do.
     t.mock.method(globalThis,'fetch',async url=>new Response(readFileSync([join(root,url),join('public',url)].find(existsSync))))
     const errors=[],cleanup=[],ctrl=new AbortController(),world=new WorldStreaming(result.version)
@@ -151,6 +152,8 @@ test('all packed cells, cover nibbles, grade cuts and normals match the original
     await world.prepare({x:60,z:60},'start').commit()
     const {service}=classification.setup({id:'building-classification',signal:ctrl.signal,onCleanup:fn=>cleanup.push(fn),
       get:id=>id==='world-streaming'?world:{register:()=>()=>{}}})
+    const navigation=new Navigation(world)
+    cleanup.push(()=>navigation.stop())
     await Promise.all(world.starting)
     for(const [x,z,first] of [[60,60,'-2_-2'],[-100,-100,'-3_-3'],[160,-350,'-2_-4']]){
       const {keys}=await world.prepare({x,z},'move').commit()
@@ -158,6 +161,7 @@ test('all packed cells, cover nibbles, grade cuts and normals match the original
       assert.deepEqual(errors,[])
       assert.deepEqual(keys.filter(k=>!service.inArea(k)),[])
       assert(keys.reduce((n,k)=>n+service.inArea(k).length,0)>100)
+      assert(navigation.ready)
     }
   })
   const raw=n=>readFileSync('public/assets/'+n)

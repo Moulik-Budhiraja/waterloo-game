@@ -5,6 +5,7 @@ import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {legacy} from './queries.mjs'
 import {base,packPages} from '../building-classification/pages.mjs'
+import {pack as packNavigation} from '../navigation/pack.mjs'
 const hash=b=>createHash('sha256').update(b).digest('hex')
 const source=name=>readFileSync('public/assets/'+name)
 const tile=x=>Math.floor(x/256)
@@ -90,9 +91,9 @@ function partition(c,p,a,{placements,treeOffsets,seats,routes,segments,markings,
   if(expected.size)throw Error('Missing partition members: '+[...expected].join(', '))
   return {pages,unplaced}
 }
-// Every file that pack writes. A server that overlays a pack on public
+// Every file of a pack that the game reads. A server that overlays a pack on public
 // must take these from the pack, or the two disagree about the version.
-export const isPacked=name=>['assets/things/world-streaming/',base.slice('public/'.length)+'/pages/'].some(dir=>name.startsWith(dir))
+export const isPacked=name=>['assets/things/world-streaming/','assets/things/navigation/',base.slice('public/'.length)+'/pages/'].some(dir=>name.startsWith(dir))
 export function pack(root,reverse=false){
   const out=join(root,'assets/things/world-streaming')
   mkdirSync(out,{recursive:true})
@@ -217,8 +218,10 @@ export function pack(root,reverse=false){
   for(const page of overview)writeFileSync(join(out,'view-'+page.key+'.json'),JSON.stringify({...page,version}))
   for(const page of directory)writeFileSync(join(out,page.key+'.json'),JSON.stringify({...page,version}))
   writeFileSync(join(out,'start.json'),JSON.stringify({schema:1,version,width:w,span:256,origin:[0,0],start:[57.8,58.1],chart,queries,owners,cast}))
-  // The game drops every building when its pages name another world version.
+  // The game drops every building when its pages name another world version,
+  // and all walking routes when a page has none.
   packPages(root,version,covered,false,'public')
+  packNavigation(root)
   return {version,count:covered.size,bytes:names.reduce((n,k)=>n+inputs[k].length,0),unplaced:unplaced.length}
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)console.log(pack(process.argv[2]??'public'))
