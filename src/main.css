@@ -159,6 +159,7 @@ nav button{display:flex;align-items:center;height:min(5.6vh,48px);font:600 clamp
 #phonePanel div button:hover{background:#ffffff28}
 #phonePanel div button:only-child{grid-column:1/-1}
 #phonePanel .risk{color:#ffaba1}
+#phonePanel div [data-letter]{white-space:pre-line;text-align:left}
 #routeHint{position:absolute;bottom:calc(25% + 54px);left:50%;transform:translateX(-50%);color:white;background:var(--glass);padding:8px 14px;border-radius:9px;width:max-content;max-width:85vw;text-align:center}
 .in-call :is(#act,#help,#stick,#jump,#routeHint){display:none}
 #place{max-width:calc(100vw - var(--left) - var(--right) - 165px)}

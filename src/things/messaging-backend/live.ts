@@ -1,4 +1,5 @@
 import {shiftPage,type Roster as Shift} from '../../shifts.ts'
+import {decided} from '../email-and-notices/journal.ts'
 import type {Owner} from './plans.ts'
 import type {Connections} from '../../connections.ts'
 import type {Save as Home} from '../../household.ts'
@@ -73,9 +74,11 @@ export function liveSources(city:Connections,h:Home,r:Residents,phone:PhoneNetwo
       const p=page()
       for(const [label,field] of p.fields)if(field.key===id){p.choices.get(label)?.();break}
     }
+    const before=job.phase
     if(job.phase==='vacancy')run('shifts.button.offer-to-cover')
     if(job.phase==='offer')run('shifts.button.accept-shift')
     if(job.phase!=='booked')return changed
+    decided(city.state.data,before)
     job.chatReservation=key
     unflushed.set(job,key)
     return recover(key)
