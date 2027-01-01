@@ -1,6 +1,7 @@
 import {type Reference,literal,ref} from './things/localized-text-system/index.ts'
 import {type Choice,label as words,choice as option} from './things/localized-text-system/city.ts'
 import {english,fixed} from './things/localized-text-system/screen.ts'
+import {enrolled} from './things/email-and-notices/journal.ts'
 import type {Connections} from './connections.ts'
 import {needsHouseholdReload} from './local-progress.ts'
 import type {Interiors} from './interiors.ts'
@@ -179,7 +180,7 @@ export class Learning{
         c.show(words('learning.page.final-elective'),words('learning.dialogue.the-study-group-is-unavailable'),[]);return
       }
       c.show(words('learning.page.final-elective'),words('learning.dialogue.paths-and-numbers-mc-2054-at-10-00-check-he'),[
-        option(words('learning.choice.enrol'),()=>{d.learning=enrol(this.time());c.state.save();this.page()})])
+        option(words('learning.choice.enrol'),()=>{d.learning=enrol(this.time());enrolled(d);c.state.save();this.page()})])
       return
     }
     advance(s,this.time())
