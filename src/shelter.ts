@@ -58,6 +58,9 @@ function heights(){
     // A mesh with several materials draws one range for each visible one.
     const ranges=Array.isArray(m)?g.groups.filter(r=>m[r.materialIndex??0]?.visible):undefined
     const plain=Array.isArray(m)?ranges!.every(r=>m[r.materialIndex??0].allowOverride):m.allowOverride
+    // Without positions the height pass draws every vertex at one point.
+    // Lawn blades stand themselves up in their own shader, so no roof changes.
+    if(!p&&plain)return
     if(!p||!plain||o instanceof T.SkinnedMesh||o instanceof T.BatchedMesh){
       supported=false
       return
