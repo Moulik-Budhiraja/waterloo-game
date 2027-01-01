@@ -62,7 +62,9 @@ export default {
     const sent=[[elective,box.register('learning',elective)],[roster,box.register('shifts',roster)]] as const
     // A letter can have been waiting for the phone since the last session.
     let recorded=0,next=Infinity,moved=true,opening=false
-    const due=()=>data().notices!.length!==recorded||now()>=next
+    // The mailbox saves apart from the city. A letter about a decision the city
+    // has not kept would outlive it.
+    const due=()=>!city.state.unsaved&&(data().notices!.length!==recorded||now()>=next)
     function collect(){
       recorded=data().notices!.length;next=elective.next()
       for(const [sender,{publish}] of sent)publish(...sender.replay())
@@ -71,6 +73,7 @@ export default {
       save()
       const mine=handset()
       mine.sync()
+      if(city.open&&devices.client!=='Phone')client().sync()
       const fresh=box.announce(mine.through())
       if(fresh.length&&!city.open&&!opening&&!foreign())city.notify(fresh.length>1?ref('email-and-notices.notice.several',{count:fresh.length}):
         ref('email-and-notices.notice.one',{sender:senderName(box.fact(fresh[0]))}))
@@ -80,7 +83,7 @@ export default {
 
     const view=panel(city,client,{timetable:()=>city.learning?.page(),shifts:()=>city.shifts()},
       ()=>foreign()?fixed('email-and-notices.list.protected'):kept()?undefined:fixed('email-and-notices.list.unsaved'))
-    collect()
+    if(due())collect()
     const mail=city.mail={options(choices:Parameters<typeof view.option>[0]){
       // The count on this page is notice enough.
       opening=true
