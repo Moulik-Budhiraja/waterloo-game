@@ -356,6 +356,7 @@ export class Connections {
       this.notify(this.state.data.item?label('connections.notice.your-bag-is-full-open-your-phone'):
         !steal&&this.state.data.cash<prices[type]?this.lunchBudget(true)??label('connections.notice.short-on-cash-check-phone-jobs'):
         steal&&!collect&&!this.state.data.custody&&this.state.property?.storage()===false?label('connections.notice.retrieve-backpack-for-take'):
+        !collect&&!this.state.data.custody&&this.state.property?.roomForOrder(type)===false?label('connections.notice.backpack-full-for-order'):
         label('shifts.response.finish-other-duties-and-free-your-hands-first'))
       return false
     }
@@ -1232,21 +1233,28 @@ export class Connections {
         pay&&!existing&&(d.reports||d.cash<12)
       const property=this.state.property
       const missingPack=!denied&&property&&!property.storage()&&(!existing||!property.canDrive(id))
-      if(denied||missingPack){
-        this.close();this.notify(missingPack?label('connections.notice.retrieve-backpack-for-keys'):
-          d.reports?label('connections.notice.settle-reports-in-your-wallet'):label('connections.notice.car-access-costs-12'));return
+      const full=()=>!existing&&!!property?.storage()&&!property.roomForCar(id,pay)
+      const refuse=()=>this.notify(pay&&!existing&&d.reports?label('connections.notice.settle-reports-in-your-wallet'):
+        pay&&!existing&&d.cash<12?label('connections.notice.car-access-costs-12'):
+        full()?label('connections.notice.backpack-full-for-keys'):label('connections.notice.move-closer-and-try-again'))
+      if(denied||missingPack||full()){
+        this.close()
+        if(missingPack)this.notify(label('connections.notice.retrieve-backpack-for-keys'))
+        else refuse()
+        return
       }
       const evidence=theft?this.perception?.entry(c):undefined
       this.close()
       const authorize=()=>this.state.access(id,pay,theft?evidence?.()??this.witnesses():[])
       if(this.passage?.bound(c)){
-        if(selected)this.passage.start(selected,authorize,seated)
+        if(selected)this.passage.start(selected,()=>{
+          const allowed=authorize()
+          if(!allowed)refuse()
+          return allowed
+        },seated)
         return
       }
-      if(!this.boardCar(c,authorize)){
-        this.notify(d.reports?label('connections.notice.settle-reports-in-your-wallet'):label('connections.notice.car-access-costs-12'))
-        return
-      }
+      if(!this.boardCar(c,authorize)){refuse();return}
       seated()
       this.notify(!pay?d.history[0]:label('connections.notice.steer-with-wasd-or-the-stick-jump-to-brake'))
     }

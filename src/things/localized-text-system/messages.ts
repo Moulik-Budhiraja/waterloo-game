@@ -1013,6 +1013,8 @@ export const messages=[
   message("connections.history.cancelled-job","connections · history",{},"Cancelled job","Travail annulé"),
   message("connections.notice.retrieve-backpack-for-take","connections · notice",{},"Pick up your backpack to take food without paying.","Ramassez votre sac à dos pour prendre de la nourriture sans payer."),
   message("connections.notice.retrieve-backpack-for-keys","connections · notice",{},"Pick up your backpack to use the car keys.","Ramassez votre sac à dos pour utiliser les clés de la voiture."),
+  message("connections.notice.backpack-full-for-keys","connections · notice",{},"Your backpack is full. Make room for the car keys.","Votre sac à dos est plein. Faites de la place pour les clés de la voiture."),
+  message("connections.notice.backpack-full-for-order","connections · notice",{},"Your backpack is full. Make room for the order.","Votre sac à dos est plein. Faites de la place pour la commande."),
   message("connections.notice.car-access-costs-12","connections · notice",{},"Car access costs $12",null),
   message("connections.notice.delivery-payment-failed","connections · notice",{},"Payment failed. Try the delivery again.","Le paiement a échoué. Réessayez la livraison."),
   message("connections.notice.dropped-satchel","connections · notice",{},"Dropped satchel",null),
