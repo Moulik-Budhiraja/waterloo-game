@@ -12,7 +12,7 @@ export function skinInventory(read=readFileSync){
   const owners={student:'main',Bea:'neighbours',Ivo:'neighbours',Nora:'neighbours',Maya:'neighbours'}
   for(const role of ['pedestrian','reader','scholar','varsity','runner','server','barista'])owners[role]='crowd'
   const paths=readdirSync('public',{recursive:true}).filter(p=>p.endsWith('.glb')).sort()
-  const adults=[],animals=[]
+  const adults=[],animals=[],studies=[]
   let child
   for(const path of paths){
     const bytes=read('public/'+path)
@@ -40,6 +40,17 @@ export function skinInventory(read=readFileSync){
       child={path,joints}
       continue
     }
+    // Art studies keep their own short rig and are recorded by their item.
+    // They are never played, so they need no compatibility record.
+    const study=path.match(/^assets\/things\/art-reference-set\/([^/]+)$/)
+    if(study){
+      const {entries}=JSON.parse(read('public/assets/things/art-reference-set/manifest.json'))
+      const entry=entries.find(e=>Object.hasOwn(e.files,study[1]))
+      assert.equal(entry?.files[study[1]].sha256,hash,path)
+      assert.deepEqual(joints.toSorted(),entry.joints.map(j=>'joint__'+j.id).sort(),path)
+      studies.push(path)
+      continue
+    }
     const file=readCompatibility(registry,path,hash)
     const name=path.split('/').pop().slice(0,-4)
     assert(owners[name],'unidentified skin '+path)
@@ -49,5 +60,5 @@ export function skinInventory(read=readFileSync){
   }
   assert.deepEqual(adults.map(b=>b.name),Object.keys(owners).sort())
   assert.deepEqual(child?.joints.toSorted(),adults.find(b=>b.name==='student').joints.toSorted())
-  return {adults,child,animals}
+  return {adults,child,animals,studies}
 }
