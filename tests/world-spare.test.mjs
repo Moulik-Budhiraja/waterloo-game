@@ -8,7 +8,7 @@ import {syncBuiltinESMExports} from 'node:module'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {setTimeout as sleep} from 'node:timers/promises'
-import {repository} from '../tools/world/repository.mjs'
+import {repository,spareTrees} from '../tools/world/repository.mjs'
 
 // The fixture sets its own line endings.
 for(const name of Object.keys(process.env))if(name.startsWith('GIT_CONFIG_'))delete process.env[name]
@@ -65,7 +65,7 @@ function fixture(t){
  put('lf.txt','one\ntwo\n')
  put('deep/er/gone.txt','gone\n')
  put('asset.bin',Buffer.from([0,1,2,10,13,10]))
- return {root,cwd,cache,repo,put,commit,fresh,claim,build:head=>repo.spares(cache).build(head)}
+ return {root,cwd,cache,repo,put,commit,fresh,claim,build:head=>spareTrees(cwd,cache).build(head)}
 }
 const windows={skip:process.platform!=='win32'}
 
@@ -145,7 +145,7 @@ function start(t,f,code,...args){
   import {syncBuiltinESMExports} from 'node:module'
   const pause=()=>{fs.writeSync(1,'ready');fs.readSync(0,Buffer.alloc(1))}
   const [cwd,cache,head,path]=process.argv.slice(1)
-  const {repository}=await import(${JSON.stringify(module)})
+  const {repository,spareTrees}=await import(${JSON.stringify(module)})
   ${code}`,f.cwd,f.cache,...args],{stdio:['pipe','pipe','inherit']})
  const exit=once(child,'exit')
  t.after(()=>{if(child.exitCode===null&&child.signalCode===null)child.kill('SIGKILL')})
@@ -178,7 +178,7 @@ test('one refill runs at a time and a killed one is replaced',windows,async t=>{
    return writeFileSync(name,...args)
   }
   syncBuiltinESMExports()
-  await repository(cwd).spares(cache).build(head)`,a)
+  await spareTrees(cwd,cache).build(head)`,a)
  await stuck.ready
  assert.equal(await f.build(a),false)
  assert.equal(f.claim(a,first).full,1)
