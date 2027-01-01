@@ -13,18 +13,18 @@ import {CLINIC} from '../../plaza.ts'
 import {liveWorld} from '../physics-and-ragdoll/world.ts'
 import {PhysicsService} from '../physics-and-ragdoll/service.ts'
 
-test('a storefront clears the sill and wall caps but stops at a diagonal wall or rising approach',()=>{
+const storefront=()=>{
   const cut={city:'Waterloo',building:'101',unit:'shell',level:0,opening:'test',height:2.284,width:1.09,
     role:'shop',hand:1,recess:0,trim:.045,source:'fixture',confidence:'high',floor:'ground',ready:true,route:'door',
     frame:{x:0,y:0,z:0,yaw:0},legacy:{key:'shop',arc:-1.531,scale:2.284/2.74,valid:()=>true}}
-  function open(start,floor=()=>0,end=[-.12,.8],hand=1){
+  function open(start,floor=()=>0,end=[-.12,.8],hand=1,ground,r=.02){
     const walls=new Bounds()
     for(const s of [-1,1])walls.line([s*.545,0],[s*3,0],.105,-1,5)
-    if(start)walls.line(start,end,.02,.1,.8)
+    if(start)walls.line(start,end,r,.1,.8)
     const bank=new Mechanism(fit({...cut,hand},new Map()),1)
     const solver=new PhysicsService(liveWorld({physics:{walls},ground:{},rooms:{live:new Map()},sound:{},
       plan:{floor,blocks:{around:()=>[]}}}))
-    const bodies=new Bodies(bank,solver,false),leaf=bank.named('main')
+    const bodies=new Bodies(bank,solver,false,ground),leaf=bank.named('main')
     const stop=solver.beforeStep((_,tick)=>bodies.step(tick),'tick')
     try{
       assert.equal(bank.request(leaf.m.key,leaf.revision,'player',1,{
@@ -34,6 +34,11 @@ test('a storefront clears the sill and wall caps but stops at a diagonal wall or
       return {q:leaf.q,blocked:leaf.blocked}
     }finally{stop();bodies.dispose();bank.dispose();solver.dispose()}
   }
+  return open
+}
+
+test('a storefront clears the sill and wall caps but stops at a diagonal wall or rising approach',()=>{
+  const open=storefront()
   assert.equal(open().q,1)
   const wall=open([-.58,.05])
   assert.match(wall.blocked,/^walls\//)
@@ -58,6 +63,36 @@ test('a storefront clears the sill and wall caps but stops at a diagonal wall or
   assert.match(rising.blocked,/^plan\//)
   assert(Math.abs(rising.q-5/36)<1e-6)
   assert.equal(open(undefined,()=>.01).q,0)
+})
+
+test('a storefront swings over ground that only the coarse physics mesh raises',()=>{
+  const open=storefront(),high=()=>.03
+  assert.equal(open(undefined,high).q,0)
+  assert.equal(open(undefined,high,undefined,1,()=>-.05).q,1)
+  assert.equal(open(undefined,high,undefined,1,()=>0).q,1)
+  // Ground that really rises still stops it: a slope, a level step, and
+  // a kerb that only the far corner reaches.
+  const slope=(_,z)=>-.02+.075*Math.max(0,z)
+  assert(Math.abs(open(undefined,slope,undefined,1,slope).q-5/36)<1e-6)
+  assert.equal(open(undefined,high,undefined,1,()=>.01).q,0)
+  const kerb=open(undefined,high,undefined,1,(_,z)=>z>.6?.03:-.05)
+  assert.match(kerb.blocked,/^plan\//)
+  assert(kerb.q>.3&&kerb.q<.5,kerb.q)
+})
+
+test('a storefront turns past a window that ends beside its hinge',()=>{
+  const open=storefront()
+  for(const side of [-1,1]){
+    assert.equal(open([-.575*side,.055],undefined,[-3*side,.055],side,undefined,.005).q,1)
+    // The same glass running on across the doorway is in the way.
+    const across=open([-.575*side,.055],undefined,[3*side,.055],side,undefined,.005)
+    assert.match(across.blocked,/^walls\//)
+    assert.equal(across.q,0)
+    // So is glass beside the hinge that turns into the swing.
+    const into=open([-.575*side,.055],undefined,[-.4*side,.9],side,undefined,.005)
+    assert.match(into.blocked,/^walls\//)
+    assert(into.q>0&&into.q<1)
+  }
 })
 
 test('shop hardware clears the clinic divider and the interior mat at Lazeez',()=>{

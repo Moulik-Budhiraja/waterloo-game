@@ -6,8 +6,9 @@ import {assist,choose,clearing,follow,occupied,platePoint,reachLayer,retract,typ
 import type {DoorHandling} from '../door-handling/thing.ts'
 import type {Layer} from '../character-animation/layers.ts'
 import type {PlayerActivity} from '../player-activity-state/index.ts'
-import type {Handle,InteractionArbitration,Offer,View} from '../interaction-arbitration/index.ts'
+import {project,type Handle,type InteractionArbitration,type Offer,type View} from '../interaction-arbitration/index.ts'
 import {ref} from '../localized-text-system/index.ts'
+import {clamp} from '../../geo.ts'
 import {verbatim} from '../localized-text-system/city.ts'
 import {id,point,type Socket} from './fit.ts'
 import type {Mechanism,Pose} from './mechanism.ts'
@@ -34,6 +35,10 @@ function adapter({bank,bodies}:Live,p:Pose,s:Socket){
     leaf.width=bank.assembly.options.width
     leaf.bankWidth=leaf.width*(legacy.sibling?2:1)
     leaf.depth=.075
+    // The pull is 0.95 m up and the push bar 0.86 m, less on a low door.
+    // Upright, a straight arm meets the pull only from 0.5 m or nearer and
+    // the bar from nowhere.
+    leaf.bends=[0,.1,.2,.3,.4,.5,.6]
   }
   leaf.hardware=()=>({reach:0,height:leaf.grip(1).y-bank.frame.y,span:.05,radius:0,stand:Math.abs(s.center[2]),horizontal:true})
   leaf.grip=(_side,q=leaf.q)=>point(bank.frame,m,q,s.center)
@@ -45,6 +50,20 @@ function adapter({bank,bodies}:Live,p:Pose,s:Socket){
     leaf.at.x+=delta.x;leaf.at.z+=delta.z
   }
   return leaf
+}
+// A parked car or a wall close behind the student brings the camera in until a
+// waist-high handle is off the screen, and on a pair the middle of a push bar
+// can be well to one side. Then facing the leaf is enough: look for it at eye
+// level or below, clear of the wall at either edge.
+function faced(leaf:Leaf,v:View,aim:Vector3){
+  const n=leaf.normal(),seen=new Vector3().copy(v.lens),ray=new Vector3().copy(v.ray)
+  const t=aim.clone().sub(seen).dot(n)/ray.dot(n)
+  if(!(t>0&&t<Infinity))return
+  seen.addScaledVector(ray,t)
+  const along=new Vector3(Math.cos(leaf.yaw()),0,-Math.sin(leaf.yaw())).multiplyScalar(leaf.sign)
+  const from=(p:Vector3)=>(p.x-leaf.pivot[0])*along.x+(p.z-leaf.pivot[1])*along.z,at=from(seen)
+  return {past:at>leaf.width,aim:aim.clone().addScaledVector(along,clamp(at,.1,leaf.width-.1)-from(aim))
+    .setY(clamp(seen.y,aim.y,leaf.at.y+1.7))}
 }
 // The shared reach solver sweeps a full palm to a projecting bar. For a
 // recessed control keep that sweep until the last finger length, then test
@@ -65,11 +84,10 @@ function reachContext(ctx:Context,leaf:Leaf,socket:Socket):Context{
     }
     const end=new Vector3(...to.position),start=new Vector3(...from.position)
     const gap=end.distanceTo(leaf.grip(side))
-    // The palm touches the projecting shop pull before its centre reaches
-    // the socket. Keep the full sweep against everything except that grip.
-    if(socket.part==='pull'&&shape.kind==='sphere'&&shape.radius>=.01&&gap>.004&&gap<=shape.radius+.004)
-      return service.sweep(shape,from,to,{...filter,test:(body,part)=>
-        !(body===leaf.handle&&part==='pull/grip')&&(!filter?.test||filter.test(body,part))})
+    // The palm closes on a projecting shop pull or push bar before its centre
+    // reaches the socket. Keep the sweep against everything except that grip.
+    const test=filter?.test
+    filter={...filter,test:(body,part)=>!(body===leaf.handle&&part===socket.part+'/grip')&&(!test||test(body,part))}
     if(shape.kind!=='sphere'||shape.radius<.01||gap>.004)
       return service.sweep(shape,from,to,filter)
     const length=start.distanceTo(end),t=length>.16?1-.16/length:0
@@ -130,12 +148,20 @@ export function contacts(ctx:Context,live:()=>Live[],note:Note){
           const {choice,aim}=fit
           const label=lock||socket.part==='key'?'Turn lock':reader?'Tap card':socket.part==='release'?'Release':
             socket.part==='grip'?'Lift':socket.part==='handle'?'Pull':fixed?'Press':p.m.track?'Slide':choice.pull?'Pull':'Push'
-          offers.push({id:p.m.key+'/'+socket.id,slot:'interact',intent:'interact',verb:label,label,
+          const offer:Offer={id:p.m.key+'/'+socket.id,slot:'interact',intent:'interact',verb:label,label,
             text:ref('interaction.action.original',{action:verbatim(label)}),kind:lock?'lock':'grip',
             priority:160,revision:p.revision,generation:bank.generation,layer:v.layer,
             context:{owner:id,target:p.m.key,hands:1,movement:'free'},directOnly:lock||reader||socket.part==='key',
             space:{aim,base:{x:aim.x,y:bank.frame.y,z:aim.z},reach:1.2,allowance:.30,radius:lock?.02:plate?.076:reader?.045:fixed?.04:.055},
-            metadata:{key:p.m.key,socket:socket.id,choice}})
+            metadata:{key:p.m.key,socket:socket.id,choice}}
+          const {legacy}=bank.assembly.cut,seen=legacy&&!v.touch&&faced(leaf,v,aim)
+          if(seen){
+            if(!project(v,offer))offer.space={...offer.space!,aim:seen.aim,contact:aim}
+            // Looking past the meeting edge of a pair, the other leaf comes
+            // first, even if this one's handle is nearer the crosshair.
+            if(seen.past&&legacy.sibling)offer.priority--
+          }
+          offers.push(offer)
         }
       }
     }
@@ -210,7 +236,7 @@ export function contacts(ctx:Context,live:()=>Live[],note:Note){
     if(age<.30-1e-9)return
     const aim=leaf.grip(choice.side),feet=ctx.player
     const shoulder={x:feet.x,y:feet.y+1.374,z:feet.z}
-    const clear=handle.view.clear(shoulder,aim)&&handle.view.clear(ctx.camera.position,aim)
+    const clear=handle.view.clear(shoulder,aim)&&handle.view.clear(ctx.camera.position,handle.winner.point??aim)
     const ok=clear&&Math.hypot(aim.x-feet.x,aim.z-feet.z)<=1.20&&Math.abs(feet.y-bank.frame.y)<=.30&&
       (feet.x-leaf.pivot[0])*leaf.normal().x*choice.side+(feet.z-leaf.pivot[1])*leaf.normal().z*choice.side>=0&&follow(layer)
     const result=layer.results[0]

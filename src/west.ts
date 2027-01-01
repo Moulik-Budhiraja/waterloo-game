@@ -38,8 +38,8 @@ export function izna(r:Room){
   m.box(.091,1.551,-1.377,w-.47,3.066,.036,0xefe5d4,33)
   gridLights(r,0,3.256,2.644,9.067,2,5,0xffebca)
   gridLights(r,-.246,.861,2.256,.141,2,1,0xffd493,2)
-  m.box(right-.291,.728,7.769,.329,1.462,.789,0xddd0b6,BOARD)
-  m.box(right-.364,.744,7.776,.419,.056,.91,ivory,BOARD)
+  m.box(right-.291,.728,7.699,.329,1.462,.789,0xddd0b6,BOARD)
+  m.box(right-.364,.744,7.706,.419,.056,.91,ivory,BOARD)
   r.block(right-.34,7.667,.427,.841)
   r.patron('browse',.969,2.089,pi-.077)
 }
