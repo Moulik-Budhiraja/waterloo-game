@@ -16,15 +16,19 @@ function deviceDef(model:string):Definition{
   return {...(model==='fold'?{kind:'laptop',mass:1000,size:[320,220,24] as [number,number,number]}:profiles.phone),
     condition:model,credentials:[{lock:'account',version:1,uses:['login']}]}
 }
+// What everyone starts out with. The player's model is dressed by it.
+export function outfit(s:Inventory){
+  if(!s.get(pack))s.register(source,1,{units:[
+    {key:'pack',def:profiles.pack,owner:player,place:{actor:player,slot:'back'}},
+    {key:'original',def:deviceDef('original'),owner:player,place:pocket}
+  ]})
+}
 const unconfirmed=new WeakMap<Book,number>()
 export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n:number)=>string){
   const d=city.data,existing=d.property
   if(existing&&(!Array.isArray(existing.receipts)||!existing.units||typeof existing.units!=='object'))throw Error('Invalid city property book')
   const book:Book=d.property??={receipts:[],units:{}}
-  if(!s.get(pack))s.register(source,1,{units:[
-    {key:'pack',def:profiles.pack,owner:player,place:{actor:player,slot:'back'}},
-    {key:'original',def:deviceDef('original'),owner:player,place:pocket}
-  ]})
+  outfit(s)
   const cutoff=unconfirmed.get(book)??book.receipts.length
   const conflicts=s.reconcile(source,book.receipts.slice(0,cutoff))
   for(const terms of book.receipts.slice(cutoff))s.settleSale(terms,{source,confirm:()=>'pending'})

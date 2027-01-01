@@ -1,6 +1,6 @@
 import {arrange,settle} from "../../device-market.ts"
 import {install} from './live.ts'
-import {bindCity} from "./city.ts"
+import {bindCity,outfit} from "./city.ts"
 import type {Thing,Context} from '../feature-modules/index.ts'
 import type {Residents} from '../resident-model/index.ts'
 import type {SaveState,Snapshot} from '../save-state/service.ts'
@@ -138,7 +138,8 @@ export default {
       ctx.signal.throwIfAborted()
     }
     const inv=createInventory(ctx.saved as Data,ctx.checkpoint,ctx.signal)
-    if(['empty','durable','pending','unavailable','conflict'].includes(store.snapshot(id).status)){
+    const readable=['empty','durable','pending','unavailable','conflict'].includes(store.snapshot(id).status)
+    if(readable){
       bind(ctx,inv,r,store)
       const state=ctx.city.state
       ctx.onCleanup(()=>{delete state.property})
@@ -146,7 +147,7 @@ export default {
       install(ctx,inv,r)
       services.set(ctx.city,inv)
       ctx.onCleanup(()=>services.delete(ctx.city))
-    }else inv.pause(true)
+    }else outfit(inv)
     if(typeof window!=='undefined'){
       window.addEventListener('pagehide',event=>{if(event.persisted)inv.pause(true)},{signal:ctx.signal})
       window.addEventListener('pageshow',event=>{
@@ -160,6 +161,11 @@ export default {
       probes.set(ctx.city,probe(ctx,inv,r,store))
       ctx.onCleanup(()=>probes.delete(ctx.city))
     }
-    return {service:inv,save:inv.save}
+    return {service:inv,save:inv.save,update(){
+      // A damaged record, or one from a newer game, stays as it is in storage.
+      // Nothing changes hands until a game that can read it is back. Pausing any
+      // earlier stops features that set up their own things, and with them the game.
+      if(!readable)inv.pause(true)
+    }}
   }
 } satisfies Thing
