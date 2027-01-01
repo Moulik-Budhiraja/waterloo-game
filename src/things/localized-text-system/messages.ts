@@ -8,6 +8,7 @@ import {workbenchMessages} from '../crafting-interface/messages.ts'
 import {craftingMessages} from '../crafting-system/messages.ts'
 import {materialMessages} from '../crafting-materials/messages.ts'
 import {sportsMessages} from '../sports-rules/messages.ts'
+import {athleticsMessages} from '../warriors-athletics-schedule/messages.ts'
 import {traitMessages} from '../personality-traits/messages.ts'
 import {moodMessages} from '../moods-and-emotions/messages.ts'
 import {datingMessages} from '../dating-and-romance/messages.ts'
@@ -106,6 +107,7 @@ export const messages=[
   ...moodMessages,
   ...datingMessages,
   ...sportsMessages,
+  ...athleticsMessages,
   ...gameMessages,
   ...emailMessages,
   message('crafting-system.printer.quote','Printer material, inserts, cost and supports',
