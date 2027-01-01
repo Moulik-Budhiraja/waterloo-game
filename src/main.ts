@@ -104,6 +104,7 @@ import {catalogue} from './things/feature-modules/catalog.ts'
 import {drawGround} from './things/ground-surfaces/flight.ts'
 import {Surfaces} from './things/ground-surfaces/index.ts'
 import {groundQA} from './things/ground-surfaces/thing.ts'
+import {terrainQA} from './things/city-terrain-elevation/qa.ts'
 import {practiceTable} from './porter-practice.ts'
 import {dressStudent} from './eng-hoodie.ts'
 import {tryFrames} from './optical-frames.ts'
@@ -131,6 +132,7 @@ import {advanceWind} from './things/wind-field/motion.ts'
 import {snowQA} from './things/snowfall-rendering/thing.ts'
 import {coverQA} from './things/snow-cover-accumulation/thing.ts'
 import {windQA} from './things/wind-field/thing.ts'
+import {treeQA} from './things/tree-framework/thing.ts'
 import {rainQA} from './things/rain-rendering/thing.ts'
 import {Repairs,shop as repairShop} from './repairs.ts'
 import {prices} from './city-state.ts'
@@ -816,7 +818,7 @@ async function start(){
   const districts=new Districts(plan,places)
   function placeName(describe:(text?:Reference)=>void){
     const info=pets.statusText(p)??response.statusText(p)??
-      (scenario!==null||shift?.aboard||shift?.resident.stage&&shift.resident.stage<5?shift?.titleText():undefined)??transit.titleText()
+      (scenario!==null?shift?.titleText():undefined)??transit.titleText()
     if(info){describe(info);return english(info)}
     const room=rooms.title(p,(name,level)=>describe(level>0?ref('map.location.floor',{name:literal(name),floor:literal(String(level))}):ref('map.location.lower',{name:literal(name)})))
     if(room)return room
@@ -1434,7 +1436,7 @@ async function start(){
     return {...point,label,text,yaw:chase.yaw,pitch:.16}
   }
   async function travel(i:number,q:Destination=places[i]) {
-    if(detained()||fleet.moving||travelling||!q)return
+    if(detained()||travelling||!q)return
     controls.reconcile?.()
     if(homes.carrying||homes.busy){toggle();city.notify(words('main.notice.set-the-books-down-before-fast-travel'));return}
     const a=controls.activity
@@ -1447,7 +1449,11 @@ async function start(){
     }
     const kind=a.read().hands?.kind
     const token=initial?undefined:a.begin('travel',{owner:'map',target:q.x+'/'+q.z,keep:kind==='satchel'||kind==='prop'?'keep':kind==='food'?'stow':undefined})
-    if(!initial&&!token)return
+    if(!initial&&!token){
+      if(paused)toggle()
+      city.notify(words(a.read().status.moving?'main.notice.travel-while-moving':'main.notice.travel-unavailable-try-again'))
+      return
+    }
     if(token&&life.product&&city.state.property&&!city.state.property.canStowFood()){
       a.cancel(token,'refused')
       if(paused)toggle()
@@ -1734,6 +1740,7 @@ async function start(){
     get snowQA(){return coverQA(city,snowQA(city))},
     get snowCoverQA(){return coverQA(city)},
     get windQA(){return windQA(city)},
+    get treeQA(){return treeQA(city)},
     get rainQA(){return rainQA(city)},
     get comfortQA(){return comfortQA(city)},
     get relationshipProbe(){
@@ -1742,6 +1749,7 @@ async function start(){
     },
     get bicycleQA(){return bicycleProbes.get(cycles)},
     get groundQA(){return groundQA.get(ground)},
+    get terrainQA(){return terrainQA.get(ground)},
     get groundFeel(){return groundFeelQA(city)},
     get grassQA(){return grassQA(city)},
     get moonQA(){return moonQA.get(gfx)},
