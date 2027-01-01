@@ -92,3 +92,88 @@ test('an upright car still needs a clear door and lands where it always did',()=
     assert.equal(boxed.drive.car,boxed.car)
   }
 })
+
+// Tip a car whose engine is dead, then hold D until it comes to rest against a
+// wall `gap` metres from the shell.
+function lean(body,gap,height,roll){
+  const s=driver(body)
+  s.drive.operable=()=>false
+  s.tip(roll)
+  const e=s.car.matrix.elements
+  const reach=Math.max(...[-widths[body],widths[body]].flatMap(u=>[0,1.5].map(h=>e[0]*u+e[4]*h)))
+  s.physics.outdoor.box(s.car.x+reach+gap+.1,0,.2,14,0,0,height)
+  for(let i=0;i<300&&s.up()<.98;i++)s.frame({right:1})
+  for(let i=0;i<60;i++)s.frame()
+  return s
+}
+
+test('the driver of a dead car can leave it at whatever angle a low wall stops it',()=>{
+  const angles=[]
+  for(const [body,gap,height,roll] of [[0,.05,.6,90],[0,.4,.8,90],[0,.8,1.1,180],[1,2,.6,180],[2,.8,.8,180],[3,.4,.6,90],[3,.4,.8,180]]){
+    const s=lean(body,gap,height,roll),angle=Math.acos(Math.min(1,s.up()))*180/Math.PI,name=`car ${body} at ${angle.toFixed()} degrees`
+    angles.push(angle)
+    assert(s.climbOut(),name+': exit refused')
+    assert.equal(s.drive.car,undefined)
+    assert(Math.abs(s.player.y)<.02,name+': feet at '+s.player.y)
+    assert(!s.physics.blocked(s.player.x,.13,s.player.z,.33,1.79),name)
+    for(let i=0;i<60;i++)s.frame()
+    assert(s.gap()>.05,name+': '+s.gap()+' m from the shell')
+  }
+  assert(angles.some(a=>a>15&&a<30)&&angles.some(a=>a>35&&a<60),'the walls must leave cars leaning: '+angles)
+})
+
+test('the driver of a level car hung up off the road can leave it',()=>{
+  const s=driver(0)
+  s.physics.outdoor.box(0,0,1.2,3,0,0,.8)
+  s.tip(0)
+  assert(s.up()>.99&&s.car.y>.5,[s.up(),s.car.y]+'')
+  assert(s.climbOut(),'exit refused')
+  free(s)
+})
+
+test('leaving wins over a held A or D',()=>{
+  for(const roll of [180,90,-90])for(const right of [1,-1])for(const held of [1,8,15]){
+    const s=driver(0),name=`from ${roll} degrees, key ${right} for ${held} frames`
+    s.tip(roll)
+    for(let i=0;i<held;i++)s.frame({right})
+    assert.equal(s.drive.brakeBeforeExit,false,name+': offered the brake instead')
+    assert(s.climbOut(),name+': exit refused')
+    for(let i=0;i<60;i++)s.frame()
+    assert(s.solid().v.length()<.3,name+': the car rolled on')
+    free(s)
+  }
+  // One that is sliding along still has to stop first.
+  const sliding=driver(0)
+  sliding.tip(180)
+  const b=sliding.solid()
+  b.v.set(0,0,-9);sliding.bodies.wake(b.handle)
+  sliding.frame()
+  assert.equal(sliding.drive.brakeBeforeExit,true)
+  assert.equal(sliding.climbOut(),false)
+})
+
+test('no foothold is behind a thin wall, over missing ground or on another storey',()=>{
+  // Too thin and too close to the shell to touch the foothold itself.
+  for(const side of [-1,1]){
+    const s=driver(0)
+    s.tip(180)
+    s.wall(side*(widths[0]+.15),0,.1,8)
+    assert(s.climbOut())
+    free(s)
+    assert((s.player.x-s.car.x)*side<widths[0],'came out through the wall')
+  }
+  // Nothing known under the car, and ledges level with its upturned floor.
+  const pit=driver(0)
+  pit.tip(180)
+  const {y}=pit.car
+  pit.physics.height=x=>Math.abs(x)<1.3?-6:y
+  assert.equal(pit.climbOut(),false)
+  assert.equal(pit.drive.car,pit.car)
+  // The seat is now nearer the deck above than the level the car lies on.
+  const low=driver(0)
+  low.tip(180)
+  low.physics.walkY=low.car.y
+  low.physics.height=function(){return this.walkY>1.2?3:0}
+  assert(low.climbOut(),'exit refused')
+  free(low)
+})

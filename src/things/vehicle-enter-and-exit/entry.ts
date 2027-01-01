@@ -57,7 +57,7 @@ export class Entry{
   presentExit(){
     this.doorFrame++
     const e=this.door
-    if(!e||!this.exit&&!e.fit||e.fraction<=0||overturned(e.car))return
+    if(!e||!this.exit&&!e.fit||e.fraction<=0||overturned(e.car,this.ctx.physics)||this.exit?.landing.climb)return
     const {car:c,sign}=e,{physics}=this.ctx,a=1.14*e.fraction
     const x=sign*widths[e.fit?.body??c.body],z=e.rear?.18:-.92,slide=e.slide?e.fraction:0
     this.leaf=physics.vehicles.line(local(c.x,c.z,c.a,x+sign*(e.slide?.14:0),z+slide),
@@ -102,8 +102,9 @@ export class Entry{
         const l=city.drive.landing(sign,car,rear?.86:0,slide,p.standY,landing.v),u=this.service.read(this.host(id))
         return !!u?.leases.length&&u.generation===generation&&this.service.occupant('player')===seat&&
           !city.out&&!city.open&&!city.state.data.custody&&free()&&
-          (driver?city.drive.exitSpeed:physics.bodies?.cars?.speed(car)??0)<=.550000001&&
-          !!l&&cabins.clearExit(city,car,l)&&(overturned(car)||clearSweep(physics,car,sign,l.v,rear,slide))&&
+          // One that was rolling can still drop onto its wheels. It must be at rest by the last step.
+          (driver?l?.climb||!city.drive.brakeBeforeExit:(physics.bodies?.cars?.speed(car)??0)<=.550000001)&&
+          !!l&&cabins.clearExit(city,car,l)&&(l.climb||clearSweep(physics,car,sign,l.v,rear,slide))&&
           !city.crowd.selected.some(f=>{
             if(f.seat||!f.actor?.person.group.visible||Math.abs(f.y-l.y)>=1.6)return false
             const [u,v]=local(0,0,-car.a,f.x-car.x,f.z-car.z)
@@ -116,7 +117,7 @@ export class Entry{
       if(!held)continue
       const token=this.activity.begin('exit',{owner:'transport',target:car.parking.key})
       if(!token){this.service.cancel(held);return}
-      if(driver){city.drive.speed=0;city.drive.braking=true}
+      if(driver){city.drive.halt();city.drive.braking=true}
       const locked=this.locked||rear&&!!(this.rearLocks&(sign<0?1:2))
       const clock=exitClock(across,device,locked,fit?.treads.length),release=city.motors.split(car)
       city.motors.update(p.x,p.z)
@@ -134,7 +135,8 @@ export class Entry{
   }
   beginExit(car:Car,cabins:Cabins,device:string){
     if(this.active)return false
-    if((this.ctx.physics.bodies?.cars?.speed(car)??0)>.550000001){
+    const {city,physics}=this.ctx
+    if(car===city.drive.car?city.drive.brakeBeforeExit:(physics.bodies?.cars?.speed(car)??0)>.550000001){
       this.ctx.city.notify(ref('interaction.action.original',{action:literal(this.words('Stop first','Arrêtez d’abord'))}))
       return false
     }
@@ -216,7 +218,7 @@ export class Entry{
     seat.y+=.045*Math.sin(2*Math.PI*cross)**2
     seat.applyMatrix4(car.matrix)
     // Crouch on whatever is now underneath, not on the upturned seat.
-    if(overturned(car))seat.y=l.y
+    if(car.matrix.elements[5]<.5)seat.y=l.y
     const x=seat.x+(l.x-seat.x)*k,z=seat.z+(l.z-seat.z)*k,y=seat.y+(l.y-seat.y)*k
     const heading=car.a-sign*Math.PI*.5*Math.sin(Math.PI*k)
     person.group.visible=true

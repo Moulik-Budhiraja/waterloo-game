@@ -44,7 +44,7 @@ export function driver(body,floor=()=>0){
   drive.store(car)
   player.teleport(-1.61,y,.16,0)
   if(!transfers.transfer(car,false,-1,()=>drive.enter(car,player,cam)))throw Error('Driver must be seated')
-  const services={'vehicle-framework':service,'player-activity-state':activity}
+  const services={'vehicle-framework':service,'player-activity-state':activity,'localized-text-system':{read:()=>({locale:'en'})}}
   const entry=new Entry({city,physics,player,controls:{input:{},keys:new Set(),stickX:0,stickY:0},
     get:k=>services[k],sound:{},avatar:{group:{scale:{setScalar(){}}}}})
   const cabins=new Cabins([],{}),still={forward:0,right:0,run:false,jump:false}
