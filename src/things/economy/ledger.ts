@@ -97,9 +97,10 @@ export class Ledger{
       integer(r.sequence,this.sequence+1)
       this.sequence=r.sequence-1
       const result=this.post(r.request,()=>true),{date}=result.receipt
-      // The instant decides the date. Some browsers wrote it month first, and
-      // that must not cost anybody their wallet.
-      requireValid(!result.duplicate&&typeof r.date==='string'&&canonical(result.receipt)===canonical({...r,date}))
+      // Some browsers wrote the day month first. That must not cost anybody
+      // their wallet, but any other date is wrong.
+      const [y,m,d]=date.split('-')
+      requireValid(!result.duplicate&&[date,m+'/'+d+'/'+y].includes(r.date)&&canonical(result.receipt)===canonical({...r,date}))
       if(r.request.kind==='open'){
         const {id,cents}=r.request.input,p=checkpoints.get(id)
         if(p){
@@ -271,5 +272,10 @@ export class Ledger{
   }
 }
 export function accepts(data:unknown){
-  try{return !!data&&canonical(new Ledger(data as Data).save())===canonical(data)}catch{return false}
+  try{
+    const {journal}=data as Data,saved=new Ledger(data as Data).save()
+    // Loading checks each date, then writes it year first.
+    for(const [i,r] of saved.journal.entries())r.date=journal[i].date
+    return canonical(saved)===canonical(data)
+  }catch{return false}
 }

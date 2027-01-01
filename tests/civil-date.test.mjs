@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {civil} from '../src/things/game-clock/calendar.ts'
-import {Ledger,account,capital} from '../src/things/economy/ledger.ts'
+import {Ledger,accepts,account,capital} from '../src/things/economy/ledger.ts'
+import {checkpoints} from '../src/things/feature-modules/storage.ts'
 import {dateOf,nextDay} from '../src/things/banking-and-cards/records.ts'
 
 const at=s=>Date.parse(s),contents=ledger=>JSON.stringify([ledger.save(),[...ledger.positions]])
@@ -46,10 +47,28 @@ test('a wallet whose dates were written month first loads, with its dates put ri
     ledger.post({kind:'open',input:{producer:'start',serial:i+1,actor:'player',reason:'opening',place:'home',instant,id,cents}},()=>true)
   const saved=ledger.save(),old=structuredClone(saved)
   for(const r of old.journal)r.date='12/31/2026'
-  assert.deepEqual(new Ledger(old).save(),saved)
+  // Open and write the record the way the game does.
+  const item={id:'economy',version:1,accepts}
+  function open(data){
+    const errors=[],written=[],record={version:1,data}
+    const row=checkpoints({read:()=>structuredClone(record),write:(_,r)=>written.push(r)})(item,(_,e)=>errors.push(e.message))
+    return {row,errors,written}
+  }
+  const {row,errors,written}=open(old)
+  assert.deepEqual(errors,[])
+  const loaded=new Ledger(row.saved).save()
+  assert.deepEqual(loaded,saved)
+  row.write(loaded)
+  assert.deepEqual(written,[{version:1,data:saved}])
   // Everything else about a receipt still has to match.
-  for(const spoil of [r=>delete r.date,r=>r.entries[0].after++,r=>r.request.input.cents++]){
+  for(const spoil of [r=>delete r.date,r=>r.date=20261231,r=>r.date='2027-01-01',r=>r.date='01/01/2027',r=>r.entries[0].after++,r=>r.request.input.cents++,r=>r.note='']){
     const bad=structuredClone(old);spoil(bad.journal.at(-1))
     assert.throws(()=>new Ledger(bad),/invalid/,String(spoil))
+    assert.deepEqual(open(bad).errors,['Save guard rejected data'],String(spoil))
+  }
+  // And so does everything around the receipts.
+  for(const spoil of [d=>d.extra=1,d=>d.acks.push(9),d=>d.journal.pop()&&d.marks.push(['start',1]),d=>d.through++]){
+    const bad=structuredClone(old);spoil(bad)
+    assert.deepEqual(open(bad).errors,['Save guard rejected data'],String(spoil))
   }
 })
