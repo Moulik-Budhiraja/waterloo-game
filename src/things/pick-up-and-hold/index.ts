@@ -3,7 +3,7 @@ import type {Perception} from '../perception/index.ts'
 import type {Residents} from '../resident-model/index.ts'
 import type {Bag} from '../../encounters.ts'
 import {Box3,Matrix4 as M,Object3D,Vector3 as V} from 'three'
-import {landing,lapRise,obstructed,required} from './carry.ts'
+import {landing,lapRise,obstructed,required,type Ground} from './carry.ts'
 import type {ActionPoint} from '../../actions.ts'
 import {route as seatRoute} from '../sit-anywhere/bench.ts'
 import {wrap} from '../../geo.ts'
@@ -26,10 +26,13 @@ export type Source={
   id:string,generation:number,root:Object3D,promptText:Parameters<typeof action>[2],profile:Profile,
   support:{top:number,kind:'ground'|'table'|'shelf'},revision:()=>number,available:()=>boolean,
   blocked:(box:Box3)=>boolean,arm:(a:V,b:V,r:number)=>boolean,
-  issuer?:string,inventory?:Inventory,residual?:(side:"L"|"R")=>number
+  issuer?:string,inventory?:Inventory,residual?:(side:"L"|"R")=>number,
+  // Where the issuer lets it be left, whether only the player's own hand puts it down,
+  // and whether standing beside it is enough, as the crosshair cannot reach a player's own feet.
+  ground?:Ground,kept?:true,beside?:true
 }
 type Event={type:string,time:number,id:string,sequence:number,token:string,reason:string,generation:number,pose:readonly number[]}
-type Move={hands:1|2,offset:number,r:Source,start:number,heading:number,feet:V,token:string,layer:Layer,handle?:Handle,
+type Move={offer?:{to:V,k:number},hands:1|2,offset:number,r:Source,start:number,heading:number,feet:V,token:string,layer:Layer,handle?:Handle,
   source:M,goal:M,request?:Request,key:string,done:boolean,finished:boolean,reverse?:number,miss?:boolean}
 const load=(id:string,hands:1|2)=>({owner,id,hands,kind:'prop' as const})
 export class Pickup {
@@ -61,7 +64,9 @@ export class Pickup {
     root.position.set(b.x,b.y+.009,b.z);root.rotation.set(0,b.angle,0)
     return hit(view,[{id:String(b.id),root}])?.aim??null
   }
-  constructor(private ctx:Context){
+  private ctx:Context
+  constructor(ctx:Context){
+    this.ctx=ctx
     const perception=ctx.get<Perception>('perception'),people=ctx.get<Residents>('resident-model')
     this.minute=()=>people.minute()
     // Only an identified owner can object. Use the next ordinary conversation
@@ -140,6 +145,25 @@ export class Pickup {
     this.activity.sync(owner,{hands:load(r.id,hands)})
     this.emit('attach',r,'restored')
   }
+  /** Gives the hands a unit Inventory already has in them, once the body can carry it. */
+  attach(id:string){
+    const r=this.sources.get(id)
+    if(r)this.restore(r)
+    return this.held(actor)?.id===id
+  }
+  /** Holds a carried item out for one frame, with `to` on it just past the hand or between both hands.
+   * Returns where that part of the item was last drawn. */
+  offer(id:string,to:V,k:number){
+    const m=this.move
+    if(!m?.finished||m.r.id!==id)return
+    m.offer={to:to.clone(),k}
+    return this.handover(m,m.r.root.matrixWorld)
+  }
+  private handover({r,hands,offer}:Move,pose:M){
+    const {player:p}=this.ctx,{R,L}=r.profile.patches,at=new V(...R.point).applyMatrix4(pose)
+    return hands===2?at.lerp(new V(...L.point).applyMatrix4(pose),.5):
+      at.add(offer!.to.clone().sub(new V(p.x,offer!.to.y,p.z)).setLength(.08))
+  }
   ready(id:string){return this.sources.get(id)?.available()}
   subscribe(filter:Partial<Pick<Event,'id'|'type'|'token'>>,fn:(e:Event)=>void){
     const sub=(e:Event)=>{if(Object.entries(filter).every(([k,v])=>e[k as keyof Event]===v))fn(e)}
@@ -167,15 +191,19 @@ export class Pickup {
     if(this.move||this.ctx.controls.arbitration?.qa?.isolated)return []
     const local=this.index.near(v.feet)
     if(!local.length)return []
-    const pick=hit(v,local.filter(r=>this.local(r)))
-    if(!pick)return []
-    const {id,aim}=pick,r=this.sources.get(id)!,base=point(r.root.matrixWorld).setY(r.support.top)
-    const ground=r.support.kind==='ground'
-    if(range(base.y-v.feet.y,ground,Math.hypot(base.x-v.feet.x,base.z-v.feet.z))==='outside')return []
+    const here=local.filter(r=>this.local(r)),pick=hit(v,here)
+    if(pick)return this.offers(v,this.sources.get(pick.id)!,pick.aim)
+    if(v.touch||this.activity.read().hands||this.inventory.held(actor).some(u=>u.grip))return []
+    return here.flatMap(r=>r.beside?this.offers(v,r):[])
+  }
+  private offers(v:View,r:Source,aim?:V){
+    const {id}=r,base=point(r.root.matrixWorld).setY(r.support.top),ground=r.support.kind==='ground'
+    const {heading}=this.ctx.player,dx=v.feet.x-base.x,dz=v.feet.z-base.z,near=range(base.y-v.feet.y,ground,Math.hypot(dx,dz))
+    if(near==='outside'||!aim&&(near!=='reach'||dx*Math.sin(heading)+dz*Math.cos(heading)<0))return []
     // Only this matching operation may acknowledge the just-published hands.
     const service=this
-    return [action(id,'pickup',r.promptText,190,h=>this.begin(id,h),{intent:'pickup',context:{owner,target:id,hands:r.profile.minimum,get exchange(){return service.move?.r===r&&service.activity.read().action?.token===service.move.token&&service.activity.read().hands?.id===id}},
-      directOnly:true,generation:r.generation,revision:this.key(r),space:{aim,base,reach:1.6,allowance:ground?.65:1.65,radius:0}})]
+    return [action(id,'pickup',r.promptText,aim?190:60,h=>this.begin(id,h),{intent:'pickup',context:{owner,target:id,hands:r.profile.minimum,get exchange(){return service.move?.r===r&&service.activity.read().action?.token===service.move.token&&service.activity.read().hands?.id===id}},
+      directOnly:!!aim,generation:r.generation,revision:this.key(r),space:{aim:aim??bounds(r.profile,r.root.matrixWorld).getCenter(new V()),base,reach:1.6,allowance:ground?.65:1.65,radius:0}})]
   }
   private path(r:Source,source:M,goal:M){
     const {player:p,physics,camera}=this.ctx,a=point(source),shoulder=new V(p.x,p.y+1.374,p.z)
@@ -283,7 +311,7 @@ export class Pickup {
   release(token=this.move?.token){
     const m=this.move,p=this.ctx.player
     if(!m?.done||!m.finished||token!==m.token||!this.activity.can('drop',{owner}).allowed||!p.grounded)return false
-    const r=m.r,route=landing(this.ctx,r.profile,r.root.matrixWorld.clone(),r.blocked)
+    const r=m.r,route=landing(this.ctx,r.profile,r.root.matrixWorld.clone(),r.blocked,r.ground)
     if(!route){
       this.ctx.city.notify(fixed('connections.notice.move-to-a-clear-spot'))
       this.emit('refusal',r,'blocked drop');return false
@@ -345,17 +373,25 @@ export class Pickup {
     const carry=(offset:number)=>{
       const pose=transport(h,profile,'R',offset)
       pose.elements[13]+=lapRise(h,profile,pose)
+      if(m.offer)pose.premultiply(new M().setPosition(m.offer.to.clone().sub(this.handover(m,pose)).multiplyScalar(m.offer.k)))
       return pose
     }
     let goal=carry(m.offset)
     if(m.finished){
       let found=false
-      for(const i of new Set([m.offset,...Array.from({length:13},(_,i)=>i)])){
-        const candidate=carry(i),box=bounds(profile,candidate).expandByScalar(.004)
-        if(r.blocked(box)||obstructed(this.ctx,box)||patches.some(q=>!reachable(h,q.side,candidate.clone().multiply(q.local))))continue
-        goal=candidate;m.offset=i;found=true;break
+      const search=()=>{
+        for(const i of new Set([m.offset,...Array.from({length:13},(_,i)=>i)])){
+          const candidate=carry(i),box=bounds(profile,candidate).expandByScalar(.004)
+          if(r.blocked(box)||obstructed(this.ctx,box)||patches.some(q=>!reachable(h,q.side,candidate.clone().multiply(q.local))))continue
+          goal=candidate;m.offset=i;found=true;break
+        }
       }
-      if(!found&&this.release(m.token))return
+      search()
+      if(m.offer){
+        m.offer=undefined
+        if(!found){goal=carry(m.offset);search()}
+      }
+      if(!found&&!r.kept&&this.release(m.token))return
     }
     const world=track(m.source,goal,age,r.support.kind==='shelf')
     const targets=patches.map(q=>({...q,target:world.clone().multiply(q.local)}))

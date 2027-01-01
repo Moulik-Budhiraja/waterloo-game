@@ -473,6 +473,7 @@ export class Connections {
     }
   }
   groupMessages?:()=>undefined|(()=>void)
+  goodsChoices?:()=>Choice[]
   private picnicShown?:{page:string,stamp:string}
   private picnicStamp(detail:boolean){
     const s=this.state.data.picnic
@@ -526,6 +527,7 @@ export class Connections {
     const messages=this.groupMessages?.()
     if(messages)choices.push(choice(label('phone.home.groups'),messages))
     if(this.crowd.encounters.carrying!==undefined&&!c)choices.push(choice(label('phone.home.satchel'),()=>{this.close();this.drop()},{physical:true}))
+    if(!c)choices.push(...this.goodsChoices?.()??[])
     if(d.item&&!c&&!this.life.motion&&!this.life.reading&&!this.life.seat){
       if(this.life.product)choices.push(choice(ref('inventory.food.throw',{product:d.item.type}),()=>{this.close();this.throwItem()},{physical:true}))
       else if(this.allows('pickup','life',1)&&(!this.state.property||this.state.property.canUnpack())){

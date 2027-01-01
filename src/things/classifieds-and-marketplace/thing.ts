@@ -18,11 +18,13 @@ import {payments} from './payment.ts'
 import {controls} from './qa.ts'
 import {trips as travellers,type Guide,type Trips} from './trip.ts'
 import {classifiedsQA} from './registry.ts'
-import {example} from './supply.ts'
+import {example,supply} from './supply.ts'
+import {goods} from './goods.ts'
+import type {Pickup} from '../pick-up-and-hold/index.ts'
 export type {Classifieds} from './service.ts'
 const id='classifieds-and-marketplace'
 export default {
-  id:'classifieds-and-marketplace',version:1,requires:['inventory-and-ownership','phone-network-and-numbers','resident-model','game-clock','save-state','navigation','economy'],accepts,
+  id:'classifieds-and-marketplace',version:1,requires:['inventory-and-ownership','phone-network-and-numbers','resident-model','game-clock','save-state','navigation','economy','pick-up-and-hold'],accepts,
   setup(ctx){
     const {city,signal}=ctx,inv=ctx.get<Inventory>('inventory-and-ownership'),network=ctx.get<PhoneNetwork>('phone-network-and-numbers')
     const clock=ctx.get<GameClock>('game-clock'),store=ctx.get<SaveState>('save-state'),people=ctx.get<Residents>('resident-model')
@@ -35,10 +37,13 @@ export default {
     let reachable:((a:string)=>boolean)|undefined
     const online=(a:string)=>!offline.has(a)&&(reachable?.(a)??true)&&(a!=='player'||computer||network.status()?.reason==='connected')
     const pay=payments(inv,money,id=>store.snapshot(id,'status').status)
+    // A record that could not be read stays as it is, and test scenes place their own ads.
+    let daily=!qa&&(!!ctx.saved||status==='empty')
     let service:Classifieds,trips:Trips
     const town=arrange(ctx,people,network,clock,inv,pay,()=>trips,()=>service?.deals()??[])
     const available=(a:string,b:string)=>network.available(a,b)&&town.able(a)&&town.able(b)
     service=market(accepts(ctx.saved)?ctx.saved:undefined,network,{trade:town.trade,
+      round:{on:()=>daily,next:supply(inv,clock,people,a=>available(a,'player'))},
       usable:(s,t)=>eligible(s,inv,t)&&available(s.author,s.author),
       online,available,free:(a)=>!busy.has(a)&&(time!==undefined||!people.current(a)?.activity),
       working(t){
@@ -71,7 +76,8 @@ export default {
     })
     ctx.onCleanup(trips.stop)
     const mine=(x:Deal)=>x.seller==='player'||x.buyer==='player'
-    const hands=exchange(ctx,service,trips,pay,inv,now)
+    const own=goods(ctx,inv,ctx.get<Pickup>('pick-up-and-hold'),()=>Math.floor(now()/minute))
+    const hands=exchange(ctx,service,trips,pay,inv,now,own)
     ctx.onCleanup(inv.subscribe({},refresh))
     ctx.onCleanup(network.subscribe('player',(e:{type:string})=>{if(e.type!=='usageChanged')refresh()}))
     ctx.onCleanup(network.watch(refresh))
@@ -117,7 +123,7 @@ export default {
           /^(desk|chair|stool|folding stool|table)$/.test(item)?'furniture':null
         if(!kind)continue
         // Something sold and bought back needs a new version of its old entry.
-        const id='held/'+u.id,s:Source={id,subject:u.id,author:'player',city:'Waterloo',area:'University of Waterloo',kind,
+        const id='held/'+u.id,s:Source={id,subject:u.id,storage:u.id,author:'player',city:'Waterloo',area:'University of Waterloo',kind,
           revision:(sources.find(s=>s.id===id)?.revision??0)+1,active:true,inferred:true,until:Number.MAX_SAFE_INTEGER,facts:{},title:u.def.kind,
           description:(u.def.condition??'Used')+'. Campus pickup.',price:kind==='book'?30:kind==='bike'?100:20}
         if(eligible(s,inv,now()))service.registerSource(s)
@@ -162,6 +168,8 @@ export default {
           refresh()
         },
         setClient(device:'Phone'|'Computer'){computer=device==='Computer';city.devices.use(device)},
+        /** Residents place their own ads from now on. */
+        daily(on:boolean){daily=on;refresh()},
         setClock(t:number){time=t},advanceTo(t:number){if(t>=now()){time=t;refresh()}},
         /** While on, no change reaches the save. This also works from inside a handover. */
         denyWrite(on:boolean){denied=on;if(!on)ctx.checkpoint()},eventLog:()=>structuredClone(logs),
@@ -169,12 +177,6 @@ export default {
         interrupt:entry.leave,connect}
       classifiedsQA.set(city,api)
       ctx.onCleanup(()=>classifiedsQA.delete(city))
-    }else if(!ctx.saved&&status==='empty'){
-      const candidates=sellers()
-      for(const [i,k] of (['furniture','bike','sublet','roommate','pet','job','book'] as const).entries()){
-        const a=k==='book'?'p0003':candidates[i]
-        if(a&&network.available(a,'player'))seedSource(k,a)
-      }
     }
     city.classifieds=entry
     ctx.onCleanup(()=>{entry.leave();if(city.classifieds===entry)delete city.classifieds
@@ -194,6 +196,7 @@ export default {
         const deals=service.deals()
         if(deals!==listed){listed=deals;town.publish(service.save())}
         trips.update(deals,now(),frame.dt)
+        own.update()
       }}
   }
 } satisfies Thing

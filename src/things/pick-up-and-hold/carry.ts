@@ -3,7 +3,7 @@ import {local} from '../../geo.ts'
 import type {Context} from '../feature-modules/index.ts'
 import type {Inventory} from '../inventory-and-ownership/index.ts'
 import {satchelPair} from '../held-props-and-grips/families.ts'
-import {bounds,point,both,defaults,type Point,type Profile} from '../held-props-and-grips/profiles.ts'
+import {bounds,point,rotation,both,defaults,type Point,type Profile} from '../held-props-and-grips/profiles.ts'
 
 // For providers with verified rectangular side faces or the two existing
 // satchel webbing sections. Packed Inventory dimensions remain independent.
@@ -28,12 +28,23 @@ export function obstructed(ctx:Context,box:Box3){
   const centre=box.getCenter(new V()),size=box.getSize(new V())
   return ctx.physics.blocked(centre.x,box.min.y,centre.z,Math.hypot(size.x,size.z)/2,size.y,'arm')
 }
-export function landing(ctx:Context,p:Profile,start:M,blocked:(box:Box3)=>boolean){
-  const {player,physics}=ctx
-  for(const offset of [0,Math.PI/2,-Math.PI/2,Math.PI]){
-    const [x,z]=local(player.x,player.z,player.heading+offset,-.48,-.32)
+export type Ground=(x:number,z:number,y:number,r:number)=>boolean
+export function landing(ctx:Context,p:Profile,start:M,blocked:(box:Box3)=>boolean,ground?:Ground){
+  const {player,physics}=ctx,shape=bounds(p,new M()),size=shape.getSize(new V()),turn=rotation(start).invert()
+  const room=(x:number,z:number)=>{
+    const v=new V(player.x-x,0,player.z-z).applyQuaternion(turn)
+    return Math.hypot(Math.max(0,shape.min.x-v.x,v.x-shape.max.x),Math.max(0,shape.min.z-v.z,v.z-shape.max.z))
+  }
+  // The first and third of a bag's four places are the two in front, where the player can take it up again at once.
+  const side=ground?-Math.PI/2:Math.PI/2
+  for(const offset of [0,side,-side,Math.PI]){
+    const at=(k:number)=>local(player.x,player.z,player.heading+offset,-.48*k,-.32*k)
+    let k=1,[x,z]=at(k)
+    // Something as long as a bike goes farther out, clear of the player's own feet and still within reach.
+    while(ground&&k<1.55&&room(x,z)<.26)[x,z]=at(k+=.05)
     const y=physics.height(x,z)
-    if(!Number.isFinite(y)||physics.wet(x,z)||Math.abs(player.y-y)>.21||physics.blocked(x,player.y+.08,z,.26,.38))continue
+    if(!Number.isFinite(y)||physics.wet(x,z)||Math.abs(player.y-y)>.21||physics.blocked(x,player.y+.08,z,.26,.38)||
+      ground?.(x,z,y,Math.hypot(size.x,size.z)/2)===false)continue
     const end=start.clone().setPosition(x,y,z)
     end.elements[13]+=y-bounds(p,end).min.y+(p.mode==='bag'?.009:0)
     const from=point(start),to=point(end)

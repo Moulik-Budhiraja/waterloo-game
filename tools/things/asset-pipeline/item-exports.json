@@ -6,6 +6,7 @@
   "beds-and-bedroom-furniture/beds.py": {"standard":"bunk captain-raised captain chest child crib day-raised day double-raised double dresser floor high king-raised king loft low mirror queen-raised queen shelf short-raised short single-raised single stand vanity wardrobe wide-raised wide"},
   "beds-and-bedroom-furniture/folds.py": {"single":"garment"},
   "checkout-counters-and-tills/build.py": {"single":"accessories"},
+  "classifieds-and-marketplace/goods.py": {"single":"goods"},
   "crafting-interface/outlines.py": {"single":"01 02 03 04"},
   "crafting-interface/tools.py": {"single":"implements"},
   "desks-and-office-chairs-home/models.py": {"single":"compact full gaming kitchen left lift racer right secretary task"},
