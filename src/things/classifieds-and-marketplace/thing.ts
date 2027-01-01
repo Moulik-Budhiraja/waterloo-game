@@ -72,8 +72,6 @@ export default {
     ctx.onCleanup(trips.stop)
     const mine=(x:Deal)=>x.seller==='player'||x.buyer==='player'
     const hands=exchange(ctx,service,trips,pay,inv,now)
-    // Goods a resident was still holding when a sale ended with the game closed.
-    for(const x of service.save().deals??[])if(!live(x))town.stow(service.save(),x.id,now())
     ctx.onCleanup(inv.subscribe({},refresh))
     ctx.onCleanup(network.subscribe('player',(e:{type:string})=>{if(e.type!=='usageChanged')refresh()}))
     ctx.onCleanup(network.watch(refresh))
@@ -191,6 +189,8 @@ export default {
       update(frame){
         // A payment that outlived its history shows up on the first look after loading.
         if(!listed||service.due()<=now())refresh()
+        // Goods a resident was still holding when a sale ended with the game closed.
+        if(!listed)for(const x of service.save().deals??[])if(!live(x))town.stow(service.save(),x.id,now())
         const deals=service.deals()
         if(deals!==listed){listed=deals;town.publish(service.save())}
         trips.update(deals,now(),frame.dt)

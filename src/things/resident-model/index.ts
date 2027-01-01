@@ -372,9 +372,11 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
   }
   // The one number somebody goes out under. The city remembers people by it, so
   // whoever has no place of their own in the crowd is given one that is saved.
+  // A walking group's or a court's number lasts only until the game closes.
+  const staff=(n:number)=>n>=9_000_000_000&&n<9_100_000_000
   function outing(id:string){
     check(!stopped&&human(id))
-    for(const [n,owner] of aliases)if(owner===id&&typeof n==='number')return n
+    for(const [n,owner] of aliases)if(owner===id&&typeof n==='number'&&(state.links?.[key('city',n)]===id||staff(n)))return n
     let n=86000000+seed(id)%1000000
     while(aliases.has(n)||human(key('city',n)))n++
     aliases.set(n,id);(state.links??={})[key('city',n)]=id

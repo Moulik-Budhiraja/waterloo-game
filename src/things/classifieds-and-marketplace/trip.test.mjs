@@ -96,6 +96,21 @@ test('someone with a place of their own in the crowd keeps that number',async()=
   assert.equal(await o.go(o.deal('p0054')),9000000054)
   assert.equal(people.save().links,undefined)
 })
+// Walking groups and courts number people afresh each time the game runs, so the city must never remember anyone by those.
+for(const [kind,n] of [['walking group',82638418],['court',9200000003]])
+  test('someone a '+kind+' has numbered goes out under a saved number of their own',async()=>{
+    let saved
+    const seen=new Set()
+    for(let i=0;i<3;i++){
+      const people=createResidents(1023,town,saved&&structuredClone(saved))
+      people.alias(n+i,nora)
+      const o=outing(people),out=await o.go(o.deal(nora))
+      seen.add(out);saved=people.save()
+      assert.ok(accepts(saved));assert.notEqual(out,n+i)
+      assert.equal(createResidents(1023,town,structuredClone(saved)).resolve('city',out),nora)
+    }
+    assert.equal(seen.size,1)
+  })
 test('someone in a fight under their number waits instead of taking another',async()=>{
   const people=createResidents(1023,town),o=outing(people),x=o.deal(nora)
   const n=await o.go(x)
