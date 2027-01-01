@@ -1,11 +1,12 @@
 import {type Reference,ref} from './things/localized-text-system/index.ts'
 import {type Choice,label as words,choice as option,verbatim} from './things/localized-text-system/city.ts'
 import {fixed} from './things/localized-text-system/screen.ts'
+import {needsHouseholdReload} from './local-progress.ts'
 import type {Connections} from './connections.ts'
 import type {ActionPoint,Activity} from './actions.ts'
 import {firstName} from './city-state.ts'
 import {calendarBook,officesClosed} from './things/game-clock/calendar.ts'
-import {establishedAttendance} from './shifts.ts'
+import {signedIn} from './shifts.ts'
 
 type Cause='Fall'|'Slip'|'Injury'
 export type Episode={
@@ -138,10 +139,14 @@ export class Recovery{
     }
   }
   finish(){
-    delete this.city.state.data.health
+    const c=this.city
+    delete c.state.data.health
     this.turns=[];this.limit()
-    this.city.state.record(ref('city.dialog.original',{value:verbatim('Care complete')}))
-    this.city.close();this.city.notify(ref('city.dialog.original',{value:verbatim('Care complete')}))
+    // The rest can end before the wound has healed, and Recovery still offers to treat it.
+    const hurt=c.damage?.needsCare
+    c.state.record(hurt?words('recovery.notice.rest-complete-not-healed'):ref('city.dialog.original',{value:verbatim('Care complete')}))
+    c.close()
+    c.notify(hurt?words('recovery.notice.rest-complete-not-healed'):ref('city.dialog.original',{value:verbatim('Care complete')}))
   }
   private syncAppointment(h:Episode,now:number){
     if(now>h.latest){h.latest=now;this.city.state.save()}
@@ -153,7 +158,7 @@ export class Recovery{
   }
   private refresh(){
     const panel=this.city.panel
-    const focused=panel.querySelector<HTMLButtonElement>('button:focus')
+    const focused=panel?.querySelector<HTMLButtonElement>('button:focus')
     this.page()
     if(focused&&this.city.open&&panel.dataset.page===recoveryPage)
       [...panel.querySelectorAll('button')].find(b=>b.dataset.control===focused.dataset.control)?.focus({preventScroll:true})
@@ -198,32 +203,48 @@ export class Recovery{
   page(){
     const c=this.city
     if(c.out||c.state.data.custody||c.drive.car||c.otherDuty()){c.close();return}
-    if(!this.current&&c.damage?.needsCare){
-      c.state.data.health={cause:'Injury',rest:0,walk:0,latest:this.now}
+    const past=this.current,body=c.damage?.readBody()
+    // A visit raises the care of every wound it treats, and a new hit sets it back.
+    // A finished visit therefore covers the body only while treated wounds are all it has.
+    const covered=past&&(!past.seen||!!body?.wounds.length&&body.wounds.every(w=>w.care===4))
+    if(!covered&&c.damage?.needsCare){
+      c.state.data.health={cause:'Injury',rest:0,walk:0,latest:Math.max(this.now,past?.latest??0)}
       c.state.save()
     }
     const h=this.current
     if(!h){c.close();return}
-    const revision=c.damage?.readBody()?.revision
+    // Healing changes the body's revision every minute. Only a new hit changes this.
+    const hit=body?.last?.event
     const day=c.workDay(),m=Math.floor(c.clock()),now=this.now
     const shown={episode:h,minute:now},slot=h.slot,ticket=h.ticket
     const choices:Choice[]=[]
     const add=(field:Reference,fn:()=>void)=>choices.push(option(field,()=>{
       if(this.shown!==shown||c.panel&&(!c.open||c.panel.dataset.page!==recoveryPage))return
-      if(c.activity&&!c.allows('use','recovery')||h!==this.current||c.otherDuty()||c.out||c.state.data.custody){c.close();return}
+      const attend=field.key==='recovery.button.attend-appointment-10-min'
+      if(c.activity&&!c.allows('use','recovery')||h!==this.current||c.otherDuty()||c.out||c.state.data.custody){
+        c.close()
+        if(attend)c.notify(words('recovery.notice.appointment-not-completed'))
+        return
+      }
       const current=this.now
-      // A click can beat the next restore. Only cancellation of the same live booking is time-independent.
-      const cancel=field.key==='recovery.button.cancel-appointment'
-      if(slot!==h.slot||ticket!==h.ticket||(cancel?slot===undefined||h.seen||current<h.latest||current>slot+10:now!==current)){
+      // A click can beat the next restore. Only cancelling or attending the same live booking is time-independent.
+      const booked=attend||field.key==='recovery.button.cancel-appointment'
+      if(slot!==h.slot||ticket!==h.ticket||(booked?slot===undefined||h.seen||current<h.latest||current>slot+10:now!==current)){
         this.syncAppointment(h,current)
+        // The clock drops a lapsed booking itself, before Recovery can say so.
+        if(attend&&h.slot===undefined){
+          c.close();c.notify(words('recovery.notice.appointment-missed-rebook-from-recovery'))
+          return
+        }
         this.refresh()
         return
       }
       fn()
     }))
     const advance=(minutes:number)=>{
-      if(c.waitUntil){if(!c.waitUntil(now+minutes,'clinic'))return false}
-      else c.setMinute(m+minutes)
+      const from=this.now
+      if(c.waitUntil){if(!c.waitUntil(from+minutes,'clinic'))return false}
+      else c.setMinute(from%1440+minutes)
       h.latest=Math.max(h.latest,this.now)
       c.state.save()
       return true
@@ -234,7 +255,7 @@ export class Recovery{
     const lines=[ref('recovery.line.cause-time',{cause:verbatim(h.cause),time:verbatim(time(m))})]
     if(h.helper!==undefined&&c.crowd.hold===h.helper)lines.push(ref('recovery.line.name-is-staying-with-you',{name:verbatim(firstName(h.helper))}))
     if(c.state.data.employment?.phase==='booked'){
-      lines.push(establishedAttendance(c.state.data.employment)?fixed('recovery.line.resume-biryani-shift'):
+      lines.push(signedIn(c.state.data.employment)?fixed('recovery.line.resume-biryani-shift'):
         fixed('recovery.line.biryani-shift-sign-in-before-14-15'))
       if(!offline)add(fixed('recovery.button.shifts'),()=>c.shifts())
     }
@@ -261,13 +282,17 @@ export class Recovery{
         const until=m<854&&call>day*1440+854&&c.state.data.employment?.phase==='booked'?day*1440+854:call
         add(ref('recovery.button.wait-until-time',{time:verbatim(time(until))}),()=>{if(atClinic())advance(until-now);c.close()})
       }else add(fixed('recovery.button.attend-appointment-10-min'),()=>{
-        if(atClinic()&&!h.seen&&h.slot===slot&&revision===c.damage?.readBody()?.revision){
-          // Keep the booking in the clock's transaction as it crosses the no-show deadline.
-          h.seen=true
-          if(!advance(10)){delete h.seen;c.state.save();c.close();return}
-          c.damage?.complete('professional','clinic/'+slot+'/'+h.ticket)
-          c.state.record(words('recovery.history.attended-health-services'))
+        if(!atClinic()||hit!==c.damage?.readBody()?.last?.event){this.page();return}
+        // Keep the booking in the clock's transaction as it crosses the no-show deadline.
+        h.seen=true
+        if(!advance(10)){
+          delete h.seen;c.state.save();c.close()
+          // The clock has already said when another tab stops it.
+          if(!needsHouseholdReload.has(c))c.notify(words('recovery.notice.appointment-not-completed'))
+          return
         }
+        c.damage?.complete('professional','clinic/'+slot+'/'+h.ticket)
+        c.state.record(words('recovery.history.attended-health-services'))
         c.close()
       })
     }
@@ -284,7 +309,9 @@ export class Recovery{
     }
     if(now>=h.latest&&c.p.grounded&&!c.p.swimming&&!c.life.motion){
       const rest=h.lightAt===undefined?10:30
-      if(m+rest<1440)add(ref('recovery.button.rest-count-min',{count:rest}),()=>{
+      // The game clock carries a wait into the next day. Setting the minute alone can't.
+      const fits=(minutes:number)=>!!c.waitUntil||m+minutes<1440
+      if(fits(rest))add(ref('recovery.button.rest-count-min',{count:rest}),()=>{
         if(!advance(rest)){c.close();return}
         c.damage?.complete('rest','rest/'+now,rest)
         if(h.lightAt===undefined&&(h.rest+=rest)>=30)h.lightAt=this.now
@@ -292,7 +319,7 @@ export class Recovery{
         c.notify(h.lightAt===undefined?ref('recovery.hint.rested-value-min-left',{value:verbatim(30-h.rest)}):
           words('recovery.notice.light-activity-walk-10-m'))
       })
-      if(!offline&&!h.home&&m+15<1440&&!c.life.seat)add(fixed('recovery.button.ask-for-a-ride-to-mkv-15-min'),async()=>{
+      if(!offline&&!h.home&&fits(15)&&!c.life.seat)add(fixed('recovery.button.ask-for-a-ride-to-mkv-15-min'),async()=>{
         c.close()
         if(!await this.ride().catch(()=>false)||this.current!==h){c.notify(words('recovery.notice.ride-unavailable-rest-here-or-try-again'));return}
         h.home=true
