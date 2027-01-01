@@ -129,6 +129,11 @@ export function advance(s:State,dt:number,dist:number[],forward:boolean,near:boo
   s.release=Math.max(0,s.release-dt)
   if(s.release>0)return
  }
+ // A cancelled exchange draws both arms back before anyone moves on.
+ if(s.phase==='waiting'&&s.reach>0){
+  s.reach=Math.max(0,s.reach-2*dt)
+  if(s.reach>0)return
+ }
  if(s.phase==='taking'||s.phase==='finishing'||s.phase==='pending'){
   const target=s.phase==='taking'?0:meeting(s.t,far)
   const next=Math.min(target,s.mina+dt)
