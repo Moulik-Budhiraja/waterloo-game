@@ -24,11 +24,16 @@ export class Driving {
   speed=0
   braking=false
   demand=0
+  // When the accelerator was last down, and when another car last hit this one as it stood still.
+  pressed=-1
+  shoved?:number
   distance=0
   get brakeBeforeExit(){return this.exitSpeed>.55+1e-9}
   get exitSpeed(){
     return Math.max(Math.abs(this.speed),this.car&&this.phys.bodies?.cars?.speed(this.car)||0)
   }
+  // Whoever ran into a standing car moved it, until its driver pulls away or has had time to brake.
+  pushed(t:number){return this.shoved!==undefined&&this.shoved>this.pressed&&t-this.shoved<3}
   private rotation=new Euler()
   private zoom=0
   map:Grid<Car>
@@ -143,6 +148,7 @@ export class Driving {
     if(this.powered&&!this.powered(c)&&input.forward*this.speed>=0)input={...input,forward:0}
     if(input.jump)this.braking=true
     this.demand=this.braking||input.forward*this.speed<0?0:clamp(input.forward,-1,1)
+    if(this.demand)this.pressed=p.elapsed
     if(phys.bodies?.cars?.control(c,input)){
       const right=clamp(input.right,-1,1)
       if(right!==driverInput.get(c)){

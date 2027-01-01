@@ -245,7 +245,7 @@ export class Response {
       c.grounds=this.report(c,u,'assault',p);c.severity=3
       this.last={x:p.x,z:p.z};this.change(c,'follow')
     }else if(act==='take'){
-      this.transfer(c,this.player)
+      if(this.transfer(c,this.player)===false)return 'full'
     }else if(act==='ask'){
       c.asked=true
     }else if(act==='offer'){

@@ -55,7 +55,7 @@ export function adapters(s:Inventory,minute:()=>number,resolve=(ns:string,n:stri
     const {project,commit,id}=provider(s,'response',minute),changes:Change[]=[]
     const who=(n:string)=>n===player?n:resolve('response',n)
     const owner=who(c.owner.id),actor=who(to.id),unit=id(c.bag),old=s.get(unit)
-    const place=actor===player&&s.held(player).some(v=>v.grip&&v.id!==unit)?{actor,slot:'left'}:hand(actor),caseId=key('station',c.index)
+    const place=actor===player&&s.held(player).some(v=>v.grip&&v.id!==unit&&'slot' in v.place&&v.place.slot==='right')?{actor,slot:'left'}:hand(actor),caseId=key('station',c.index)
     if(!old)project(changes,c.bag,owner,profiles.satchel,hand(owner))
     if((old?.sealedBy?resolve('response','unit'):old?.holder??owner)!==actor){
       if(to.id==='unit')changes.push({kind:'seize',id:unit,case:caseId,place})

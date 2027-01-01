@@ -587,6 +587,7 @@ async function start(){
         return [actionOffer(String(c.index),q.act,q.text??q.label,resume?240:210,()=>{
           const result=response.act(p,c)
           if(result==='push'||result==='repeat'){life.motion='push';life.started=p.elapsed}
+          if(result==='full')city.notify(words('shifts.response.finish-other-duties-and-free-your-hands-first'))
         },resume?{intent:'review',context:{owner:'custody'}}:{space:space({...c.owner,y:phys.height(c.owner.x,c.owner.z)},3.3,2,1.34)})]
       })
     },

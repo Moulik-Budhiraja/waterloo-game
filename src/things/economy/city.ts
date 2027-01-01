@@ -79,7 +79,11 @@ export function batch(l:Ledger,instant:number){
   function issue(event:string,cents:number){
     if(cents)business('Restitution',{type:'issue',value:{event,debtor:cash,creditor:court,due:instant,city:'Waterloo',charge:{cents}}})
   }
-  return {rows,issue,transfer,ensure,rental(due:number){
+  return {rows,issue,transfer,ensure,cancel(event:string){
+    // Reducing a bill by more than is left on it would pay the rest back.
+    for(const bill of debts(l))if(bill.event===event)
+      business('Restitution',{type:'adjust',value:{invoice:bill.id,decision:'reduce',cents:bill.remaining}})
+  },rental(due:number){
     const creditor=account('rental','till','cycles'),paid=Math.min(due,number(l,cash))
     transfer('Cycle rental',[[cash,-paid],[creditor,paid]])
     if(paid<due)business('Unpaid cycle rental',{type:'issue',value:{event:'rental/'+l.sequence,
@@ -149,6 +153,7 @@ export function adapter(city:CityState,read:()=>Ledger,commit:(fn:(draft:Draft)=
       return commit(b=>b.transfer('Device sale',[[external('buyer/'+buyer),-cents],[external('seller/'+seller),cents]],event))
     },
     issue:(event:string,n:number)=>commit(b=>b.issue(event,n)),
+    cancel:(event:string)=>debts(read()).some(b=>b.event===event)&&commit(b=>b.cancel(event)),
     repay:()=>commit(b=>b.repay()),
     fare(r:Rider,event:string,cost:number){
       if(charged(event))return false

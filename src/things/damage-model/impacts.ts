@@ -110,7 +110,8 @@ export function impacts(ctx:Context,solver:PhysicsService,model:DamageModel){
         if(handles[i].owner==='animals')
           hit.impact.down=offered(hit.impact.speed,weights[i],1/weights[1-i],other.owner==='throws'?.05:.1)>=3.2
         if(target.resident&&other.owner==='cars'&&!parties[1-i]){
-          const mine=e.instigator===player||city.drive.car&&solver.cars?.handle(city.drive.car)===other
+          const mine=e.instigator===player||city.drive.car&&solver.cars?.handle(city.drive.car)===other&&
+            !city.drive.pushed(ctx.player.elapsed)
           const v=hit.impact.speed
           victim=target.key
           crash=resolved=>city.collision(target.resident!,v*hit.normal[0],v*hit.normal[2],hit,actor,!!mine,resolved)

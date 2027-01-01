@@ -1056,7 +1056,7 @@ export class Connections {
   }
   taken(b:{id:number,witnesses?:number[]}){
     this.state.residents?.line(b.id,'bag-taken')
-    this.state.incident('Bag taken',18,b.witnesses??this.perception?.prepare('bag',this.satchels.move?.source,undefined,b.id)()??this.witnesses(b.id))
+    this.state.incident('Bag taken',18,b.witnesses??this.perception?.prepare('bag',this.satchels.move?.source,undefined,b.id)()??this.witnesses(b.id),undefined,b.id)
     this.notify(ref('connections.hint.name-s-satchel-t-to-drop',{name:verbatim(firstName(b.id))}))
   }
   drop(){
@@ -1076,7 +1076,7 @@ export class Connections {
     // The damage listener below it has the complete two-sided contact.
     const solver=this.crowd.phys?.bodies
     if(this.damage&&solver?.notifying&&!solved)return true
-    const alreadyDown=this.crowd.encounters.active.get(r.id)?.mode==='down'
+    const before=this.crowd.encounters.active.get(r.id),alreadyDown=before?.mode==='down',dead=before?.fatal
     const evidence=this.perception?.prepare('crash',r)
     const e=this.crowd.encounters,f=e.vehicleHit(r,this.p.elapsed,vx,vz,this.drive?.car?this.drive.profile?.mass:undefined,solved,actor,resolved)
     if(!f)return false
@@ -1088,7 +1088,13 @@ export class Connections {
       f.crash=undefined
       this.damage?.holdPhysical(e.register(r.id))
     }
-    if(responsible)this.state.incident(f.fatal?'Fatal collision':'Vehicle collision',f.fatal?160:45,evidence?.()??this.witnesses(r.id),r.id)
+    if(responsible){
+      // A rolling car can touch somebody again seconds after it knocked them down. That is still
+      // one crash, unless it kills them or the driver was on the accelerator 3 s after the last touch.
+      if(f.fatal?!dead:f.struck===undefined||this.drive.pressed-f.struck>=3)
+        this.state.incident(f.fatal?'Fatal collision':'Vehicle collision',f.fatal?160:45,evidence?.()??this.witnesses(r.id),r.id)
+      f.struck=this.p.elapsed
+    }
     if(alreadyDown)return true
     collisionAid(this,r,f)
     if(!this.impact?.(r,'collision/'+f.impact)&&f.mode==='down'&&carries(r,e)&&e.carrying!==r.id&&e.drop(r.id,r,r.a,this.crowd.phys)){
@@ -1208,6 +1214,7 @@ export class Connections {
     }
     if(result?.returned){
       this.state.residents?.line(result.id,'bag-returned')
+      this.state.bagReturned(result.id)
       const message=ref('connections.event.returned',{name:literal(firstName(result.id))})
       this.state.record(message)
       this.notify(message)
@@ -1335,7 +1342,8 @@ export class Connections {
         if(time>8){
           this.tracking.delete(r.id);crowd.flee.set(r.id,p.elapsed+14)
           if(cue&&!cue.known)continue
-          this.state.remember(r.id).trust=-1;this.state.residents?.line(r.id,'warning');this.state.save()
+          const memory=this.state.remember(r.id)
+          memory.trust=Math.min(-1,memory.trust);this.state.residents?.line(r.id,'warning');this.state.save()
           this.notify(ref('connections.hint.name-please-stop-following-me',{name:verbatim(firstName(r.id))}))
         }
       }else this.tracking.delete(r.id)

@@ -303,13 +303,13 @@ export class CityState {
     if(payoutRefused)onPayoutRefused?.()
     return delivered
   }
-  incident(description:string,fine:number,witnesses:number[],victim?:number){
+  incident(description:string,fine:number,witnesses:number[],victim?:number,bag?:number){
     const d=this.data
     witnesses=[...new Set(witnesses)].filter(id=>id!==victim)
     const receipts=d.incidents??=[]
     receipts.push({
         id:'city/'+Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),description,fine:witnesses.length?fine:0,witnesses,
-        ...(victim===undefined?{}:{victim})})
+        ...(victim===undefined?{}:{victim}),...(bag===undefined?{}:{bag})})
     if(victim!==undefined){
       const target=this.remember(victim)
       target.trust=Math.min(-2,target.trust-2);target.hits++
@@ -317,10 +317,26 @@ export class CityState {
     for(const id of witnesses)this.remember(id).trust=Math.min(-1,this.remember(id).trust-1)
     if(witnesses.length){
       d.reports++
-      if(this.money)this.money.issue(receipts.at(-1)!.id,Math.round(fine*100))
-      else d.owed+=fine
+      if(!this.money)d.owed+=fine
+      // Paying is what clears a report, so one without its fine would stay for good.
+      else if(!this.money.issue(receipts.at(-1)!.id,Math.round(fine*100)))d.reports--
       this.record(ref('city-state.event.description-reported-by-name',{description:verbatim(description),name:verbatim(firstName(witnesses[0]))}))
     }else this.record(ref('city-state.event.description-no-witnesses',{description:verbatim(description)}))
+  }
+  // Giving a bag back settles the taking, as far as the fine is still unpaid.
+  // If the player ever struck its owner, that was a robbery and the fine stands.
+  bagReturned(owner:number){
+    const d=this.data,receipts:(IncidentReceipt&{bag?:number})[]=d.incidents??[]
+    const robbed=receipts.some(r=>r.victim===owner&&r.description==='Assault')
+    for(const r of receipts)if(r.bag===owner){
+      delete r.bag
+      if(robbed||!this.money)continue
+      // The wallet keeps a copy of the city with each entry, so the count goes first.
+      const reports=d.reports
+      d.reports=Math.max(0,reports-1)
+      if(!this.money.cancel(r.id))d.reports=reports
+      else if(!d.owed)d.reports=0
+    }
   }
   repay(){
     const d=this.data,paid=Math.min(d.cash,d.owed)

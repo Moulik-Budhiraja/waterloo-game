@@ -109,7 +109,12 @@ export function install(ctx:Context,s:Inventory,r:Residents){
     for(const c of station.cases){
       const saved=s.get(itemId('response',c.bag,1))
       if(!saved)api.response(c)
-      else if(saved.holder==='player')station.transfer(c,station.player)
+      else if(saved.holder==='player'){
+        station.transfer(c,station.player)
+        // Only custody saves a case. Without one nobody is looking for the player,
+        // but the owner still has to be able to take the bag back.
+        if(c.state==='quiet')c.state='closed'
+      }
       else if(saved.sealedBy)station.transfer(c,station.officer)
     }
     station.property=api.response

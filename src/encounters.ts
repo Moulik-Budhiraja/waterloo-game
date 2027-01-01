@@ -23,7 +23,9 @@ export type Reaction=Point&{
   id:number,a:number,home:Point,route?:Resident['route'],mode:'fight'|'run'|'down'|'return',
   phase:number,speed:number,impact:number,until:number,hits:number,counter:number,swung:boolean,dog:boolean,
   // Fixed at the first blow, so a change of character waits for the next encounter.
-  temper?:number,hot?:boolean
+  temper?:number,hot?:boolean,
+  // When the player's car last touched them.
+  struck?:number
 }
 export type Bag=Point&{id:number,angle:number}
 export function carries(r:Resident,encounters?:Encounters){
