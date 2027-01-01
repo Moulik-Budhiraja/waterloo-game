@@ -6,8 +6,8 @@ import {station} from './reach-spots.mjs'
 import {where} from './world.mjs'
 
 const usual=[[-.2,.45],[0,.45],[.2,.45],[-.2,.6]]
-function at(key,label,check){
-  const s=station({l:where(key),level:1})
+function at(key,label,check,level=1){
+  const s=station({l:where(key),level})
   try{
     const item=s.list.find(q=>q.label===label)
     assert(item,label)
@@ -69,4 +69,19 @@ test('a card tap counts at every point of a breath',()=>{
     }
     assert.ok(taps>=12,taps+' taps')
   }finally{s.close()}
+})
+
+test('a fountain press counts at every point of a breath, with the arm almost folded',()=>{
+  at('HS','Fill water bottle',(s,item)=>{
+    for(let i=0;i<8;i++){
+      s.player.elapsed+=.37
+      assert(s.stand(item,-.2,.6)&&s.prompted(item)&&s.press(item),[i,...s.events].join(' '))
+    }
+  })
+})
+
+test('the ground outside does not stop a hand in a room below it',()=>{
+  at('E2','Coutts passage',(s,item)=>{
+    for(const [u,v] of [[-.4,.45],[-.4,.6]])assert(s.stand(item,u,v)&&s.prompted(item)&&s.press(item),[u,v,...s.events].join(' '))
+  },0)
 })
