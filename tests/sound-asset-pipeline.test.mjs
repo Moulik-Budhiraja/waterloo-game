@@ -9,7 +9,7 @@ import {SoundAssets} from '../src/things/sound-asset-pipeline/index.ts'
 import thing from '../src/things/sound-asset-pipeline/thing.ts'
 import {compile} from '../tools/things/sound-asset-pipeline/catalogue.mjs'
 import {migration,core} from '../tools/things/sound-asset-pipeline/migration.mjs'
-import {production} from '../tools/things/sound-asset-pipeline/production.mjs'
+import {judged,production} from '../tools/things/sound-asset-pipeline/production.mjs'
 import {audit,folder,pack,verify,inventory,sources} from '../tools/things/sound-asset-pipeline/pack.mjs'
 import {exercise} from '../tools/things/sound-asset-pipeline/qa.mjs'
 import {epoch,fixture,seal,signal} from '../tools/things/sound-asset-pipeline/fixture.mjs'
@@ -85,6 +85,17 @@ test('a reviewed recording plays beside the five pending ones, with its own cred
   assert.throws(()=>build(changed),/pse-drill-press.*reviewed delivery/)
   files.delete(press)
   assert.throws(()=>compile(migration(),files),/Production promotion refused/)
+})
+
+test('a fixed clock judges the shipped bank on the day of its latest review, never earlier',()=>{
+  const latest=Date.parse(production().catalogue.sources.map(s=>s.reviewed??'').sort().at(-1))
+  assert(epoch<latest)
+  assert.throws(()=>audit('public',{now:epoch}),/review/)
+  assert.equal(judged(epoch),latest)
+  assert.equal(audit('public',{now:judged(epoch)}).blocked.length,5)
+  // A later clock, or today's, is left alone.
+  assert.equal(judged(latest+1),latest+1)
+  assert.equal(judged(undefined),undefined)
 })
 
 for(const version of ['CC-BY-4.0','CC-BY-3.0'])test('independent rejection, repair and UTC expiry '+version,async()=>{

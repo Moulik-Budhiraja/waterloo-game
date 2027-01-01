@@ -1,6 +1,7 @@
 import {materials,type Product} from '../crafting-system/catalogue.ts'
 import {smoothWeight as ease} from '../character-animation/layers.ts'
 import {base,both,type Profile} from '../held-props-and-grips/profiles.ts'
+import {officesClosed,type Civil} from '../game-clock/calendar.ts'
 
 export const id='waterloo/pse/1/1401c/press',owner='metalworking-station',kind='hanger-plate'
 export const tools=[{id:id+'/quill',capability:'drilling',level:2,powered:true,maxLength:1000,materials:['steel','spring-steel']}]
@@ -25,9 +26,8 @@ export function motion(seconds:number){
     offset:.04-.08*ease((seconds-1.2)/.16),
     spray:ease((pair-.5)/.25)-ease((pair-.75)/.5)}
 }
-export function session({year,month,day,minute}:{year:number,month:number,day:number,minute:number}){
-  const weekday=new Date(Date.UTC(year,month-1,day)).getUTCDay()
-  return (weekday===2||weekday===4)&&minute>=660&&minute<840?year*10000+month*100+day:0
+export function session(t:Pick<Civil,'date'|'closed'|'dayOfWeek'|'year'|'month'|'day'|'minute'>){
+  return (t.dayOfWeek===2||t.dayOfWeek===4)&&!officesClosed(t)&&t.minute>=660&&t.minute<840?t.year*10000+t.month*100+t.day:0
 }
 export function fit(product:{kind:string,quality:number,uses:number},socket:{key:string,precision?:boolean,clear:boolean}){
   if(product.kind!==kind||socket.key!=='rack')return 'profile'

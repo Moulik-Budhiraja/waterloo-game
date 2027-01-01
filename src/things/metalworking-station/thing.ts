@@ -263,9 +263,9 @@ function setup(ctx:Context){
       if(item)return [{id:item.id,generation:1,verb:'mount',revision:item.revision,slot:'primary',intent:'use',kind:'use',
         item:v.item,self:item.id,priority:160,context:{owner:'crafting',target:item.id},
         ...action(station.mounted?'metalworking-station.rack.fitted':'metalworking-station.rack.fit')}]
-      if(station.output()||c.offer(actor,id)?.plan)return []
-      const text=action(state.locked?'metalworking-station.press.locked':!day()?'metalworking-station.press.closed':
-        !permitted(actor)?'metalworking-station.press.join':!state.power?'metalworking-station.press.power':'metalworking-station.press.stock')
+      // Once the player has joined, E belongs to the workbench, which says what is missing.
+      if(station.output()||!state.locked&&permitted(actor))return []
+      const text=action(state.locked?'metalworking-station.press.locked':!day()?'metalworking-station.press.closed':'metalworking-station.press.join')
       return [{id,generation:1,verb:'check-in',revision:text.label,slot:'interact',intent:'use',kind:'use',
         context:{owner:'crafting',target:id},priority:159,...text,
         space:{base:station.base,aim:station.point,reach:1.2,allowance:.45,radius:.12}}]

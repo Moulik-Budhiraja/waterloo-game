@@ -7,9 +7,11 @@ import {createInventory,itemId,key} from '../inventory-and-ownership/index.ts'
 import {bin} from '../inventory-and-ownership/graph.ts'
 import {createCrafting} from '../crafting-system/index.ts'
 import {separation,socket,validate} from '../held-props-and-grips/profiles.ts'
-import {Grips} from '../held-props-and-grips/index.ts'
+import {Grips,hand as holding} from '../held-props-and-grips/index.ts'
 import {Bindings,sampleBody} from '../character-animation/rig.ts'
 import {applyLayers,fitLayers} from '../character-animation/layers.ts'
+import {acceptPhysics,requestPhysics} from '../character-animation/transfer.ts'
+import {calendarBook,key as date} from '../game-clock/calendar.ts'
 import {carry} from './carry.ts'
 import {define} from '../furniture-asset-contract/index.ts'
 import {loadLevel,readAsset} from '../asset-pipeline/index.ts'
@@ -41,9 +43,13 @@ test('press sockets, calibrated bores and levels',async()=>{
  }finally{globalThis.fetch=original}
 })
 test('session boundaries, fits and all four strokes',()=>{
- for(const [day,minute,ok] of [[6,659,false],[6,660,true],[6,839,true],[6,840,false],[7,720,false],[8,720,true]]){
-  assert.equal(!!session({year:2026,month:10,day,minute}),ok)
+ const book=calendarBook(),open=(day,minute=720)=>!!session({...book.record(date(day)),minute})
+ for(const [day,minute,ok] of [['06',659,false],['06',660,true],['06',839,true],['06',840,false],['07',720,false],['08',720,true]]){
+  assert.equal(open('2026-10-'+day,minute),ok)
  }
+ // Holidays and the winter break are closed. The sessions either side of them are not.
+ for(const day of ['2027-07-01','2026-12-24','2026-12-29','2026-12-31'])assert.equal(open(day),false,day)
+ for(const day of ['2027-06-29','2027-07-06','2026-12-22','2027-01-05'])assert.equal(open(day),true,day)
  for(let i=0;i<4;i++){
   assert.ok(Math.abs(motion(.6*i+.35).lift-.08)<1e-8)
   assert.equal(motion(.6*i+.5).feed,.024)
@@ -131,26 +137,38 @@ for(const route of plate.routes)for(const trial of ['loss','equal','early','late
  })
 }
 
-for(const side of ['R','L'])test('the collected bracket lies in the hand and stays with it, '+side,async t=>{
+// The collected bracket in a real student's hand, drawn by the real carry().
+async function collected(t,side,saved){
  const bytes=await readFile('public/assets/student.glb')
  const {scene:student}=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')
  const bindings=new Bindings(),body=bindings.attach('student',1,student,37)
- const inventory=createInventory(),grips=new Grips(inventory),stop=[]
- inventory.register('issuer',1,{units:[{key:'plate',owner:'player',def:plate.def,place:{actor:'player',slot:side==='R'?'right':'left'}}]})
+ const inventory=createInventory(saved?.inventory),grips=new Grips(inventory,undefined,saved?.grips),stop=[]
+ if(!saved)inventory.register('issuer',1,{units:[{key:'plate',owner:'player',def:plate.def,place:{actor:'player',slot:side==='R'?'right':'left'}}]})
  grips.register(owner,1,[profile])
  const ctx={avatar:{body},scene:new Scene(),signal:new AbortController().signal,rooms:{},onCleanup:fn=>stop.push(fn),
   physics:{blocked:()=>false,height:()=>-1}}
  const original=globalThis.fetch
  globalThis.fetch=async url=>new Response(await readFile('public'+url))
  t.after(()=>{globalThis.fetch=original;for(const fn of stop)fn();grips.dispose();bindings.releaseBody(body)})
- let seated
- const held=carry(ctx,inventory,grips,()=>seated),item=itemId('issuer','plate')
+ const seat={},held=carry(ctx,inventory,grips,()=>seat.item),item=itemId('issuer','plate')
+ const ground={height:()=>0,blocked:()=>false}
  // The game updates its items first and poses the student afterwards.
  let time=0
  const pose=()=>{applyLayers(body,time);fitLayers(body,time);sampleBody(body,time)}
- const frame=()=>{time+=1/60;held(time);pose()}
+ const frame=()=>{time+=1/60;grips.fall(1/60,time,720,ground);held(time);pose()}
+ const settle=async()=>{for(let i=0;i<200&&!grips.read(item)?.available;i++){frame();await new Promise(r=>setTimeout(r,5))}}
+ const drawn=()=>{
+  const found=[]
+  for(const root of [student,ctx.scene])root.traverse(o=>{if(o.isMesh&&!o.isSkinnedMesh)found.push(o)})
+  return found
+ }
  pose()
- for(let i=0;i<200&&!grips.read(item)?.available;i++){frame();await new Promise(r=>setTimeout(r,5))}
+ const own=drawn().length
+ await settle()
+ return {student,body,inventory,grips,seat,item,pose,frame,settle,drawn:()=>drawn().slice(own),now:()=>time}
+}
+for(const side of ['R','L'])test('the collected bracket lies in the hand and stays with it, '+side,async t=>{
+ const {student,body,grips,seat,item,pose,frame}=await collected(t,side)
  const sample=grips.read(item)
  assert.equal(sample?.phase,'attached')
  assert.ok(sample.position<=.005&&sample.angle<=.05236,JSON.stringify(sample))
@@ -169,7 +187,26 @@ for(const side of ['R','L'])test('the collected bracket lies in the hand and sta
  student.position.x+=.05;pose();student.updateWorldMatrix(true,true)
  assert.ok(Math.abs(new Vector3().setFromMatrixPosition(mesh.matrixWorld).sub(from).x-.05)<1e-6)
  assert.ok(offset().every((v,i)=>Math.abs(v-before[i])<1e-6))
- seated=item;frame()
+ seat.item=item;frame()
  assert.equal(grips.read(item),undefined)
  assert.equal(hand.children.includes(mesh),false)
+})
+for(const knocked of [false,true])test('a '+(knocked?'knockdown':'punch')+' leaves one bracket, still in the hand, also after a reload',async t=>{
+ const visit=await collected(t,'R'),{body,inventory,grips,item,frame,settle,now}=visit
+ const one=({inventory,grips,drawn})=>{
+  assert.equal(inventory.byProvider('issuer').length,1)
+  assert.equal(holding(inventory.get(item),'player'),'R',JSON.stringify(inventory.get(item).place))
+  assert.equal(grips.flight(item),undefined)
+  assert.equal(grips.read(item)?.phase,'attached')
+  assert.deepEqual(drawn().map(o=>o.parent.name),['HandR'])
+ }
+ one(visit)
+ // A fall can take the body over just before the hit that caused it is reported.
+ const token={id:'strike/1'}
+ if(knocked)assert.ok(acceptPhysics(token,requestPhysics(body,token,now())))
+ assert.ok(grips.hit('player',token.id,{city:'Waterloo',room:'PSE',level:1,time:now(),minute:720,velocity:new Vector3()}).ok)
+ for(let i=0;i<60;i++)frame()
+ if(knocked){body.controlled=false;await settle()}
+ one(visit)
+ one(await collected(t,'R',structuredClone({inventory:inventory.save(),grips:grips.save()})))
 })

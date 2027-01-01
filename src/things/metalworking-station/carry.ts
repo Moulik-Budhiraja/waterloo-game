@@ -57,7 +57,7 @@ export function carry(ctx:Context,inv:Inventory,grips:Grips,seated:()=>string|un
     }
     const handle=owner+'-'+ ++serial,palm=body.bones['Hand'+hand(item,'player')]
     const request={actor:'player',owner,body,unit:item.id,revision:item.revision,generation:body.generation,
-      partRevision:1,profileRevision:1,token:handle,time,mode:'held' as const,level:String(ctx.rooms.active?.level??0),
+      partRevision:1,profileRevision:1,token:handle,time,mode:'held' as const,kept:true as const,level:String(ctx.rooms.active?.level??0),
       stance:'walk',sweep,project:(pose:Matrix4)=>{
         // Ride the hand, which still moves this frame.
         if(mesh.parent!==palm)palm.add(mesh)
