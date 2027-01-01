@@ -13,6 +13,7 @@ const hook=registerHooks({load(url,context,next){
 const {neighbours}=await import('../src/neighbours.ts').finally(()=>hook.deregister())
 const {CityState}=await import('../src/city-state.ts')
 const {Learning,enrol}=await import('../src/learning.ts')
+const {begin,enrolled}=await import('../src/things/email-and-notices/journal.ts')
 const {createStore}=await import('../src/things/save-state/store.ts')
 const {install}=await import('../src/things/game-clock/live.ts')
 const {accepts}=await import('../src/things/game-clock/index.ts')
@@ -139,4 +140,21 @@ test('a recovery journal cannot replace a different household with the same revi
   assert.ok(back.city.state.save())
   back.checkpoint()
   assert.equal(read(time).data.journal,undefined)
+})
+
+test('a course kept by the clock journal keeps the record its letters come from',async t=>{
+  const {open,read,storage}=world(t)
+  const {city,live}=await open(),d=city.state.data
+  begin(d)
+  storage.block=cityKey
+  d.learning=enrol(city.workDay()*1440+city.clock());enrolled(d)
+  assert.equal(city.state.save(),false)
+  new Learning(city,{}).page()
+  city.choices.find(([label])=>label==='Wait until class')[1]()
+  storage.block=undefined
+  assert.ok(live.api.pending())
+  const {first}=d.learning,back=await open()
+  assert.equal(back.city.state.data.learning.first,first)
+  assert.deepEqual(back.city.state.data.notices,[{serial:1,kind:'enrolled',at:first-1018,first}])
+  assert.deepEqual(read(cityKey).notices,back.city.state.data.notices)
 })
