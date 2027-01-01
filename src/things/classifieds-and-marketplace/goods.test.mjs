@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Box3,Matrix4,Vector3} from 'three'
+import {Box3,Matrix4,Quaternion,Vector3} from 'three'
 import {phys,plan,where} from '../../../tests/world.mjs'
 import {local,nearLine} from '../../geo.ts'
 import {bounds} from '../held-props-and-grips/profiles.ts'
@@ -48,8 +48,6 @@ for(const kind of kinds)test('the '+stock[kind].kind+' goes down on clear ground
   assert.ok(w.root(id).visible)
   assert.ok(Math.abs(box.min.y-phys.height(xyz[0],xyz[2]))<.015)
   assert.ok(Math.hypot(xyz[0]-w.p.x,xyz[2]-w.p.z)<.94,'within reach')
-  const feet=w.root(id).worldToLocal(new Vector3(w.p.x,xyz[1],w.p.z)).setY(size.min.y)
-  assert.ok(size.distanceToPoint(feet)>=.26,'clear of the feet: '+size.distanceToPoint(feet))
   assert.ok(w.root(id).position.distanceTo(new Vector3(...xyz))<1e-6)
   w.aim(id);w.press()
   assert.equal(w.notices.length,0)
@@ -58,6 +56,23 @@ for(const kind of kinds)test('the '+stock[kind].kind+' goes down on clear ground
   assert.equal(w.pickup.held('player')?.id,id)
   assert.ok(w.pickup.fits.every(f=>f.status==='fit'&&f.gap>=-.002))
   assert.equal(w.inv.history(id).length,2)
+})
+
+test('whichever way the player faces, an item goes down clear of their own feet and within reach',async t=>{
+  const w=await world(t),{x,z}=w.p
+  for(const kind of kinds){
+    const id=w.buy(kind,offsite),size=bounds(w.own.rows.get(id).item.profile,new Matrix4())
+    let n=0
+    for(let heading=0;heading<6.2;heading+=.5){
+      w.walk(x,z,heading);w.p.grounded=true;w.frame()
+      const at=w.own.spot(id)
+      if(!at)continue
+      const feet=new Vector3(x-at.xyz[0],0,z-at.xyz[2]).applyQuaternion(new Quaternion().fromArray(at.q).invert()).setY(size.min.y)
+      assert.ok(size.distanceToPoint(feet)>=.26,kind+' '+heading+': '+size.distanceToPoint(feet))
+      assert.ok(Math.hypot(at.xyz[0]-x,at.xyz[2]-z)<.94);n++
+    }
+    assert.ok(n>8,kind+' '+n)
+  }
 })
 
 test('beside a parking bay the item still goes down in front of the player',async t=>{
