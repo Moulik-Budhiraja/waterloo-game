@@ -1,8 +1,8 @@
 import {advance} from './revisions.mjs'
 import {lane,offers} from './t3.mjs'
-import {effort,limit,pick} from './policy.mjs'
+import {effort,leaseMs,limit,pick} from './policy.mjs'
 
-export const leaseMs=15*60_000
+export {leaseMs}
 const maxRun=60*60_000
 const names={astra:'Astra 6.3',opus:'Opus 5.6',fable:'Fable 5.2',neon:'Neon'}
 const label=(model,level)=>[model].flat().map(m=>names[m]).join(' or ')+' · '+(level[0].toUpperCase()+level.slice(1))
@@ -154,6 +154,13 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
  }
  const t=state.tasks.find(t=>t.id===id)
  if(['heartbeat','submit','release'].includes(op)){
+  // The reply to a saved submission can be lost. Repeating it returns the
+  // same result while the task is still at the stage it set.
+  const saved=op==='submit'&&state.results?.find(r=>r.token===token&&r.id===id&&r.admin===admin&&r.actor===actor)
+  if(saved&&saved.result.stage===t?.stage){
+   requireThat(saved.stage===stage&&(t.submission?.summary??t.notes)===summary,'A different report is already saved for this claim. Ask a maintainer to reopen the task to change it',409)
+   return saved.result
+  }
   requireThat(t?.lease&&t.lease.token===token&&t.lease.admin===admin&&t.lease.actor===actor,'Invalid or expired claim',409)
   if(op==='heartbeat'){
    t.lease.expires=Math.min(now+leaseMs,t.lease.deadline)
@@ -197,7 +204,10 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
     }
    }
   }
-  return synced?{stage:t.stage,synced,revision:t.revision}:{stage:t.stage}
+  const result=synced?{stage:t.stage,synced,revision:t.revision}:{stage:t.stage}
+  ;(state.results??=[]).push({id,token,admin,actor,stage,result})
+  if(state.results.length>100)state.results.shift()
+  return result
  }
  requireThat(admin,'Maintainer access required',403)
  if(op==='recover'){
@@ -264,7 +274,7 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
   return {id:item.id}
  }
  if(op==='add'){
-  requireThat(Array.isArray(payload.tasks)&&payload.tasks.length>0&&payload.tasks.length<=100,'Expected 1 to 100 tasks')
+  requireThat(Array.isArray(payload.tasks)&&payload.tasks.length>0&&payload.tasks.length<=100&&payload.tasks.every(Boolean),'Expected 1 to 100 tasks')
   const batch=payload.tasks.map(create)
   graph([...state.tasks,...batch])
   state.tasks.push(...batch)
