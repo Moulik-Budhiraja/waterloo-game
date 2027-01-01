@@ -102,6 +102,31 @@ test('exteriors, interiors and ground share substrate layers and retain the two-
     release();assert.equal(compile(),original);m.dispose()
   }
 })
+// A lost graphics context releases every binding and a restored one makes them
+// again. Weather may have been added on top in the meantime.
+test('a hook buried under later weather lets go and is never declared twice',()=>{
+  const stage=new Graphics().surfaceStage,scene=new T.Scene(),m=new T.MeshLambertMaterial(),u=uniforms()
+  scene.add(new T.Mesh(new T.BoxGeometry(),m))
+  const count=()=>{
+    const s={...T.ShaderLib.lambert,uniforms:{}}
+    m.onBeforeCompile(s,{})
+    assert.match(s.fragmentShader,/swFilm/)
+    return [s.fragmentShader.split('uniform sampler2D ambientMap;').length-1,s.uniforms.ambientMap===u.ambientMap]
+  }
+  let release=bindMaterial(m,u,false)
+  stage.set({report:assert.fail})
+  stage.discover(scene)
+  for(let i=0;i<3;i++){
+    assert.deepEqual(count(),[1,true])
+    const key=m.customProgramCacheKey(),version=m.version
+    release()
+    assert.deepEqual(count(),[0,false])
+    assert(m.version>version)
+    release=bindMaterial(m,u,false)
+    assert(i||m.customProgramCacheKey()!==key)
+  }
+  release();stage.release();m.dispose()
+})
 test('compile chain and lens retain legacy entry points, grade and rollback',()=>{
   const m=new T.MeshLambertMaterial(),shader={fragmentShader:T.ShaderLib.lambert.fragmentShader,uniforms:{}}
   const compile=m.onBeforeCompile,key=m.customProgramCacheKey

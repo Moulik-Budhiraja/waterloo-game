@@ -9,6 +9,7 @@ function menu(t){
     classList={toggle(){},add:k=>this.classes.add(k),remove:k=>this.classes.delete(k),contains:k=>this.classes.has(k)}
     dataset={};style={};hidden=true;tabIndex=0
     setAttribute(){}
+    removeAttribute(){}
     append(){}
     contains(n){return n===this}
     querySelectorAll(){return []}
@@ -25,8 +26,8 @@ function menu(t){
     if(!nodes.has(id))nodes.set(id,Object.assign(new Element(),{id}))
     return nodes.get(id)
   }
-  const body=get('body'),overlay=get('overlay'),resume=new Button(),full=get('full')
-  nodes.set('resume',resume)
+  const body=get('body'),overlay=get('overlay'),resume=new Button(),full=get('full'),handset=new Button()
+  nodes.set('resume',resume).set('phone',handset)
   const globals={window:new EventTarget(),location:new URL('https://example.test/'),
     document:Object.assign(new EventTarget(),{body,fonts:new EventTarget(),createElement:()=>new Element(),getElementById:get}),
     Element,HTMLElement:Element,HTMLButtonElement:Button,HTMLInputElement:Input,innerHeight:600,
@@ -38,7 +39,7 @@ function menu(t){
   const controls={clear(){},installFilter(fn){key=fn}}
   const hud={lift:{dialog:get('lift'),stops:get('stops'),prompt:get('act')},chart:get('chart'),full}
   const city={panel:get('phonePanel')}
-  ui.setup({hud,controls,signal:ctrl.signal,onCleanup(){},city})
+  const {service}=ui.setup({hud,controls,signal:ctrl.signal,onCleanup(){},city})
   overlay.hidden=false
   overlay.contains=n=>[resume,full].includes(n)
   overlay.querySelectorAll=()=>[resume,full]
@@ -55,7 +56,7 @@ function menu(t){
     window.dispatchEvent(e)
     return e
   }
-  return {resume,full,press,release,hud,overlay,city,get}
+  return {resume,full,press,release,hud,overlay,city,get,handset,service}
 }
 
 test('releasing Space over the map canvas clears the button held before Tab',t=>{
@@ -152,4 +153,55 @@ test('dismissing a lift on touch without a click cannot suppress later mouse dra
   pointer('pointerdown',1,'mouse')
   drag()
   assert.equal(moves,2)
+})
+
+test('Space activates the focused Phone button in play',t=>{
+  const {overlay,handset,press,release}=menu(t)
+  overlay.hidden=true
+  handset.focus()
+  assert.equal(press('Space').defaultPrevented,false)
+  // The browser clicks a button on keyup, unless that keyup is prevented.
+  assert.equal(release('Space').defaultPrevented,false)
+  press('Space');document.activeElement=document.getElementById('scene')
+  handset.focus()
+  assert.equal(release('Space').defaultPrevented,false)
+  assert.equal(release('Space').defaultPrevented,true)
+})
+
+test('closing a panel opened with the mouse gives the keys back to the scene',t=>{
+  const {overlay,handset,city,get,press}=menu(t)
+  overlay.hidden=true
+  handset.isConnected=true
+  handset.closest=q=>q.includes('button')?handset:null
+  Object.defineProperty(Event.prototype,'target',{configurable:true,get(){return this.type==='pointerdown'?handset:document.activeElement}})
+  t.after(()=>Reflect.deleteProperty(Event.prototype,'target'))
+  for(const keyboard of [false,true]){
+    if(keyboard)press('Tab')
+    else window.dispatchEvent(Object.assign(new Event('pointerdown'),{pointerId:1,pointerType:'mouse',button:0}))
+    handset.focus()
+    press('KeyW') // A held key repeats during the click.
+    city.surface('Phone')
+    assert.equal(document.activeElement,city.panel)
+    city.surface()
+    assert.equal(document.activeElement,keyboard?handset:get('scene'))
+  }
+})
+
+test('the readouts keep their corner when the player switches the small map off',t=>{
+  const {service,get}=menu(t),map=get('map'),body=get('body')
+  const corner={x:12,y:300,width:114,height:114},shown=new Map()
+  map.getBoundingClientRect=()=>({...corner})
+  map.parentElement=get('hud')
+  globalThis.getComputedStyle=n=>({visibility:shown.get(n)??'visible'})
+  t.after(()=>{delete globalThis.getComputedStyle})
+  assert.deepEqual(service.read().radar,corner)
+  shown.set(map,'hidden')
+  assert.equal(service.read().radar,undefined)
+  body.classList.add('hide-map')
+  assert.deepEqual(service.read().radar,corner)
+  assert.equal(service.read().occupied.map,undefined)
+  map.classList.add('ui-covered')
+  assert.equal(service.read().radar,undefined)
+  map.classList.remove('ui-covered');shown.set(map.parentElement,'hidden')
+  assert.equal(service.read().radar,undefined)
 })

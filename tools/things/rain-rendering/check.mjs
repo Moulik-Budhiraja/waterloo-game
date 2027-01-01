@@ -340,7 +340,7 @@ await withViewBuild(out,async root=>{
         await check(page,place,c,process.argv[5])
         await page.evaluate(()=>{__take.close();capture.dispose()})
         writeFileSync(join(out,place+'-console.json'),JSON.stringify(errors))
-        assert.deepEqual(errors.filter(s=>!s.includes('Missing buildings ')&&!s.includes('grt-network-and-timetables save Error: Unsupported or cyclic save value')),[])
+        assert.deepEqual(errors.filter(s=>!s.includes('grt-network-and-timetables save Error: Unsupported or cyclic save value')),[])
       }finally{await page.close()}
     }
   }finally{await browser?.close();server.kill()}

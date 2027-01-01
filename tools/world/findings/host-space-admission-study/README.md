@@ -38,6 +38,8 @@ Reversing each batch raised the largest gaps to 18, 8, 7 and 12 starts respectiv
 
 ## Replay from the source root
 
+The host limit rose from eight to ten on 19 December 2026, after this study. The figures above are for eight. The full-capacity tests now follow the live limit in policy.mjs.
+
 The first command prints per-budget gaps, waits and counts in release, dependency repair, ordinary repair, check, expansion and other new work order. It also checks all 81 changes between capacities zero through eight in both claim orders. The second command intentionally fails with two leases where only one fits.
 
 ```sh
