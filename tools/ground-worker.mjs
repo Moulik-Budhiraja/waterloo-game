@@ -19,6 +19,7 @@ const lean={name:'lean-worker',setup(build){
 export async function groundWorker(){
   const {outputFiles:[{contents}]}=await esbuild.build({entryPoints:['src/things/ground-surfaces/worker.ts'],plugins:[lean],
     bundle:true,minify:true,write:false,target:['es2022','safari16'],format:'esm',legalComments:'none',logLevel:'warning'})
-  const stamp=createHash('sha256').update(contents).digest('hex').slice(0,12)
+  // The whole digest: the server lets a browser keep a file for good when its name holds it.
+  const stamp=createHash('sha256').update(contents).digest('hex')
   return {contents,name:`/assets/things/ground-surfaces/worker-${stamp}.js`}
 }

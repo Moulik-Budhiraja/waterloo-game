@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {Worker as Thread} from 'node:worker_threads'
 import {MeshLambertMaterial,Texture} from 'three'
@@ -91,7 +92,7 @@ function same(key,g,faces,page,index){
 }
 
 // The shipped script on a real thread, behind the browser's interface.
-const {contents}=await groundWorker()
+const {contents,name}=await groundWorker()
 const script='data:text/javascript;base64,'+Buffer.from(contents).toString('base64')
 function launch(){
   const thread=new Thread(`const {parentPort}=require('node:worker_threads');globalThis.self=globalThis
@@ -103,6 +104,10 @@ function launch(){
   thread.on('error',error=>worker.onerror?.(error))
   return worker
 }
+
+test('the worker is named after its whole digest, so browsers keep it between visits',()=>{
+  assert.equal(name,`/assets/things/ground-surfaces/worker-${createHash('sha256').update(contents).digest('hex')}.js`)
+})
 
 test('the shipped worker compiles the same mesh, contacts and seams as the game',async t=>{
   const workers=new TileWorkers(2,launch)
