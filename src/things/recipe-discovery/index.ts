@@ -4,7 +4,7 @@ export type {Publication,PageRef} from './pages.ts'
 import {lessons,type Hosts} from './lessons.ts'
 import {studyFact,visitFact,teacher,studySource,type Social} from './receipts.ts'
 export type {Hosts,Meeting,Stage,Salvage,Assignment} from './lessons.ts'
-import {check,freeze,integer,key,valid,type Inventory,type Data as InventoryData} from '../inventory-and-ownership/index.ts'
+import {check,freeze,integer,key,requests,valid,type Inventory,type Data as InventoryData} from '../inventory-and-ownership/index.ts'
 import type {Crafting,Known,Point} from '../crafting-system/index.ts'
 import {producer} from '../crafting-system/record.ts'
 import {accepts,identity,index,made,replay,type Data,type Fact} from './record.ts'
@@ -130,10 +130,8 @@ export function createDiscovery({hosts,confirmedSocial=()=>hosts?.residents.soci
     const data=confirmed()
     if(!data)return
     if(!ready){restore(data);return}
-    for(const entry of data.entries){
-      if(!('request' in entry)||entry.request.producer!==producer)continue
-      const q=entry.request
-      if(q.serial<=durable.cursor)continue
+    for(const q of requests(data)){
+      if(q.producer!==producer||q.serial<=durable.cursor)continue
       if(q.serial!==durable.cursor+1)break
       const f=pending.get(q.serial)
       if(f){

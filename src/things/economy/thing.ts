@@ -1,6 +1,6 @@
 import {adapter,batch,opening} from './city.ts'
 import {links} from '../game-clock/live.ts'
-import {walletId} from '../inventory-and-ownership/index.ts'
+import {requests,walletId} from '../inventory-and-ownership/index.ts'
 import {canonical} from './ledger.ts'
 import {prices,check} from './prices.ts'
 import {calendar} from './periods.ts'
@@ -106,8 +106,8 @@ export function connect(ctx:Context,policy:Policy){
   let reserving=false
   function reconcile(){
     const terms=deliveries()
-    if(terms.length||((store.snapshot('inventory-and-ownership').record?.data as InventoryData)?.entries??[])
-      .some(e=>'request' in e&&e.request.receipt===id))inv.reconcile(id,terms)
+    const held=store.snapshot('inventory-and-ownership').record?.data as InventoryData|undefined
+    if(terms.length||held?.entries&&[...requests(held)].some(q=>q.receipt===id))inv.reconcile(id,terms)
     awaiting=false
   }
   if(durability==='durable')reconcile()
@@ -366,7 +366,7 @@ export function connect(ctx:Context,policy:Policy){
         const d=deliveryOf(row)
         if(d){
           const snap=store.snapshot('inventory-and-ownership')
-          if(snap.status!=='durable'||!(snap.record?.data as InventoryData).entries.some(e=>'request' in e&&canonical(e.request)===canonical(d)))return false
+          if(snap.status!=='durable'||![...requests(snap.record?.data as InventoryData)].some(q=>canonical(q)===canonical(d)))return false
         }
       }
       busy=true

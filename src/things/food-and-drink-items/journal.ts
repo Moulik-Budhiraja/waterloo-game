@@ -51,7 +51,7 @@ export class Journal {
    for(const request of env.book.receipts){
     const changes=this.read(request.changes)
     if(!changes.length)continue
-    check(env.inventory.history(changes[0].unit.id).some(e=>e.producer===request.producer&&e.serial===request.serial),'unconfirmed')
+    check(env.inventory.recorded(request),'unconfirmed')
     this.apply(changes)
    }
    if(saved){

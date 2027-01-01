@@ -1,5 +1,5 @@
 import type {Context,Thing} from '../feature-modules/index.ts'
-import type {Inventory,Data as Journal} from '../inventory-and-ownership/index.ts'
+import {count,type Inventory,type Data as Journal} from '../inventory-and-ownership/index.ts'
 import type {Handle,InteractionArbitration,Offer} from '../interaction-arbitration/index.ts'
 import {clear} from '../interaction-arbitration/geometry.ts'
 import {caption} from '../localized-text-system/controls.ts'
@@ -56,7 +56,7 @@ function bind(ctx:Context){
   function durable(which:'crafting'|'inventory'){
     if(which==='crafting')return store.snapshot(id).status==='durable'
     const s=store.snapshot(belongings)
-    return s.status==='durable'&&(s.record?.data as Journal).entries.length===inventory.save().entries.length
+    return s.status==='durable'&&count(s.record?.data as Journal)===count(inventory.save())
   }
   const garage=createGarage(ctx,inventory),clock=ctx.get<GameClock>('game-clock')
   const rentals=createRentals(ctx.get<Economy>('economy'),()=>clock.now().instant)

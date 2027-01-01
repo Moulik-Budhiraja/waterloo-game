@@ -1,6 +1,6 @@
 import {team,validAssignment,studyFact,visitFact,studySource,teacher,type Social} from './receipts.ts'
 import {validate} from '../feature-modules/storage.ts'
-import {check,integer,key,valid,itemId,type Data as InventoryData,type Request} from '../inventory-and-ownership/index.ts'
+import {check,integer,key,requests,valid,itemId,type Data as InventoryData,type Request} from '../inventory-and-ownership/index.ts'
 import {evidence,producer} from '../crafting-system/record.ts'
 import type {Crafting,Product} from '../crafting-system/index.ts'
 import {local,joints,subjects,teams} from './projects.ts'
@@ -93,9 +93,8 @@ export function replay(c:Crafting,data:InventoryData,saved?:Data,social:Social=[
   const visits=new Map<number,Fact>()
   const prior=new Map(saved?.facts.filter(f=>f.state==='known'&&f.producer===producer).map(f=>[f.sequence,f]))
   let cursor=0
-  for(const entry of data.entries){
-    if(!('request' in entry)||entry.request.producer!==producer)continue
-    const q=entry.request
+  for(const q of requests(data)){
+    if(q.producer!==producer)continue
     if(q.serial>cursor+1)return
     check(q.serial===cursor+1,'Duplicate inventory serial')
     cursor=q.serial

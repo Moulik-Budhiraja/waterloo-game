@@ -109,7 +109,7 @@ export function install(ctx:Context,service:FoodItems){
  let confirmed=ctx.saved as Snapshot|undefined
  function save(){
   const receipt=book!.receipts.at(-1)
-  if(receipt&&!i.save().entries.some(e=>'request' in e&&e.request.producer===receipt.producer&&e.request.serial===receipt.serial))
+  if(receipt&&i.recorded(receipt)!=='saved')
    return confirmed??{through:0,units:[],timers:[],doses:[]}
   const data=journal.save(),air=city.projectile
   if(air&&flight&&journal.readUnit(flight.id)?.flight)data.flight={...flight,xyz:air.mesh.position.toArray(),

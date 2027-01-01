@@ -5,19 +5,93 @@ export const itemId=(provider:string,source:string,issue=0)=>key(provider,source
 export const walletId=(person:string)=>itemId('resident-model',key('wallet',person))
 type Source={key:string,owner:string,def:Definition,place:Place,permitted?:string[],grants?:Grant[]}
 export type Batch={units:Source[],remove?:string[]}
-import {transfer,allowed,reachable,type Request,type Access,type Ledger,type Grant} from './rights.ts'
+import {transfer,allowed,reachable,type Request,type Access,type Ledger,type Grant,type Change} from './rights.ts'
 export type {Request,Change,Ledger} from './rights.ts'
 type Event={producer:string,serial:number,minute:number,actor:string,sequence:number,ids:string[],revisions:Record<string,number>,
   before:Record<string,Place>,after:Record<string,Place>,cause:string[],victims:Record<string,string>,custodians:Record<string,string|null>,terms:Request}
 type Filter={object?:string,owner?:string,actor?:string,place?:string,lock?:string,kind?:string}
 type Import={fleet?:{id:string,household:string,permitted:string[],parked:string}[],people:string[],marks:string[],items:{id:string,owner:string,holder:string|null,location?:string,revision:number,permitted:string[]}[]}
 type RecordEntry={source:string,revision:number,batch:Batch}|{request:Request}|{adopt:Import}
-export type Data={entries:RecordEntry[]}
+// What history() still tells about an event folded into the base.
+type Past=Pick<Event,'producer'|'serial'|'minute'|'actor'|'sequence'|'ids'|'revisions'|'victims'|'cause'|'terms'>
+type Row=Pick<Past,'sequence'|'minute'|'revisions'|'victims'|'terms'>
+// The state after the first `entries` entries, in place of replaying them.
+export type Base={entries:number,sequence:number,minute:number,units:Unit[],people:string[],ranges:[string,number,number][],
+  removed:string[],retired:string[],marks:string[],selected:[string,string][],epochs:[string,number][],issued:[string,number][],
+  revisions:[string,number][],sources:[string,{revision:number,terms:string}][],digests:[string,string][],events:Row[]}
+export type Data={base?:Base,entries:RecordEntry[]}
+/** How many entries a saved record stands for, folded ones included. */
+export const count=(data:Data)=>(data.base?.entries??0)+data.entries.length
+/** The saved requests other records replay. Folding keeps all of crafting's and every sale the economy settled. */
+export function* requests(data:Data):Generator<Request>{
+  for(const row of data.base?.events??[])yield row.terms
+  for(const entry of data.entries)if('request' in entry)yield entry.request
+}
+/** The last folded serial of each producer. */
+export const folded=(data:Data)=>new Map(data.base?.digests.map(([producer,list])=>[producer,list.length/width]))
 function canonical(x:unknown):string{
   if(Array.isArray(x))return '['+x.map(canonical).join(',')+']'
   if(x&&typeof x==='object')return '{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+canonical((x as Record<string,unknown>)[k])).join(',')+'}'
   return JSON.stringify(x)
 }
+// 53 bits stand in for the exact terms of a folded request. They are only ever
+// compared with another request that claims the same producer and serial.
+const width=11
+function digest(terms:string){
+  let a=0xdeadbeef,b=0x41c6ce57
+  for(let i=0;i<terms.length;i++){
+    const c=terms.charCodeAt(i)
+    a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)
+  }
+  a=Math.imul(a^a>>>16,2246822507)^Math.imul(b^b>>>13,3266489909)
+  b=Math.imul(b^b>>>16,2246822507)^Math.imul(a^a>>>13,3266489909)
+  return (4294967296*(2097151&b)+(a>>>0)).toString(36).padStart(width,'0')
+}
+type Result={terms:string,entry:number,event?:Past}
+const same=(row:Result,terms:string)=>row.terms===(row.terms.length===width?digest(terms):terms)
+
+// Folding keeps whole requests that another record replays or compares.
+const city='city-property'
+const whole=(q:Request)=>q.producer==='crafting-system'||!!q.receipt&&q.receipt!==city
+// The unit carries its serving record (food-and-drink-items/state.ts), so a
+// folded event doesn't repeat it.
+const serving=(text?:string)=>!!text?.startsWith('food/1/')
+// Only the latest of these tells anything about where or what a unit is now.
+const plain=(c:Change)=>['hold','stow','move','drop','throw','settle','attach','detach'].includes(c.kind)||
+  c.kind==='update'&&!c.cause||c.kind==='issue'&&serving(c.def?.condition)
+function past(row:Row):Past{
+  const {producer,serial,actor,changes}=row.terms
+  return freeze({...row,ids:Object.keys(row.revisions),producer,serial,actor,cause:changes.map(c=>c.cause??c.kind)})
+}
+function outline(e:Past,kept:(id:string)=>boolean,bare=false):Row{
+  const {sequence,minute,terms}=e,ids=e.ids.filter(kept)
+  const pick=<T>(map:Record<string,T>)=>Object.fromEntries(ids.filter(id=>Object.hasOwn(map,id)).map(id=>[id,map[id]]))
+  return {sequence,minute,revisions:pick(e.revisions),victims:pick(e.victims),terms:whole(terms)?terms:{...terms,expected:{},
+    changes:terms.changes.map(({def,cause,...c})=>{
+      const {condition,...rest}=def??{}
+      return {...c,...(def&&!bare?{def:serving(condition)?rest as Definition:def}:{}),...(cause&&!serving(cause)?{cause}:{})}
+    })}}
+}
+// Residents numbered in a row are stored as a range. Each arrival in traffic is a new one.
+function ranges(names:Iterable<string>){
+  const people:string[]=[],numbered=new Map<string,number[]>(),out:Base['ranges']=[]
+  for(const name of names){
+    let row
+    try{row=JSON.parse(name)}catch{/* A plain name. */}
+    if(Array.isArray(row)&&row.length===2&&typeof row[0]==='string'&&Number.isSafeInteger(row[1])&&key(row[0],row[1])===name){
+      const list=numbered.get(row[0])??[]
+      list.push(row[1]);numbered.set(row[0],list)
+    }else people.push(name)
+  }
+  for(const [space,list] of [...numbered].sort(([a],[b])=>a<b?-1:1))for(const n of list.sort((a,b)=>a-b)){
+    const last=out.at(-1)
+    if(last?.[0]===space&&last[2]===n-1)last[2]=n
+    else out.push([space,n,n])
+  }
+  return {people:people.sort(),ranges:out}
+}
+// Entries gathered since the last fold. Every save writes them all.
+export const tail=64
 const sorted=(ids:Iterable<string>)=>[...new Set(ids)].sort()
 function identity(id:string){
   const tuple=JSON.parse(id)
@@ -33,7 +107,10 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
   let units=empty(),index=graph(units),busy=false,paused=false,restoring=true,minute=0
   const entries:RecordEntry[]=[],sources=new Map<string,{revision:number,terms:string}>(),marks=new Set<string>()
   const revisions=new Map<string,number>(),issued=new Map<string,number>(),removed=new Set<string>(),retired=new Set<string>()
-  const events:Event[]=[],results=new Map<string,{terms:string,event:Event}[]>(),selected=new Map<string,string>()
+  const events:Event[]=[],results=new Map<string,Result[]>(),selected=new Map<string,string>()
+  // Everything before `entries` and `events`, once folded.
+  let base:Base|undefined,older:Past[]=[],orders=0,stuck=false
+  const through=()=>base?.entries??0
   // Untouched wallets have a known load and no children. Expand them into the
   // graph on first interaction, including changes to the owner's other pockets.
   const defaults=new Map<string,string>(),cache=new Map<string,View>()
@@ -65,6 +142,112 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
   const listeners=new Set<{filter:Filter,fn:(event:Event)=>void}>()
   const live=()=>signal.throwIfAborted()
   const ready=()=>{live();check(!busy&&!paused,'busy')}
+  // A city order is named after the serial that issued it, and its empty after
+  // the order. Once folded, one that is gone needs no entry of its own to stay
+  // gone: the next order always takes a later serial.
+  function finished(id:string):boolean{
+    if(!orders||units.has(id))return false
+    const [provider,source]=JSON.parse(id)
+    if(provider!==city||!source.startsWith('["'))return false
+    try{
+      const [name,n]=JSON.parse(source)
+      if(key(name,n)!==source)return false
+      return name==='residue'?finished(n):name==='order'&&n<=orders
+    }catch{return false}
+  }
+  const gone=(id:string)=>retired.has(id)||finished(id)
+  function fold(){
+    // A pending sale may still be refused, and the base has no way back.
+    if(entries.length<tail||pending.size||stuck)return
+    const all:Past[]=[...older,...events],alive=new Set(units.keys()),latest=new Set<string>()
+    // Crafted things name the stock they used up.
+    for(const {terms} of all)if(whole(terms))for(const c of terms.changes)alive.add(c.id)
+    const first=(...parts:string[])=>{const k=key(...parts);return !latest.has(k)&&!!latest.add(k)}
+    const kept=new Map<number,Past>()
+    // What a gone thing became, for as long as the last of its line is there.
+    // A car card is reissued for every car. A dish follows its own record.
+    const line=new Set(alive)
+    for(const e of all.reverse()){
+      let keep=whole(e.terms)||Object.keys(e.victims).some(id=>alive.has(id)),became=false
+      for(const id of e.ids)if(units.has(id)&&first(id))keep=true
+      for(const c of e.terms.changes)if(alive.has(c.id)){
+        // What a serving went through is in its record. Only a drop is looked up again.
+        const last=first(c.id,c.kind),told=c.kind!=='drop'&&serving(units.get(c.id)?.def.condition)
+        if(last&&!told||!plain(c))keep=true
+      }
+      for(const c of e.terms.changes)if(!serving(c.cause)&&c.successors?.some(id=>line.has(id))){line.add(c.id);became=true}
+      if(keep||became){
+        const changed=new Set(e.terms.changes.map(c=>c.id))
+        kept.set(e.sequence,past(outline(e,id=>alive.has(id)||changed.has(id),!keep)))
+      }
+    }
+    const rows=[...kept.values()].reverse(),prior=orders
+    orders=results.get(city)?.length??0
+    const next:Base=freeze(structuredClone({entries:through()+entries.length,sequence:(base?.sequence??0)+events.length,minute,
+      units:[...units.values()],...ranges(defaults.values()),removed:[...removed],retired:[...retired].filter(id=>!finished(id)),
+      marks:[...marks],selected:[...selected],epochs:[...epochs],sources:[...sources],
+      issued:[...issued].filter(([k,n])=>{
+        const source=JSON.parse(k) as [string,string]
+        return !units.has(key(...source,n))&&!finished(key(...source,1))
+      }),
+      revisions:[...revisions].filter(([id])=>!units.has(id)&&!finished(id)),
+      digests:[...results].map(([producer,list]):[string,string]=>[producer,list.map(r=>r.terms.length===width?r.terms:digest(r.terms)).join('')]),
+      events:rows.map(({sequence,minute,revisions,victims,terms})=>({sequence,minute,revisions,victims,terms}))}))
+    // The entries are the player's only other record of their things. Keep them
+    // unless the base that replaces them loads.
+    try{createInventory({base:next,entries:[]})}
+    catch(error){console.warn('Inventory history not folded',error);orders=prior;stuck=true;return}
+    base=next;older=rows;events.length=entries.length=0
+    for(const list of results.values())for(const row of list){
+      if(row.terms.length!==width)row.terms=digest(row.terms)
+      row.event=row.event&&kept.get(row.event.sequence);row.entry=-1
+    }
+  }
+  function restore(saved:Base){
+    const b=freeze(structuredClone(saved))
+    integer(b.entries,1);integer(b.sequence);integer(b.minute)
+    for(const u of b.units){
+      const [provider,source,issue]=identity(u.id),k=key(provider,source)
+      check(!units.has(u.id));units.set(u.id,u)
+      if(issue)issued.set(k,Math.max(issue,issued.get(k)??0))
+    }
+    index=graph(units)
+    const people=[...b.people]
+    for(const [space,from,to] of b.ranges){
+      check(valid(space)&&integer(to-from)<1e7&&Number.isSafeInteger(from))
+      for(let n=from;n<=to;n++)people.push(key(space,n))
+    }
+    for(const person of people){
+      const id=walletId(person)
+      check(valid(person)&&!units.has(id)&&!defaults.has(id)&&!index.holders.has(person))
+      defaults.set(id,person)
+    }
+    for(const id of b.removed){check(units.has(id));removed.add(id)}
+    for(const id of b.retired){identity(id);check(!units.has(id));retired.add(id)}
+    for(const m of b.marks){check(valid(m));marks.add(m)}
+    for(const [who,id] of b.selected){check(index.views.get(id)?.holder===who);selected.set(who,id)}
+    epochs=new Map(b.epochs.map(([lock,n])=>[lock,integer(n,1)]))
+    for(const [k,n] of b.issued)issued.set(k,integer(n,1))
+    for(const [id,n] of b.revisions){check(valid(id));revisions.set(id,integer(n))}
+    for(const [name,row] of b.sources){check(valid(name)&&typeof row.terms==='string');integer(row.revision,1);sources.set(name,row)}
+    let total=0
+    for(const [producer,list] of b.digests){
+      check(valid(producer)&&!results.has(producer)&&/^[0-9a-z]+$/.test(list)&&list.length%width===0)
+      const rows:Result[]=[]
+      for(let i=0;i<list.length;i+=width)rows.push({terms:list.slice(i,i+width),entry:-1})
+      results.set(producer,rows);total+=rows.length
+    }
+    check(total===b.sequence)
+    let last=0
+    older=b.events.map(row=>{
+      const e=past(row),result=results.get(e.producer)?.[e.serial-1]
+      check(integer(e.sequence)>last&&e.sequence<=b.sequence&&result&&!result.event)
+      if(whole(row.terms))check(same(result,canonical(row.terms)))
+      last=e.sequence;result.event=e
+      return e
+    })
+    minute=b.minute;base=b;orders=results.get(city)?.length??0
+  }
   function publish(next:Map<string,Unit>,fresh:ReturnType<typeof graph>,entry:RecordEntry){
     // Registration changes container loads without revising the ancestors themselves.
     let ancestors:Set<string>|undefined
@@ -159,8 +342,8 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
     const previous=results.get(producer)??[],terms=canonical(request)
     if(serial<=previous.length){
       const old=previous[serial-1]
-      check(terms===old.terms,'conflict')
-      return {duplicate:old.event} as const
+      check(same(old,terms),'conflict')
+      return {duplicate:old.event??past({sequence:0,minute:request.minute,revisions:{},victims:{},terms:request})} as const
     }
     check(serial===previous.length+1,'gap')
     expand([walletId(actor),...changes.flatMap(c=>[c.id,related(c.place)])])
@@ -174,11 +357,11 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
       integer(sale.cents)
     }else check(!request.sale)
     const next=new Map(units),chosen=new Map(selected),numbers=new Map(issued),affected=new Set<string>(),actors=new Set<string>()
-    const rev=(id:string)=>units.get(id)?.revision??revisions.get(id)??0
+    const rev=(id:string)=>units.get(id)?.revision??(finished(id)?-1:revisions.get(id)??0)
     for(const [id,n] of Object.entries(expected))check(integer(n)===rev(id),'stale')
     for(const change of changes){
       const {id,kind}=change,[provider,source,issue]=identity(id),old=next.get(id)
-      check(!removed.has(id)&&!retired.has(id)&&!quarantine.has(id),'absent')
+      check(!removed.has(id)&&!gone(id)&&!quarantine.has(id),'absent')
       affected.add(id)
       if(kind==='issue'){
         const k=key(provider,source)
@@ -274,7 +457,7 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
       if(!v?.grip||v.holder!==who)chosen.delete(who)
     }
     const updated=Object.fromEntries([...ids,...actors].map(k=>[k,next.get(k)?.revision??integer(rev(k)+1)]))
-    const event=freeze({actor,producer,serial,ids,minute:Math.max(minute,request.minute),sequence:integer(events.length+1),
+    const event=freeze({actor,producer,serial,ids,minute:Math.max(minute,request.minute),sequence:integer((base?.sequence??0)+events.length+1),
       before,after,victims,custodians:Object.fromEntries(ids.map(id=>[id,index.views.get(id)?.holder??null])),terms:request,revisions:updated,cause:changes.map(c=>c.cause??c.kind)})
     return {event,required,fresh,apply(){
       publish(next,fresh,{request})
@@ -284,7 +467,7 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
       for(const [k,v] of Object.entries(updated))revisions.set(k,v)
       selected.clear();for(const [k,v] of chosen)selected.set(k,v)
       for(const [k,v] of numbers)issued.set(k,v)
-      previous.push({terms,event});results.set(producer,previous);events.push(event)
+      previous.push({terms,event,entry:through()+entries.length-1});results.set(producer,previous);events.push(event)
     }}
   }
   function execute(input:Request,preview=false,ledger?:Ledger,replay=false){
@@ -302,7 +485,7 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
         if(ledger){
           const status=ledger.confirm(freeze(request))
           check(status==='pending'||status==='durable','payment')
-          if(status==='pending')pending.set(key(ledger.source,request.producer,request.serial),entries.length)
+          if(status==='pending')pending.set(key(ledger.source,request.producer,request.serial),through()+entries.length)
         }
         const old=index
         plan.apply()
@@ -325,7 +508,8 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
     }catch(e){return {status:'refused',reason:(e as Error).message} as const}
   }
   if(saved!==undefined){
-    validate(saved);check(Array.isArray(saved.entries)&&Object.keys(saved).length===1)
+    validate(saved);check(Array.isArray(saved.entries)&&Object.keys(saved).length===(saved.base?2:1))
+    if(saved.base)restore(saved.base)
     for(const entry of saved.entries){
       if('adopt' in entry)check(adopt(entry.adopt))
       else if('source' in entry)check(register(entry.source,entry.revision,entry.batch))
@@ -348,9 +532,11 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
     const v=index.views.get(id)
     if(!quarantine.has(id)&&!removed.has(id)&&!v?.path.some(k=>quarantine.has(k)||removed.has(k)))return v
   }
-  function reconcile(source:string,receipts:Request[]){
+  // `pruned` holds each producer's last serial whose receipt the owner let go of
+  // after this inventory had folded it into storage.
+  function reconcile(source:string,receipts:Request[],pruned?:ReadonlyMap<string,number>){
     ready();check(valid(source)&&Array.isArray(receipts))
-    const known=events.filter(e=>e.terms.receipt===source)
+    const known=[...older,...events].filter(e=>e.terms.receipt===source&&e.serial>(pruned?.get(e.producer)??0))
     const ref=(q:Request)=>key(source,q.producer,q.serial)
     const seen=new Map<string,string>()
     for(const q of receipts){
@@ -361,11 +547,12 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
       const result=execute(q,false,undefined,true)
       if(result.status==='refused'){
         for(const c of q.changes)quarantine.add(c.id)
-        const old=results.get(q.producer)?.[q.serial-1]
-        if(old)for(const c of old.event.terms.changes)quarantine.add(c.id)
+        // A folded request with no event left only touched things that are gone.
+        const old=results.get(q.producer)?.[q.serial-1]?.event
+        if(old)for(const c of old.terms.changes)quarantine.add(c.id)
       }else pending.delete(k)
     }
-    for(const e of known)if(seen.get(ref(e.terms))!==canonical(e.terms))
+    for(const e of known)if(!same(results.get(e.producer)![e.serial-1],seen.get(ref(e.terms))??''))
       for(const c of e.terms.changes)quarantine.add(c.id)
     if(!restoring)checkpoint()
     return sorted(quarantine)
@@ -395,20 +582,30 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
     settleSale:(q:Request,ledger:Ledger)=>execute({...q,receipt:ledger.source},false,ledger),
     register,adopt,selection,save():Data{
       live()
-      const data={entries:entries.slice(0,Math.min(entries.length,...pending.values()))}
+      const data:Data={...(base?{base}:{}),entries:entries.slice(0,Math.min(entries.length,...[...pending.values()].map(n=>n-through())))}
       validated=JSON.stringify(data)
       return data
+    },
+    // Only the owner of the player's own record folds it. Smaller inventories
+    // inside other records keep the format those records were saved with.
+    fold(){live();fold()},
+    folded(producer:string){live();return (base?.digests.find(([name])=>name===producer)?.[1].length??0)/width},
+    /** Whether this exact request was applied, and whether save() already includes it or waits for a payment. */
+    recorded(q:Request){
+      live()
+      const row=results.get(q.producer)?.[q.serial-1]
+      if(row&&same(row,canonical(q)))return [...pending.values()].every(n=>row.entry<n)?'saved' as const:'pending' as const
     },
     preview:(q:Request)=>execute(q,true),commit:(q:Request)=>execute(q),
     serial(producer:string){live();return (results.get(producer)?.length??0)+1},
     owned:(k:string)=>list([...(index.owners.get(k)??[]),...defaults.has(walletId(k))?[walletId(k)]:[]]),
     held:(k:string)=>list([...(index.holders.get(k)??[]),...defaults.has(walletId(k))?[walletId(k)]:[]]),
     contents:(k:string)=>list(index.children.get(k)),at:(k:string)=>list(index.anchors.get(k)),keysFor:(k:string)=>list(index.locks.get(k)),
-    history(id:string){live();return freeze(events.filter(e=>e.ids.includes(id)))},
+    history(id:string){live();return freeze<Past[]>([...older,...events].filter(e=>e.ids.includes(id)))},
     load(id:string){live();expand([walletId(id)]);return get(id)?.loads??(index.carried.has(id)?freeze({gross:index.carried.get(id),bins:index.loads.get(key(id))}):undefined)},
     subscribe(filter:Filter,fn:(event:Event)=>void){live();const sub={filter,fn};listeners.add(sub);return ()=>{listeners.delete(sub)}},
     marked(m:string){live();return marks.has(m)},
-    audit(){live();return {count:units.size+defaults.size,marks:marks.size,sequence:events.length,subscriptions:listeners.size}},
+    audit(){live();return {count:units.size+defaults.size,marks:marks.size,sequence:(base?.sequence??0)+events.length,subscriptions:listeners.size}},
     pause(value:boolean){live();paused=value},get paused(){return paused},
     bindUse(provider:string,use:(unit:string)=>void){
       ready();check(valid(provider)&&!uses.has(provider))

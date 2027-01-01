@@ -5,7 +5,7 @@ import type {Thing,Context} from '../feature-modules/index.ts'
 import type {Residents} from '../resident-model/index.ts'
 import type {SaveState,Snapshot} from '../save-state/service.ts'
 import {links} from '../game-clock/live.ts'
-import {accepts,createInventory,profiles,key,itemId,check,type Data,type Inventory,type Request} from './index.ts'
+import {accepts,count,createInventory,profiles,key,itemId,check,type Data,type Inventory,type Request} from './index.ts'
 
 const id='inventory-and-ownership',source='resident-model'
 // Each of these keeps a record about things in this one, and lets go of what it
@@ -31,7 +31,7 @@ function bind(ctx:Context,inv:Inventory,r:Residents,store:SaveState){
   function confirm(snapshot:Snapshot){
     if(snapshot.status!=='durable'||!through)return
     const saved=snapshot.record?.data as Data
-    if(!saved||saved.entries.length!==inv.save().entries.length)return
+    if(!saved||count(saved)!==count(inv.save()))return
     const point=through
     through=0
     r.acknowledgePossessions(point)
@@ -132,7 +132,11 @@ export function inventoryQA(city:object,render:()=>void){
   if(p)return {...p,get service(){return p.service},renderPair:(wide:boolean)=>p.renderPair(wide,render)}
 }
 export default {
-  id:'inventory-and-ownership',requires:['save-state','resident-model'],version:1,scope:'world',accepts,
+  id:'inventory-and-ownership',requires:['save-state','resident-model'],version:2,scope:'world',accepts,
+  // Version 1 kept every entry for good. Those records still replay as they are
+  // and get folded at the next save. An older game can't read a folded record,
+  // so the version makes it leave the record alone.
+  migrations:{1:{accepts:data=>!(data as Data)?.base&&accepts(data),up:data=>data}},
   async setup(ctx){
     const store=ctx.get<SaveState>('save-state'),r=ctx.get<Residents>(source)
     const pending=barriers.get(ctx.city)
@@ -143,7 +147,9 @@ export default {
       ctx.signal.throwIfAborted()
     }
     const inv=createInventory(ctx.saved as Data,ctx.checkpoint,ctx.signal)
-    const readable=['empty','durable','pending','unavailable','conflict'].includes(store.snapshot(id).status)
+    const status=store.snapshot(id,'status').status
+    let due=status==='upgraded'
+    const readable=['empty','durable','upgraded','pending','unavailable','conflict'].includes(status)
     if(readable){
       bind(ctx,inv,r,store)
       const state=ctx.city.state
@@ -166,11 +172,16 @@ export default {
       probes.set(ctx.city,probe(ctx,inv,r,store))
       ctx.onCleanup(()=>probes.delete(ctx.city))
     }
-    return {service:inv,save:inv.save,...(readable?{}:{holds:paired}),update(){
+    return {service:inv,save(){inv.fold();return inv.save()},...(readable?{}:{holds:paired}),update(){
       // A damaged record, or one from a newer game, stays as it is in storage.
       // Nothing changes hands until a game that can read it is back. Pausing any
       // earlier stops features that set up their own things, and with them the game.
       if(!readable)inv.pause(true)
+      // Shrink an old save on the first frame, before the player spends
+      // anything.
+      if(!due)return
+      due=false
+      ctx.checkpoint()
     }}
   }
 } satisfies Thing
