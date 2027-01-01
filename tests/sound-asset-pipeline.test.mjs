@@ -9,13 +9,14 @@ import {SoundAssets} from '../src/things/sound-asset-pipeline/index.ts'
 import thing from '../src/things/sound-asset-pipeline/thing.ts'
 import {compile} from '../tools/things/sound-asset-pipeline/catalogue.mjs'
 import {migration,core} from '../tools/things/sound-asset-pipeline/migration.mjs'
+import {production} from '../tools/things/sound-asset-pipeline/production.mjs'
 import {audit,folder,pack,verify,inventory,sources} from '../tools/things/sound-asset-pipeline/pack.mjs'
 import {exercise} from '../tools/things/sound-asset-pipeline/qa.mjs'
 import {epoch,fixture,seal,signal} from '../tools/things/sound-asset-pipeline/fixture.mjs'
 import {sha} from '../tools/things/sound-asset-pipeline/rights.mjs'
 
 const refs=readFileSync('REFERENCES.md','utf8')
-const audio=signal()
+const audio=signal(),press='assets/things/metalworking-station/drill.mp3'
 const stage=({catalogue,files,proof})=>compile(catalogue,files,{fixture:true,proof,now:epoch})
 
 test('one immutable delivery per file and both footstep sources, no invented approval',()=>{
@@ -23,9 +24,11 @@ test('one immutable delivery per file and both footstep sources, no invented app
   verify('public',a)
   assert.deepEqual(a.products,audit('public',{reverse:true}).products)
   assert.equal(a.manifest.status,'pending')
-  assert.deepEqual(a.manifest.deliveries.map(d=>d.path),core)
-  assert.deepEqual(a.manifest.deliveries.map(d=>[d.bytes,d.channels]),[[168812,1],[85220,1],[280844,1],[617444,2],[232748,1]])
-  assert.deepEqual(a.rows.map(r=>r.creator),['Fantozzi','kentspublicdomain','mycompasstv','TRP','lastraindrop','Fantozzi'])
+  assert.deepEqual(a.manifest.deliveries.map(d=>d.path).sort(),[...core,press])
+  const live=a.manifest.deliveries.filter(d=>d.path!==press),credited=a.rows.filter(r=>r.path!==press)
+  assert.deepEqual(live.map(d=>[d.status,d.bytes,d.channels]),
+    [[168812,1],[85220,1],[280844,1],[617444,2],[232748,1]].map(size=>['pending',...size]))
+  assert.deepEqual(credited.map(r=>r.creator),['Fantozzi','kentspublicdomain','mycompasstv','TRP','lastraindrop','Fantozzi'])
   assert.deepEqual(a.rows.at(-1).parties,['qubodup'])
   for(const row of a.rows)assert(row.url.includes('10338')||refs.includes(row.url))
   assert.equal(a.blocked.length,5)
@@ -63,6 +66,25 @@ test('bundled catalogue stays detached, readable offline and independent of play
   assert.equal(sound.assets,undefined)
   assert(!service.lookup('feet').available)
   assert.deepEqual(service.credits(),[])
+})
+
+test('a reviewed recording plays beside the five pending ones, with its own credit, until it is withdrawn',()=>{
+  const service=new SoundAssets(new AbortController().signal),{catalogue,proof}=production()
+  const id='pse-drill-press',found=service.lookup(id,1)
+  assert.deepEqual(service.verifyRights(id,1),{approved:true,reason:'reviewed'})
+  for(const d of migration().deliveries)assert.deepEqual(service.verifyRights(d.assetId),{approved:false,reason:'pending review'})
+  assert.deepEqual(found.credits.map(c=>[c.creator,c.licence]),[['Work With Sounds / Werstas','CC BY 4.0 International']])
+  assert(refs.includes(found.credits[0].url)&&refs.includes(found.credits[0].uri))
+  service.withdraw(found.deliveries[0].sources[0],'owner request')
+  assert.deepEqual(service.verifyRights(id,1),{approved:false,reason:'owner request'})
+  const files=inventory('public'),build=bank=>compile(bank,files,{proof})
+  assert.equal(build(catalogue).manifest.revision,audit().manifest.revision)
+  // Neither an edited record nor any bank other than the pinned one is released.
+  const changed=structuredClone(catalogue),extra=changed.deliveries.find(d=>d.assetId===id)
+  extra.changes+=' Again.'
+  assert.throws(()=>build(changed),/pse-drill-press.*reviewed delivery/)
+  files.delete(press)
+  assert.throws(()=>compile(migration(),files),/Production promotion refused/)
 })
 
 for(const version of ['CC-BY-4.0','CC-BY-3.0'])test('independent rejection, repair and UTC expiry '+version,async()=>{
@@ -140,7 +162,7 @@ test('private staging, stale compressed variants, section integrity and failure 
     writeFileSync(dest+'.br','old')
     writeFileSync(dest+'.gz','old')
   }
-  for(const name of core)copy(name)
+  for(const name of [...core,press])copy(name)
   for(const name of Object.keys(audit().products))copy(join(folder,name))
   const file=join(root,'assets/sources.txt')
   writeFileSync(file,refs)
@@ -154,7 +176,7 @@ test('private staging, stale compressed variants, section integrity and failure 
   mkdirSync(live)
   writeFileSync(join(live,'current'),'prior')
   await assert.rejects(promote(live,stage=>{
-    for(const name of [...core,...Object.keys(audit().products).map(k=>join(folder,k)),'assets/sources.txt']){
+    for(const name of [...core,press,...Object.keys(audit().products).map(k=>join(folder,k)),'assets/sources.txt']){
       mkdirSync(dirname(join(stage,name)),{recursive:true})
       copyFileSync(join(root,name),join(stage,name))
     }

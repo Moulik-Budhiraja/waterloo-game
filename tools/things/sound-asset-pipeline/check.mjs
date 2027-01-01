@@ -122,7 +122,8 @@ function staged(root){
     assert.equal(Number(probe.sample_rate),d.rate)
     return [d.path,d.bytes,d.channels,d.digest]
   })
-  assert.equal(files.reduce((n,f)=>n+f[1],0),1385068)
+  // The five inherited recordings keep their exact bytes beside reviewed ones.
+  assert.equal(files.filter(([path])=>core.includes(path)).reduce((n,f)=>n+f[1],0),1385068)
   return files
 }
 
