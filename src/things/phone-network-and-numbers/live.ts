@@ -70,19 +70,22 @@ export function mobile(city:Connections,phone:Carrier,clock:GameClock,sample:()=
       ()=>ref('phone.network.data-refused',{reason:literal(copy(signal(cause)))})
   }
   function status(){
-    const {percent,source,bars,reason}=phone.status()!,{due,remaining,arrears}=phone.plan()!
+    const {percent,source,bars,reason}=phone.status()!,{due,remaining,arrears,oldest,suspended}=phone.plan()!
     const data=Math.round(remaining/1e6)/1000
     if(refusal&&(refusal.reason!==reason||refusal.bars!==bars||refusal.due!==due))refusal=undefined
     const cause=refusal?.cause
-    const stamp=[percent,source,bars,reason,due,data,arrears,cause].join('/')
+    const stamp=[percent,source,bars,reason,due,data,arrears,oldest?.due,cause].join('/')
     function lines(){
       const line=bars===1?(source?'phone.network.power-one':'phone.network.signal-one'):
         source?'phone.network.power':'phone.network.signal'
       const feedback=cause?[dataRefusal(cause)]:[]
+      // Money owed goes with the date it was due, not with the next renewal.
+      const bill=oldest?[ref('phone.network.due',{date:oldest.due,amount:arrears}),
+        ...suspended?[]:[ref('phone.network.stop',{date:oldest.grace})]]:
+        [due>253402318799999?ref('phone.network.end',{amount:arrears}):ref('phone.network.due',{date:due,amount:arrears})]
       return [home,...feedback,()=>ref(line,
         {battery:percent/100,bars,reason:literal(copy(signal(reason)))}),
-        ref('phone.network.plan',{data,amount:price}),due>253402318799999?
-          ref('phone.network.end',{amount:arrears}):ref('phone.network.due',{date:due,amount:arrears})]
+        ref('phone.network.plan',{data,amount:price}),...bill]
     }
     return {stamp,lines}
   }

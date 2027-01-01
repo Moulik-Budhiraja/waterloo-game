@@ -1457,6 +1457,7 @@ export const messages=[
   message("phone.network.power","phone · network",{"battery":"percent","bars":"count","reason":"literal"},"{battery} charging · {bars} bars · {reason}","{battery} en charge · Signal ({bars}) · {reason}"),
   message("phone.network.plan","phone · network",{"data":"fixed3","amount":"price"},"{data} GB left · {amount}/month","{data} Go restants · {amount}/mois"),
   message("phone.network.due","phone · network",{"date":"instant","amount":"cents"},"Due {date} · {amount} unpaid","Échéance le {date} · Impayé : {amount}"),
+  message("phone.network.stop","phone · network",{"date":"instant"},"Service stops {date}","Suspension le {date}"),
   message("phone.network.end","phone · network",{"amount":"cents"},"End of term · {amount} unpaid","Fin du contrat · Impayé : {amount}"),
   message("phone.signal.off","phone · signal",{},"flat","à plat"),
   message("phone.signal.airplane","phone · signal",{},"airplane","mode avion"),

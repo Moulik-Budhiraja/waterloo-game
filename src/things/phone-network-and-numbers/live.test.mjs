@@ -112,6 +112,43 @@ for(const funds of [true,false])test(`bill refusal stays visible and retry charg
   assert.equal(f.ledger().payments.length,1)
 })
 
+// September 17 activation: bills fall due on the 17th and service stops a week later.
+for(const [lang,due,stops,second] of [
+  ['en-CA',/^Due October 17, 2026 · \$35\.00 unpaid$/,'Service stops October 24, 2026',/^Due November 17, 2026 · /],
+  ['fr-CA',/^Échéance le 17 octobre 2026 · Impayé : 35,00\s\$\s*$/,'Suspension le 24 octobre 2026',/^Échéance le 17 novembre 2026 · /]
+])test(`the home page dates an unpaid bill like the bill page does (${lang})`,t=>{
+  const {f,p,body,city,ui}=handset(t,lang)
+  f.powerSource()
+  city.state.data.cash=70
+  city.show=(_,lines,choices,page)=>{
+    city.panel.dataset.page=page;city.choices=choices;bindLines(body,lines)
+  }
+  city.phone=()=>{const choices=[];ui.options(choices);ui.open(choices,'')}
+  const tap=key=>city.choices.find(c=>c.field?.key===key)[1]()
+  const home=()=>{city.phone();return body.text.split('\n')}
+  const bill=()=>{city.phone();tap('phone.network.bill');return body.text.split('\n')[0]}
+  const first=p.plan().due
+  assert.match(home().at(-1),lang==='en-CA'?/^Due October 17, 2026 · \$0\.00 unpaid$/:/^Échéance le 17 octobre 2026 · Impayé : 0,00/)
+  f.advanceTo(first+1)
+  assert.match(home().at(-2),due)
+  assert.equal(home().at(-1),stops)
+  const date=home().at(-2).split(' · ')[0]
+  assert.equal(bill().split(' · ')[0],date)
+  f.advanceTo(p.plan().grace)
+  assert.equal(p.plan().suspended,true)
+  assert.match(home().at(-1),due,'the status already says suspended, so a past cut-off is not repeated')
+  f.advanceTo(p.plan().due+1)
+  assert.equal(p.plan().arrears,7000)
+  assert.equal(home().at(-1).split(' · ')[0],date,'two bills: still the oldest')
+  assert.equal(bill().split(' · ')[0],date)
+  tap('phone.bill.pay')
+  assert.match(body.text.split('\n').at(-2),second,'paying the oldest moves on to the next bill')
+  assert.match(bill(),second)
+  tap('phone.bill.pay')
+  assert.equal(p.plan().arrears,0)
+  assert.match(body.text.split('\n').at(-1),lang==='en-CA'?/^Due December 17, 2026 · \$0\.00/:/^Échéance le 17 décembre 2026 · Impayé : 0,00/)
+})
+
 function beforeRenewal(t){
   const f=fixture(),p=f.phone,due=p.plan().due
   f.powerSource()
