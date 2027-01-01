@@ -202,6 +202,27 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:((p:Point)=>I
     batch=undefined
     for(const [owner,fn] of [...listeners])if(listeners.get(owner)===fn)try{fn(event)}catch{report('Listener '+owner)}
   }
+  function settleAt(instant:number,s:Environment){
+    snow.set(instant,winter(s))
+    active.set(instant,supply(s))
+  }
+  // History is never saved. A planned past can be read again instead. Start
+  // under the most that weather lays down, and look back until none of it is
+  // left to matter. Snow on the ground then outlives a reload.
+  const buried={depth:.05,measured:false,freeze:true,thaw:false}
+  function recall(){
+    const now=history.instant,before=history
+    for(const days of [1,4,16,64]){
+      const steps=env.replay(now-days*86400000,now)
+      if(!steps)break
+      const [{from,sample}]=steps
+      history=active=new Film(from,supply(sample),1)
+      solids=snow=new Winter(from,winter(sample),buried)
+      for(const {from,sample} of steps)settleAt(from,sample)
+      if(history.start()>=0&&solids.start()>=0)break
+    }
+    if(history!==before)env.invalidate(id)
+  }
   const unsubscribe=env.subscribe(id,event=>{
     const prior=city
     city=env.current()
@@ -211,11 +232,15 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:((p:Point)=>I
       city.origins.precipitation==='provider'){
       history=new Film(city.instant,supply(city));solids=new Winter(city.instant,winter(city))
     }
-    inferred=city.instant-prior.instant>1000
-    snow=city.instant===committed()?solids:solids.copy()
-    snow.set(city.instant,winter(city))
-    active=city.instant===committed()?history:history.copy()
-    active.set(city.instant,supply(city))
+    const live=city.instant===committed(),from=history.instant
+    snow=live?solids:solids.copy()
+    active=live?history:history.copy()
+    // Lay down what fell during a skip before the weather it ended in.
+    // Without a plan the last input still stands for the whole gap.
+    const gap=city.instant-from>1000,steps=gap?env.replay(from,city.instant):null
+    inferred=gap&&!steps
+    for(const {from,sample} of steps??[])settleAt(from,sample)
+    settleAt(city.instant,city)
     publish(event.changed)
   })
   const groundOff=index.groundChanged((_,parts)=>publish(['geometry'],parts))
@@ -442,7 +467,7 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:((p:Point)=>I
       try{env.change(id,rows)}finally{batch=undefined}
     }
   }
-  return {service,film:()=>active,solid:()=>snow,failures,report,
+  return {service,recall,film:()=>active,solid:()=>snow,failures,report,
     contacts,contactRevision:()=>contactRevision,committed:()=>active===history,
     reset(){active=new Film(city.instant,supply(city));snow=new Winter(city.instant,winter(city))},
     restore(){active=history;snow=solids},
