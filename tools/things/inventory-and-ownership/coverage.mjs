@@ -23,7 +23,7 @@ export function contacts(){
   while(!carries({id:n,action:'walk'}))n++
   for(const test of ['drop','blocked','movement','strike','miss','equal','weight','wall','glass','door','floor','open','return','second']){
     const e=new Encounters(),s=createInventory(),a=Object.create(Satchels.prototype)
-    const phys={plan:{floor:()=>p.y},wet:()=>false,blocked:()=>false}
+    const phys={plan:{floor:()=>p.y},height:()=>p.y,wet:()=>false,blocked:()=>false}
     let owner=A,tries=0
     p.elapsed=0
     const api=satchels(s,e,minute,()=>owner,()=>({city:'Waterloo',room:'LIB',level:2}),b=>clearReach(p,b,phys))

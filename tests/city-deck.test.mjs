@@ -5,6 +5,7 @@ import {local,inRing} from '../src/geo.ts'
 import {heightsTower,heightsDeck} from '../src/west-heights-plan.ts'
 import {terminalRoofs} from '../src/terminal-plan.ts'
 import {Walker} from '../src/physics.ts'
+import {Encounters} from '../src/encounters.ts'
 import {parkingDeck,deckLocal,deckLevel,deckPoint,deckStairs,deckWalk,deckHeadroom,deckOutline,rampLevel} from '../src/city-deck.ts'
 
 function walk(points,y,maxSlope=.68){
@@ -100,5 +101,14 @@ test('walkable approaches under raised structures clear the drawn ceilings, beam
       assert.ok(q&&q.over*spacing**2>=area&&q.min>2.25,JSON.stringify(q))
     }
     assert.deepEqual(results.filter(a=>a.error),[])
+  }
+})
+test('a satchel is dropped on the storey its carrier stands on, wherever the player is',()=>{
+  const [x,z]=deckPoint(36.83,85.12),below=ground.at(x,z)
+  for(const y of [deckLevel,below])for(const player of [deckLevel,below]){
+    const e=new Encounters()
+    phys.walkY=player
+    assert.ok(e.drop(4,{x,y,z},0,phys),'from '+y+' with the player at '+player)
+    assert.ok(Math.abs(e.bags.get(4).y-y)<.21)
   }
 })

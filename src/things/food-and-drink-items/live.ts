@@ -54,7 +54,7 @@ export function install(ctx:Context,service:FoodItems){
   const minute=residents.minute()
   if(minute===tried)return
   tried=minute
-  if(journal.collect(Math.floor(clock.serviceInstant(date,0)/60000)))cleaned=dayKey
+  if(journal.collect(Math.floor(clock.boundary(date,0)/60000)))cleaned=dayKey
  }
  // Spots around the feet with room for a cup or a closed box, working outwards.
  function spots(count:number){
@@ -65,7 +65,7 @@ export function install(ctx:Context,service:FoodItems){
   })
   for(let n=6;n<66&&found.length<count;n++){
    const r=.15*Math.sqrt(n),a=p.heading+n*2.39996
-   const x=p.x+r*Math.sin(a),z=p.z+r*Math.cos(a),y=phys.current?phys.height(x,z):phys.plan.floor(x,z)
+   const x=p.x+r*Math.sin(a),z=p.z+r*Math.cos(a),y=phys.height(x,z,p.y)
    if(!Number.isFinite(y)||Math.abs(p.y-y)>.21||phys.wet(x,z)||phys.blocked(x,y+.08,z,.12,.2)||
     lying.some(([u,h,v])=>Math.abs(h-y)<.5&&Math.hypot(u-x,v-z)<.25)||
     !clear(phys,{x:p.x,y:p.y+.6,z:p.z},{x,y:y+.1,z}))continue

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {Encounters,character,inReach,carries,gap} from '../src/encounters.ts'
 
-const street={wet:()=>false,blocked:()=>false,plan:{at:()=>undefined,floor:()=>0}}
+const street={wet:()=>false,blocked:()=>false,plan:{at:()=>undefined,floor:()=>0},height:()=>0}
 const person=id=>({id,x:0,y:0,z:-.9,a:Math.PI,action:'walk'})
 const player=()=>({x:0,y:0,z:0,elapsed:0})
 function advance(e,p,seconds,world=street,seen=true){

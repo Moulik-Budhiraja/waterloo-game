@@ -8,8 +8,10 @@ import {createClock} from '../src/things/game-clock/index.ts'
 import {install} from '../src/things/food-and-drink-items/live.ts'
 import {FoodItems} from '../src/things/food-and-drink-items/index.ts'
 import {accepts} from '../src/things/food-and-drink-items/state.ts'
+import {supports} from '../src/things/food-and-drink-items/placements.ts'
+import {choices} from '../src/things/interaction-arbitration/live.ts'
 import {english} from '../src/things/localized-text-system/screen.ts'
-import {itemId} from '../src/things/inventory-and-ownership/index.ts'
+import {itemId,key} from '../src/things/inventory-and-ownership/index.ts'
 
 const pack=itemId('city-property','pack'),day=86400000,epoch=Date.UTC(2026,11,19,17)
 const hooland={id:2100250005,x:425.371,z:-355.605},naija={id:2100280102,x:531.913,z:-583.751}
@@ -24,7 +26,7 @@ function cafe(t,{db,food,now=epoch}={}){
     activity:{points:{cells:points,at:()=>[...points.values()].flat()}}}
   const life={portions:0,hotLines:0,started:0,hands:{model:()=>new Mesh()},returns:city.returns,takeawayOpen:()=>false}
   const player={x:0,y:0,z:0,heading:0,grounded:true,elapsed:0}
-  const physics={walls:{grid:{around:()=>[]}},viewCast:()=>1,blocked:()=>false,wet:()=>false,height:()=>0,plan:{floor:()=>0}}
+  const physics={walls:{grid:{around:()=>[]}},viewCast:()=>1,blocked:()=>false,wet:()=>false,height:()=>0}
   const get={'inventory-and-ownership':inv,'game-clock':clock,'resident-model':{minute,resolve:(ns,n)=>ns+'/'+n},
     'save-state':{snapshot:()=>({status:'durable'})},
     'interaction-arbitration':{register(p){providers.set(p.id,p);return()=>providers.delete(p.id)}}}
@@ -35,7 +37,7 @@ function cafe(t,{db,food,now=epoch}={}){
     physics,get:k=>get[k],checkpoint(){},onCleanup:f=>undo.push(f)},new FoodItems(async()=>{throw Error('not drawn')}))
   const stop=()=>{undo.reverse().forEach(f=>f());undo.length=0;a.stop()}
   t.after(stop)
-  const x={a,city,inv,life,live,journal:live.journal,notes,physics,player,page,clock,stop,
+  const x={a,city,inv,life,live,journal:live.journal,notes,physics,player,page,room,clock,stop,
     // Stand at a venue's meal counter.
     at({id,x:px,z}){
       room.l.b.id=id;player.x=px;player.z=z
@@ -59,7 +61,7 @@ function cafe(t,{db,food,now=epoch}={}){
     },
     finish(){while(city.data.item&&x.bite());return !city.data.item},
     eat(type,venue){assert.ok(x.buy(type,venue));assert.ok(x.finish())},
-    offers:()=>[...providers.values()].flatMap(p=>p.query().map(o=>({label:o.label,run:()=>p.begin({},o)}))),
+    offers:()=>[...providers.values()].flatMap(p=>p.query().map(o=>({label:o.label,priority:o.priority,run:()=>p.begin({},o)}))),
     press(label){
       const o=x.offers().find(o=>o.label===label)
       return !!o&&o.run()
@@ -143,9 +145,74 @@ test('a plate in the hand goes back too, and only from beside the counter',t=>{
     assert.equal(x.press('Return dirty plates'),false)
     delete x.life[busy]
   }
+  // The same key would otherwise buy another meal.
+  const [point]=x.room.activity.points.at(),order=choices()({label:'Curry rice',point,order:true},false,()=>{},false,false)
+  assert.ok(x.offers().find(o=>o.label==='Return dirty plates').priority>order.priority)
   assert.ok(x.press('Return dirty plates'))
   assert.deepEqual(x.journal.plates(),[])
   assert.ok(x.buy('meal',hooland))
+})
+
+test('the cleaners leave unfinished food, and empties someone has put away',t=>{
+  let x=cafe(t)
+  const table={at:[0,.75,.6],yaw:0,width:.5,depth:.5}
+  supports.set(x.room,[table])
+  // Half a meal, set down at a table.
+  assert.ok(x.buy('meal',hooland));assert.ok(x.bite())
+  const meal=x.city.data.property.food,{left}=x.journal.readUnit(meal)
+  x.atBin()
+  const put=x.offers().find(o=>o.label.startsWith('Set down '))
+  assert.ok(put.run())
+  assert.equal(JSON.parse(x.inv.get(meal).place.anchor)[0],'food-table')
+  // A cup on a shelf at home.
+  x.eat('coffee')
+  const [cup]=x.journal.empties(),shelf=key('home-shelf',308)
+  assert.ok(x.city.property.settle('city-property',[{kind:'drop',id:cup.id,holder:'player',
+    place:{anchor:shelf,offsite:true}}],'player',undefined,()=>true))
+  x=x.reload(epoch+3*day);x.frame()
+  assert.equal(x.journal.readUnit(meal).left,left)
+  assert.ok(x.inv.get(meal))
+  assert.deepEqual(x.inv.at(shelf).map(v=>v.id),[cup.id])
+})
+
+test('the cleaners clear a plate from a table, a thrown cup at rest and an empty handed back',t=>{
+  const x=cafe(t)
+  supports.set(x.room,[{at:[0,.75,.6],yaw:0,width:.5,depth:.5}])
+  fill(x)
+  x.eat('meal',hooland);x.atBin()
+  const [plate]=x.journal.plates()
+  assert.ok(x.press('Set down dirty plate'))
+  assert.equal(JSON.parse(x.inv.get(plate.id).place.anchor)[0],'food-table')
+  // The places physics-and-ragdoll/throws.ts and a resident with full hands use.
+  const y=cafe(t)
+  const cups=[key('throws','cup',1),key('food-returns','resident/7')].map(anchor=>{
+    y.eat('coffee')
+    const [{id}]=y.journal.empties()
+    assert.ok(y.city.property.settle('city-property',[{kind:'drop',id,holder:'player',place:{anchor,offsite:true}}],'player',undefined,()=>true))
+    return id
+  })
+  for(const [saved,ids] of [[x,[plate.id]],[y,cups]]){
+    const next=saved.reload(epoch+day)
+    next.frame()
+    for(const id of ids){
+      assert.equal(next.inv.get(id),undefined)
+      assert.equal(next.journal.readUnit(id).outcome,'retired')
+    }
+  }
+})
+
+test('the cleaners come at midnight on the nights the clocks change',t=>{
+  for(const [dropped,checked,left] of [
+    // Autumn: dropped at 00:10 and still there at 00:40 the same night.
+    [Date.UTC(2027,10,7,4,10),Date.UTC(2027,10,7,4,40),1],
+    // Spring: dropped at 23:30 and gone at 00:30.
+    [Date.UTC(2027,2,14,4,30),Date.UTC(2027,2,14,5,30),0]]){
+    let x=cafe(t,{now:dropped})
+    x.frame();x.eat('coffee')
+    assert.ok(x.city.food.dropEmpties())
+    x=x.reload(checked);x.frame()
+    assert.equal(x.outcomes().length,left,new Date(checked).toISOString())
+  }
 })
 
 test('a skip over several days leaves the same city as playing each one, and idle days write nothing',t=>{
@@ -218,6 +285,14 @@ test('with no bin near, empties go on clear ground and the cleaners take them ov
   x.physics.blocked=()=>true
   assert.equal(x.city.food.dropEmpties(),false)
   assert.equal(x.city.food.empties(),10)
+  x.physics.blocked=()=>false
+  // Water, a closed view, and ground more than a step up or down.
+  for(const [check,value] of [['wet',true],['viewCast',0],['height',.3],['height',-.3]]){
+    const open=x.physics[check]
+    x.physics[check]=()=>value
+    assert.equal(x.city.food.dropEmpties(),false,check)
+    x.physics[check]=open
+  }
   // A wall to the east.
   x.physics.blocked=u=>u>x.player.x+.3
   assert.ok(x.city.food.dropEmpties())
@@ -239,6 +314,18 @@ test('with no bin near, empties go on clear ground and the cleaners take them ov
   x=x.reload(epoch+day);x.frame()
   assert.deepEqual(x.outcomes(),['dirty'])
   assert.equal(x.reload().journal.blocked,false)
+})
+
+test('empties land on the deck the player stands on, or the ground beneath it',t=>{
+  for(const level of [0,19]){
+    const x=cafe(t)
+    x.eat('coffee')
+    x.physics.height=(_x,_z,near)=>near>10?19:0
+    x.player.y=level
+    const [{id}]=x.journal.empties()
+    assert.ok(x.city.food.dropEmpties())
+    assert.equal(x.inv.get(id).place.xyz[1],level)
+  }
 })
 
 test('the last bite says how to make room for what is in the backpack',t=>{
@@ -274,6 +361,12 @@ test('filling up at a fountain reuses the empty bottle',t=>{
     assert.equal(x.packed().length,1)
     if(n===9)x=x.reload()
   }
+  // A bottle taken without paying still belongs to the shop.
+  x=cafe(t)
+  assert.ok(x.buy('drink',undefined,true));assert.ok(x.finish())
+  const [taken]=x.packed()
+  assert.ok(x.city.refill(true))
+  assert.deepEqual(x.packed(),[taken])
   // A coffee cup is no bottle.
   x=cafe(t);x.eat('coffee')
   assert.ok(x.city.refill(true))

@@ -205,7 +205,7 @@ export class Encounters {
     const y=source.y
     for(const offset of [0,Math.PI/2,-Math.PI/2,Math.PI]){
       const [x,z]=local(source.x,source.z,angle+offset,-.48,this.active.get(id)?.mode==='down'&&this.carrying!==id?-.91:-.32)
-      const base=phys.current?phys.height(x,z):phys.plan.floor(x,z)
+      const base=phys.height(x,z,y)
       if(phys.wet(x,z)||phys.blocked(x,y+.08,z,.26,.38)||Math.abs(y-base)>.21)continue
       const bag={x,y:base,z,id,angle}
       if(this.property&&!this.property('drop',bag))return false

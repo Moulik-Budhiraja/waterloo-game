@@ -1066,7 +1066,9 @@ export class Connections {
   }
   private dropEmpties(){
     if(!this.canDropEmpties())return
-    this.notify(label(this.state.food!.dropEmpties()?'connections.notice.dropped-empties':'connections.notice.move-to-a-clear-spot'))
+    const food=this.state.food!
+    this.notify(label(!food.dropEmpties()?'connections.notice.move-to-a-clear-spot':
+      food.empties()?'connections.notice.dropped-some-empties':'connections.notice.dropped-empties'))
   }
   drop(){
     const e=this.crowd.encounters
