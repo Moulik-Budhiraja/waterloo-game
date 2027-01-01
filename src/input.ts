@@ -323,7 +323,13 @@ export class Controls {
       this.lastInput=performance.now()
     })
     // Release gameplay keys before the UI suppresses a keyup on a newly focused button.
-    window.addEventListener('keyup',e=>{this.keys.delete(e.code);if(e.code==='KeyE')this.arbitration?.edge('interact',false,'KeyE')},true)
+    window.addEventListener('keyup',e=>{
+      this.keys.delete(e.code)
+      // macOS reports no keyup for a key released while Command is down, so let go of them all with it.
+      const command=e.key==='Meta'
+      if(command)for(const k of this.keys)if(!k.startsWith('Shift'))this.keys.delete(k)
+      if(command||e.code==='KeyE')this.arbitration?.edge('interact',false,'KeyE')
+    },true)
     window.addEventListener('blur',()=>{this.focused=false;this.clear()})
     document.addEventListener('visibilitychange',()=>{if(document.hidden)this.clear()})
     a.onpointerdown=e=>{if(pointer!==-1||paused())return

@@ -100,3 +100,21 @@ for(const rider of [false,true])test(`only full HUD suspension blocks Space for 
   space()
   assert.deepEqual(sample(),[true,true])
 })
+
+test('keys released under Command stop when Command comes up, and Shift stays',t=>{
+  const {controls}=setup(t)
+  controls.grab=false // W would ask for the pointer
+  document.body={classList:{toggle(){}}}
+  const edges=[]
+  controls.arbitration={enabled:true,edge:(...e)=>edges.push(e)}
+  const key=(type,code,meta=false)=>window.dispatchEvent(Object.assign(new Event(type),{code,key:code.startsWith('Meta')?'Meta':code,metaKey:meta}))
+  key('keydown','KeyW');key('keydown','ShiftLeft');key('keydown','KeyE')
+  key('keydown','MetaLeft',true)
+  assert.deepEqual([...controls.keys],['KeyW','ShiftLeft'])
+  // macOS reports no keyup for a letter released while Command is down.
+  key('keyup','MetaLeft')
+  assert.deepEqual([...controls.keys],['ShiftLeft'])
+  assert.deepEqual(edges,[['interact',true,'KeyE'],['interact',false,'KeyE']])
+  key('keydown','KeyW')
+  assert(controls.keys.has('KeyW'))
+})
