@@ -266,6 +266,29 @@ for(const active of [0,1])test(`a car on top of fallen cycle ${active} is never 
   car.leave()
 })
 
+for(const active of [0,1])test(`cycle ${active} never turns solid round someone standing in it`,async()=>{
+  for(const end of [-1,0,1])for(const who of ['player','resident']){
+    const s=await city(active),{c,p,v}=s,name=who+' at '+end
+    const along=[Math.sin(v.yaw),Math.cos(v.yaw)],resident={x:p.x+9,y:0,z:p.z}
+    c.people=()=>[resident]
+    // `off` metres to the side of one end, or of the middle.
+    const put=(off,q=end*.6)=>{
+      const x=v.at.x+q*along[0]+off*along[1],z=v.at.y+q*along[1]-off*along[0]
+      if(who==='player')p.teleport(x,0,z,0);else Object.assign(resident,{x,z})
+    }
+    for(const off of [0,.3,-.55]){
+      put(off)
+      for(let i=0;i<5;i++)s.frame()
+      assert(!solid(s),`${name}: solid round them, ${off} m off`)
+    }
+    // Someone on a deck above it is not in the way. Nor is anyone beside it.
+    if(who==='resident'){put(0);resident.y=3}
+    else put(1)
+    s.frame()
+    assert(solid(s),name+': still loose')
+  }
+})
+
 test('light loose boxes all round a fallen rider do not keep them down',async()=>{
   for(const mass of [3,14]){
     const s=await city(0),{solver}=s

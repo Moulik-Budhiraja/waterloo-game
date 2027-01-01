@@ -12,6 +12,7 @@ import type {Chase} from './camera.ts'
 import type {Life} from './life.ts'
 import {paths} from './cycle-paths.ts'
 import {batchCycleTrim} from './cycle-trim.ts'
+import {distSq,type Pt} from './geo.ts'
 
 // Tangent fillets in metres. Preserve the pump stop as a separate leg.
 function round(path:number[][],r:number){
@@ -699,16 +700,19 @@ export class Cycles {
  }
  // A cycle nobody rides keeps walkers and cars out. While the player is down
  // it only keeps them from standing up inside it. After a fall or a reload a
- // car can be on top of it, so it lets every car clear before it turns solid.
+ // car can be on top of it, and people can walk into it until it is solid. It
+ // lets them all clear first, or it would shut them in.
  outline(v:Cycles['vehicles'][number],i:number){
   if(Math.hypot(this.p.x-v.at.x,this.p.z-v.at.y)>=25){solid.delete(v);return}
   const d=i?.70:.58,x=Math.sin(v.yaw)*d,z=Math.cos(v.yaw)*d,y=this.phys.height(v.at.x,v.at.y)
-  const r=i?.405:.34,bodies=this.phys.bodies
+  const r=i?.405:.34,bodies=this.phys.bodies,a:Pt=[v.at.x-x,v.at.y-z],b:Pt=[v.at.x+x,v.at.y+z]
   if(bodies?.falls?.player)solid.delete(v)
-  else if(!solid.has(v)&&!bodies?.sweep({kind:'capsule',radius:r-.03,halfLength:.58-r},
-   {position:[v.at.x-x,y+.6,v.at.y-z]},{position:[v.at.x+x,y+.6,v.at.y+z]},
+  else if(!solid.has(v)&&
+   ![this.p,...this.people()].some(q=>Math.abs(q.y-y)<1.7&&distSq(q.x,q.z,a,b)<(r+.33)**2)&&
+   !bodies?.sweep({kind:'capsule',radius:r-.03,halfLength:.58-r},
+   {position:[a[0],y+.6,a[1]]},{position:[b[0],y+.6,b[1]]},
    {owner:'cars',accepts:['car'],actors:false}).length)solid.add(v)
-  this.phys.vehicles.line([v.at.x-x,v.at.y-z],[v.at.x+x,v.at.y+z],r,y,y+1.15,false).loose=!solid.has(v)
+  this.phys.vehicles.line(a,b,r,y,y+1.15,false).loose=!solid.has(v)
  }
  draw(deferPlayer=false){
   this.vehicles.forEach((v,i)=>{
