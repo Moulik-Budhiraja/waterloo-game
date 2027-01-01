@@ -1,6 +1,7 @@
 import {unsigned,randomSeed} from './climate.ts'
 import {createWeather,physical,type Reading} from './index.ts'
 import type {EnvironmentState} from '../environment-state/index.ts'
+import type {Reader} from '../environment-state/local.ts'
 import type {Draw} from './plan.ts'
 
 export type Saved={seed:number,model:1}
@@ -28,14 +29,16 @@ export function install(clock:Dependencies[0],env:EnvironmentState,saved:unknown
   function attach(){
     planner.stats()
     let sample:Reading
-    detach=env.register('weather-system','weather-system',input=>{
+    const read:Reader=input=>{
       try{
         sample=planner.at(input.instant)
         const fields=physical(sample)
         if(fault==='patch')fields.cloud=NaN
         return fields
       }catch(error){reset();throw error}
-    },()=>({gain:fault==='presentation'?NaN:sample.gain,dryMist:sample.dryMist}))
+    }
+    read.edges=(from,through)=>[...planner.between(from,through)].flatMap(e=>e.type==='boundary'?e.instant:[])
+    detach=env.register('weather-system','weather-system',read,()=>({gain:fault==='presentation'?NaN:sample.gain,dryMist:sample.dryMist}))
   }
   attach()
   fail?.('after')
