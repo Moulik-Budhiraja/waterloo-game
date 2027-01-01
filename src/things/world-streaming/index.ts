@@ -75,8 +75,8 @@ function pool(limit:number){
 }
 function safely(fn:()=>void){try{fn()}catch(e){console.error(e)}}
 function dispose(e:Entry){for(const b of [...e.batches.values()].reverse())safely(()=>b.dispose());e.batches.clear()}
-async function read(url:string,signal:AbortSignal){
-  const r=await fetch(root+url,{cache:'no-cache',signal:AbortSignal.any([signal,AbortSignal.timeout(45000)])})
+async function read(url:string,signal:AbortSignal,cache:RequestCache='no-cache'){
+  const r=await fetch(root+url,{cache,signal:AbortSignal.any([signal,AbortSignal.timeout(45000)])})
   if(!r.ok)throw Error(url+' HTTP '+r.status)
   return r.arrayBuffer()
 }
@@ -205,7 +205,8 @@ export class WorldStreaming{
     this.reserved+=ref.bytes
     this.reservePeak=Math.max(this.reservePeak,this.reserved)
     try{
-      const b=await this.jobs.run(signal,()=>read(ref.url,signal))
+      // The name is the digest checked below, so a copy the browser kept is never stale.
+      const b=await this.jobs.run(signal,()=>read(ref.url,signal,'default'))
       try{return await this.decodes.run(signal,()=>verify(ref,b))}
       catch(error){b.transfer?.(0);throw error}
     }finally{this.reserved-=ref.bytes}

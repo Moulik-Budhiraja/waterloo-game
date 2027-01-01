@@ -30,8 +30,8 @@ function validate(row:Placement):asserts row is BuildingRecord{
  }
 }
 async function read(page:Page,signal:AbortSignal,records:Map<string,Member>){
- async function bytes(file:string){
-  const response=await fetch(root+file,{signal,cache:'no-cache'})
+ async function bytes(file:string,cache:RequestCache='no-cache'){
+  const response=await fetch(root+file,{signal,cache})
   if(!response.ok)throw Error(file+' HTTP '+response.status)
   const data=await response.arrayBuffer()
   if(signal.aborted)data.transfer?.(0)
@@ -45,7 +45,8 @@ async function read(page:Page,signal:AbortSignal,records:Map<string,Member>){
     key!==page.key||version!==page.version||!/^[a-f0-9]{64}$/.test(revision))throw Error('Page mismatch '+page.key)
  if(cell===null&&payload.bytes===0)return {revision,rows:[]}
  if(cell.x+'_'+cell.z!==key||!/^[a-f0-9]{64}$/.test(cell.digest)||cell.file!==key+'_'+cell.digest+'.json')throw Error('Cell mismatch')
- const data=await bytes(cell.file)
+ // cellRows checks the digest in the name, so a copy the browser kept is never stale.
+ const data=await bytes(cell.file,'default')
  try{
   if(data.byteLength!==payload.bytes)throw Error('Payload size')
   const rows=await cellRows(data,family,cell,id=>records.get(id)?.record)

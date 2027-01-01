@@ -18,7 +18,7 @@ export default {
     let held:Promise<void>|undefined,release:(()=>void)|undefined,fail=false
     let publications=0,handles=0,waiting=false
     const service=createService(async(name,signal)=>{
-      const res=await fetch('/assets/things/'+item+'/'+name,{signal:AbortSignal.any([signal,ctx.signal]),cache:'no-store'})
+      const res=await fetch('/assets/things/'+item+'/'+name,{signal:AbortSignal.any([signal,ctx.signal]),cache:'no-cache'})
       if(!res.ok)throw Error('Heritage page '+res.status)
       const bytes=await res.arrayBuffer()
       if(name==='2.json'){

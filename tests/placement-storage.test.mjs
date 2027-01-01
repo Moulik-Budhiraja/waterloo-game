@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createService} from '../src/things/placement-data/service.ts'
 import {buildings} from '../src/things/building-classification/index.ts'
+import {load} from '../src/things/landmark-register/index.ts'
+import {WorldStreaming,header} from '../src/things/world-streaming/index.ts'
 import {hash,json} from '../tools/things/placement-data/records.mjs'
 
 const layer='example/paths'
@@ -102,4 +104,41 @@ test('a shared building survives rollback and republication at a page boundary',
   assert.equal(refs(item.id),1)
   b.dispose()
   assert.equal(refs(item.id),0)
+})
+
+test('a loader trusts the browser copy of a file only when it checks the digest in the name',async t=>{
+  const {signal}=new AbortController(),modes=new Map(),names=()=>[...modes.keys()].map(f=>f.replace(/[0-9a-f]{64}/,'digest'))
+  const watch=()=>{
+    modes.clear()
+    const reply=globalThis.fetch
+    t.mock.method(globalThis,'fetch',(url,init)=>{modes.set(url.split('/').pop(),init.cache);return reply(url)})
+  }
+  const {read}=crossing(t)
+  watch()
+  ;(await read(both)).release()
+  assert.deepEqual(names().sort(),['-1_0_digest.json','0_0_digest.json','manifest.json'])
+  for(const [file,mode] of modes)assert.equal(mode,file==='manifest.json'?'no-cache':'default',file)
+
+  t.mock.method(globalThis,'fetch',async url=>new Response(readFileSync('public'+url)))
+  watch()
+  const {version}=JSON.parse(readFileSync('public/assets/things/building-classification/placements/footprints/pages/0_0.json')).payload
+  const batch=await buildings({version},signal).provider.stage({key:'0_0',version},signal,{onCleanup(){}})
+  batch.dispose()
+  assert.deepEqual([...modes.values()],['no-cache','default'])
+
+  // Its name is a revision, and nothing checks the bytes against it.
+  modes.clear()
+  await load(signal)
+  assert.deepEqual(names(),['manifest.json','digest.json'])
+  assert.deepEqual([...modes.values()],['no-cache','no-cache'])
+
+  const body='{"a":1}',digest=hash(body)
+  t.mock.method(globalThis,'fetch',async url=>new Response(url.endsWith('start.json')?'{}':body))
+  watch()
+  const world=new WorldStreaming(version)
+  t.after(()=>world.stop())
+  await assert.rejects(header(),/Area header/)
+  await world.payload({url:digest+'.json',bytes:body.length,digest},signal)
+  assert.deepEqual([...modes],[['start.json','no-cache'],[digest+'.json','default']])
+  await assert.rejects(world.payload({url:hash('b')+'.json',bytes:body.length,digest:hash('b')},signal),/Integrity/)
 })
