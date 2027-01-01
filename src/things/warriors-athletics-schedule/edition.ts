@@ -20,7 +20,7 @@ export const touches=(a:Slot,b:Slot)=>a.start<b.end&&b.start<a.end&&a.resources.
 export const local=(date:string,m:number)=>boundary(iso(key(date)+Math.floor(m/1440)),m%1440)
 export const closedPool='2026-11-16'
 const pool='https://athletics.uwaterloo.ca/sports/2026/11/16/pac-pool-closed-due-to-mechanical-issues.aspx'
-const turf='https://athletics.uwaterloo.ca/news/2026/11/19/general-feridun-hamdullahpur-field-house-closed-for-artificial-turf-replacement.aspx'
+export const turf='https://athletics.uwaterloo.ca/news/2026/11/19/general-feridun-hamdullahpur-field-house-closed-for-artificial-turf-replacement.aspx'
 // The turf notice runs through January. The facility calendar keeps the hall shut through 9 January.
 export const closure=(g:string,date:string)=>g==='pac-pool'&&date>=closedPool?{sport:'mechanical',source:pool}:
  g==='field-house'&&date>='2026-11-23'&&date<='2027-01-09'?{sport:'turf replacement',source:turf}:undefined

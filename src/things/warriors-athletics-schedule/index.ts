@@ -4,9 +4,10 @@ import type {Calendar} from '../events-calendar/index.ts'
 import {edition} from '../events-calendar/catalogue.ts'
 import type {SportsRules} from '../sports-rules/index.ts'
 import type {Timetable} from '../uw-course-timetable/index.ts'
-import {amenities,closedPool,home,keys,local,minute,order,outdoor,owner,resolveGames,resources,site,slot,type Slot} from './edition.ts'
+import {amenities,closedPool,home,keys,local,minute,order,outdoor,owner,resolveGames,resources,site,slot,turf,type Slot} from './edition.ts'
 import {allocate,install,recreation} from './recreation.ts'
 import {complete,published,term as posted} from './published.ts'
+import {retrieved,source as portal} from './listing.ts'
 import {draw} from './league.ts'
 import {rulesets} from '../sports-rules/rulesets.ts'
 import {seed,type Residents} from '../resident-model/index.ts'
@@ -164,7 +165,7 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
   const target=r.kind==='drop-in'?Math.min(capacity,binding?.measured??Math.floor(capacity*(m<720?.5:m<960?.75:1))):capacity
   const setup=r.setup??r.start-15*minute
   return freeze({...r,owner,site:site(g),season:r.season??r.date.slice(0,4),revision:state.revision,sourceRevision:r.revision,
-   zone:'America/Toronto',retrieved:r.fixtureId?version:r.estimated?null:'2026-12-26',
+   zone:'America/Toronto',retrieved:r.fixtureId?version:r.estimated?null:[portal,turf].includes(r.source)?retrieved:'2026-12-26',
    inferred:{time:r.estimated,finish:!r.finish,capacity:true,ground:r.venue==='Waterloo'||r.estimated,peak:r.attendance===undefined},
    setup,doors,kickoff,release:Math.max(r.release??finish,finish),lastEntry:finish,eligibleOnly:!!r.restriction&&active&&!reason,open,reason,
    status:suspended?'suspended':t>=finish?'released':t<setup?'reserved':t<r.start?'setting up':reason?'closed':'ready',
