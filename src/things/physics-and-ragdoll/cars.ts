@@ -211,8 +211,24 @@ export class Cars{
     this.commands={forward:clamp(input.forward,-1,1),right:clamp(input.right,-1,1)}
     return true
   }
+  // Ground loads nearer than streets do, and a body hangs where it ends.
+  // Past there traffic moves its own cars, as it does without physics.
+  private grounded(d:Driver){
+    const {regions}=this.service
+    if(!regions)return true
+    if(this.rows.get(d)?.b.suspended)return false
+    // The chassis, and how far it can go in a long frame.
+    const r=4+d.velocity*.25
+    for(const x of [d.x-r,d.x+r])for(const z of [d.z-r,d.z+r])if(!regions.ready(x,z))return false
+    return true
+  }
   route(t:Traffic,d:Driver,prior:number,slices=1){
     this.traffic=t
+    if(!this.grounded(d)){
+      const row=this.rows.get(d)
+      if(row)this.forget(row)
+      return false
+    }
     const goal=d.velocity
     d.velocity=prior
     const row=this.attach(d,d)

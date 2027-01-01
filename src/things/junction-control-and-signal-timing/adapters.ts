@@ -40,7 +40,7 @@ export function gates(nav:Navigation,c:Controller,adapter:ReturnType<typeof road
 }
 // The road entry is the fitted hold, not a point inferred from the lamp.
 // Keep vehicles on a branch until the rear is beyond the receiving walk.
-export function road(c:Controller,traffic?:Traffic){
+export function road(c:Controller){
  const {stops,roads:roadKeys}=c.plan
  const phillip=c.plan.site===site
  const detected=new Map<Driver,{id:string,t:Ticket}>()
@@ -73,7 +73,7 @@ export function road(c:Controller,traffic?:Traffic){
   // bodies, including stopped drivers and the rear beyond the bar.
   for(const [d,a] of detected){
    const arm=arms.get(d.lane.index)
-   if(!arm||arm.id!==a.id||d.turn&&d.turn.at<arm.station-.081||!drivers.includes(d)&&!traffic?.isDistant(d)){
+   if(!arm||arm.id!==a.id||d.turn&&d.turn.at<arm.station-.081||!drivers.includes(d)){
     c.detect(a.t,a.id,null);detected.delete(d);c.leaveStop(String(d.id))
    }
   }
@@ -99,7 +99,7 @@ export function road(c:Controller,traffic?:Traffic){
    const arm=arms.get(d.lane.index)
    const remaining=arm?.id===id?arm.station+(!phillip?42:d.lane.index===17?17:32)-d.s:
     turn&&d.lane.index===16?15-d.s:phillip&&id===roadKeys[4]&&d.lane.index===9?906-d.s:-Infinity
-   if(remaining< -d.half||!drivers.includes(d)&&!traffic?.isDistant(d)){
+   if(remaining< -d.half||!drivers.includes(d)){
     c.observe(t,id,false);active.delete(d)
    }
   }

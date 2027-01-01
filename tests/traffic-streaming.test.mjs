@@ -4,6 +4,10 @@ import {data,phys} from './world.mjs'
 import {Traffic} from '../src/traffic.ts'
 import {Walker} from '../src/physics.ts'
 import {overlap} from '../src/road-contact.ts'
+import {Grid} from '../src/geo.ts'
+import {Driving} from '../src/driving.ts'
+import {PhysicsService} from '../src/things/physics-and-ragdoll/service.ts'
+import {liveWorld} from '../src/things/physics-and-ragdoll/world.ts'
 import {select} from '../src/things/world-streaming/index.ts'
 import {Controller} from '../src/things/junction-control-and-signal-timing/index.ts'
 import {compile} from '../src/things/junction-control-and-signal-timing/plan.ts'
@@ -82,21 +86,27 @@ test('the traffic setting and the hour still meter arrivals on loaded streets',(
 test('a driver who comes back by another road lets go of the signal it left on',()=>{
   const {traffic,p}=visit(),c=new Controller(compile(data),Date.parse('2026-10-06T13:00:00-04:00'),0)
   const lane=traffic.lanes[9],[bar]=lane.line.stops[4],spawned=[]
-  traffic.signals=road(c,traffic)
+  traffic.signals=road(c)
   traffic.residentSpawn=d=>spawned.push(d.id)
   const step=()=>{p.elapsed+=dt;traffic.advance(dt,p.elapsed,p,{closed:()=>false})}
   for(const q of [...traffic.vehicles()])if(Math.abs(q.s-bar)<80&&q.lane===lane)q.velocity=0
   traffic.cars.length=0;traffic.cells.cells.clear()
   for(const e of traffic.entrances)e.due=Infinity
-  const d=traffic.spawn(lane,bar+6)
+  // Unload the junction under a car that is crossing it.
+  const leave=()=>{
+    const d=traffic.spawn(lane,bar+6)
+    step()
+    assert.equal(c.stats().occupied,1)
+    traffic.covered=new Set();traffic.refreshVehicles(p)
+    assert(traffic.isDistant(d)&&!traffic.cars.includes(d))
+    return d
+  }
+  leave()
   step()
-  assert.equal(c.stats().occupied,1)
-  // Unload the junction under it. It still holds the movement while it waits there.
-  traffic.covered=new Set();traffic.refreshVehicles(p)
-  assert(traffic.isDistant(d)&&!traffic.cars.includes(d))
-  step()
-  assert.equal(c.stats().occupied,1)
-  // Bring it back onto the same approach, short of the bar.
+  assert.equal(c.stats().occupied,0)
+  traffic.spare.clear()
+  // Bring the next one straight back onto the same approach, short of the bar.
+  const d=leave()
   traffic.entrances=[{lane,s:bar-200,due:0}]
   spawned.length=0
   step()
@@ -148,4 +158,43 @@ test('a car never arrives in sight, or right behind a queue',()=>{
   assert(!arrives(100))
   assert(!arrives(280,30))
   assert(arrives(280,60))
+})
+
+test('a car with a chassis drives on where the ground has not loaded, and gets it back where it has',()=>{
+  const {traffic,p}=visit(),square=([x,z])=>Math.floor(x/256)+'_'+Math.floor(z/256)
+  // A plain stretch of road from one loaded square into the next.
+  let lane,s,from,to
+  for(const l of traffic.lanes)for(let q=80;q<l.length-120&&!lane;q++){
+    from=square(l.at(q));to=square(l.at(q+1))
+    if(from!==to&&traffic.covered.has(from)&&traffic.covered.has(to)&&square(l.at(q-50))===from&&square(l.at(q+90))===to&&
+      !l.line.stops.some(([at])=>at>q-60&&at<q+120)){lane=l;s=q}
+  }
+  traffic.cars.length=0;traffic.cells.cells.clear();traffic.share=0
+  const ground=new Set([from]),bodies=new PhysicsService(liveWorld({plan:phys.plan,physics:phys,ground:phys.plan.terrain,rooms:{live:new Map()},sound:{}}))
+  const cars=bodies.connectCars({plan:phys.plan,physics:phys,ground:phys.plan.terrain,player:p,checkpoint(){},
+    city:{drive:new Driving(new Grid(52),phys),cam:{yaw:0},motors:{update(){}}}})
+  bodies.connectRegions({ready:k=>ground.has(k)})
+  phys.bodies=bodies
+  try{
+    const d=traffic.spawn(lane,s-30)
+    d.turn=undefined
+    const drive=seconds=>{
+      for(let i=0;i<seconds*15;i++){
+        p.elapsed+=1/15
+        phys.vehicles.grid.cells.clear()
+        traffic.tick(1/15,p,{closed:()=>false})
+        cars.prepare(1/15);bodies.advance(1/15);cars.finish(1/15)
+      }
+    }
+    drive(.2)
+    assert(cars.owns(d))
+    const begin=d.s
+    for(let i=0;i<60&&d.s<s+30;i++)drive(.2)
+    assert(d.s>s+30,'Stopped '+(s-d.s).toFixed(1)+' m short of the edge, after '+(d.s-begin).toFixed(1)+' m')
+    assert(!cars.owns(d)&&traffic.cars.includes(d))
+    ground.add(to)
+    const back=d.s
+    drive(2)
+    assert(cars.owns(d)&&d.s>back+8)
+  }finally{phys.bodies=undefined;bodies.dispose()}
 })
