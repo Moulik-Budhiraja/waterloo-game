@@ -393,6 +393,22 @@ test('replays, duplicates, stale and altered requests are still told apart after
   }
 })
 
+test('the base counts the servings in the city receipts it replaces, for a city that lost them',async()=>{
+  const full=storage(),small=storage(),a=await open(full,{folds:false}),b=await open(small)
+  for(let i=0;i<30;i++)for(const w of [a,b]){
+    assert(w.act('buy',['drink','meal','snack'][i%3]));w.act('bite')
+    if(i%3)assert(w.act('give',i));else while(w.d.item)w.act('bite')
+    while(w.act('clear',i%12));
+  }
+  const {base}=record(small).data,last=new Map(base.digests.map(([name,list])=>[name,list.length/11]))
+  assert(base.served.through>40&&a.d.property.receipts.length>100)
+  // Count them again from every receipt, as a game with the full history does.
+  const book={receipts:a.d.property.receipts.filter(q=>q.serial<=(last.get(q.producer)??0)),units:{}},env=a.journal.env
+  assert.equal(new a.journal.constructor({...env,book}).revision,base.served.through)
+  assert.deepEqual(b.d.property.served,JSON.parse(small.getItem(records.city)).property.served)
+  assert(b.d.property.served.through<=base.served.through)
+})
+
 test('a changed or missing receipt is still caught while it is in the book',async()=>{
   const disk=storage(),w=await open(disk)
   // Until something is folded and the latest meal's receipt is still in the book.
@@ -612,4 +628,34 @@ for(const seed of [5,6,7])test('random play with visits to the older game keeps 
   }
   assert(record(small).data.base)
   assert(Object.values(met).every(Boolean),JSON.stringify(met))
+})
+
+// Only an inventory the game can't read makes other records wait, and the bank keep the ledger's receipts.
+test('an inventory upgraded from version 1 makes no other record wait, and the bank releases its receipts',async()=>{
+  const [{createBanking},{default:banking},{campus,player}]=await Promise.all(['index','thing','campus'].map(n=>import('../src/things/banking-and-cards/'+n+'.ts')))
+  const key='waterloo.thing.1.banking-and-cards',savings=JSON.stringify(['player','savings','banking-and-cards:player'])
+  let day=Date.parse('2026-10-06T17:00:00Z')
+  const bank={...banking,requires:['save-state','economy','inventory-and-ownership'],setup(ctx){
+    const money=ctx.get('economy')
+    if(money.balance(savings)==='missing')money.open({producer:'probe',serial:1,actor:'world',reason:'opening',place:'x',instant:day,id:savings,cents:5e6})
+    const b=createBanking(ctx,{now:()=>day})
+    b.service.register('campus',1,campus);b.service.register('player',1,{people:[player]})
+    return b
+  }}
+  const others=['3d-printing','classifieds-and-marketplace','crafting-system','held-props-and-grips','physics-and-ragdoll','sleds-and-toboggans','smoking-and-vaping']
+    .map(id=>({id,version:1,accepts:()=>true,requires:['inventory-and-ownership'],setup:()=>({save:()=>({day})})}))
+  const nights=async(disk,n)=>{
+    const start=day,w=await open(disk,{others:[bank,...others]});w.frame(2)
+    for(let i=0;i<n;i++){day+=864e5;w.frame(2)}
+    w.stop()
+    for(const {id} of others)assert.equal(JSON.parse(disk.getItem('waterloo.thing.1.'+id)).data.day,day,id)
+    const end=day,{accruals}=JSON.parse(disk.getItem(key)).data,{journal,acks}=JSON.parse(disk.getItem(records.economy)).data;day=start
+    const closes=journal.filter(r=>r.request.input.producer.startsWith('banking-and-cards/close'))
+    return {end,accruals,closes:closes.length,released:closes.filter(r=>acks.includes(r.sequence)).length}
+  }
+  const disk=storage();day=(await nights(disk,2)).end
+  const old=older(disk),a=await nights(old,3),b=await nights(disk,3)
+  assert.equal(record(old).version,2)
+  assert.deepEqual([a.accruals.find(v=>v.person==='player').serial,a.closes,a.released],[5,5,5])
+  assert.deepEqual(a,b)
 })

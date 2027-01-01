@@ -5,7 +5,7 @@ import type {Thing,Context} from '../feature-modules/index.ts'
 import type {Residents} from '../resident-model/index.ts'
 import type {SaveState,Snapshot} from '../save-state/service.ts'
 import {links} from '../game-clock/live.ts'
-import {accepts,count,createInventory,folded,profiles,key,itemId,check,tail,type Data,type Inventory,type Request} from './index.ts'
+import {accepts,count,createInventory,profiles,key,itemId,check,tail,type Data,type Inventory,type Request} from './index.ts'
 
 const id='inventory-and-ownership',source='resident-model'
 // Each of these keeps a record about things in this one, and lets go of what it
@@ -155,7 +155,7 @@ export default {
       const state=ctx.city.state
       ctx.onCleanup(()=>{delete state.property})
       bindCity(state,inv,r.minute,n=>r.resolve("city",n)??key("city",n),
-        ()=>store.snapshot(id,'status').status==='durable'?folded(store.snapshot(id).record!.data as Data):undefined)
+        ()=>store.snapshot(id,'status').status==='durable'?store.snapshot(id).record!.data as Data:undefined)
       due||=state.data.property!.receipts.length>=tail
       install(ctx,inv,r)
       services.set(ctx.city,inv)

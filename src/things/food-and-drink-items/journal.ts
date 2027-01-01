@@ -92,23 +92,10 @@ export class Journal {
     check(v&&v.def.mass===loadOf(u).gross&&(v.def.portions??0)===u.left&&decode(v.def.condition)?.unit.id===u.id,'contradiction')
    }
   }catch{this.disputed=true}
-  env.binding.handling.fold=receipts=>this.fold(receipts)
+  env.binding.handling.counted=()=>!this.disputed
  }
  get revision(){return this.through}
  get blocked(){return this.disputed}
- // Count receipts the city is about to let go of, so a later replay can start after them.
- private fold(receipts:Request[]){
-  if(this.disputed)return false
-  const {book}=this.env,serials=new Map(book.served?.serials)
-  let through=book.served?.through??0
-  for(const {changes} of receipts){
-   const records=this.read(changes)
-   if(records.length)through++
-   for(const {command} of records)if(command)serials.set(command.producer,command.serial)
-  }
-  book.served={through,serials:[...serials]}
-  return true
- }
  // What storage needs. The receipts and the units themselves hold the rest.
  record():Snapshot{
   const all=this.save(),open=new Set(all.units.filter(u=>u.left&&this.env.inventory.get(u.id)).map(u=>u.id))

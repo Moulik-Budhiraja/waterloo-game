@@ -1,11 +1,11 @@
 import {trafficKey,type CityState,type Item} from '../../city-state.ts'
 import {models,type Model} from '../../device-market.ts'
 import {decode,encode} from '../food-and-drink-items/state.ts'
-import {itemId,profiles,key,tail,type Inventory,type Change,type Request,type Definition,type Place} from './index.ts'
+import {folded,itemId,profiles,key,tail,type Data,type Served,type Inventory,type Change,type Request,type Definition,type Place} from './index.ts'
 
 export type Book={receipts:Request[],
   // The last receipt let go of for each producer, and what the food journal made of them.
-  folded?:[string,number][],served?:{through:number,serials:[string,number][]},
+  folded?:[string,number][],served?:Served,
   food?:string,looseFood?:Record<string,Item>,projectile?:string,phone?:string,units:Record<string,string>}
 export type Binding=ReturnType<typeof bindCity>
 const source='city-property',player='player',shop='food-counter',pack=itemId(source,'pack'),original=itemId(source,'original')
@@ -28,9 +28,9 @@ export function outfit(s:Inventory){
   ]})
 }
 const unconfirmed=new WeakMap<Book,number>()
-// `stored` reads each producer's last folded serial back from the inventory record in storage.
+// `stored` reads the inventory record back from storage.
 export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n:number)=>string,
-  stored:()=>ReadonlyMap<string,number>|undefined=()=>undefined){
+  stored:()=>Data|undefined=()=>undefined){
   const d=city.data,existing=d.property
   if(existing&&(!Array.isArray(existing.receipts)||!existing.units||typeof existing.units!=='object'))throw Error('Invalid city property book')
   const book:Book=d.property??={receipts:[],units:{}}
@@ -50,15 +50,16 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
   // effects for good. Nothing is let go before that record is really written,
   // and nothing at all while any property is disputed.
   function prune(){
-    if(writing||retry||disputed||!handling.fold||book.receipts.length<tail||
+    if(writing||retry||disputed||!handling.counted?.()||book.receipts.length<tail||
       !book.receipts.some(q=>q.serial<=s.folded(q.producer)))return
-    const safe=stored()
-    if(!safe)return
+    const data=stored()
+    if(!data?.base)return
+    const safe=folded(data)
     const old=(q:Request)=>q.serial<=(safe.get(q.producer)??0),done=book.receipts.filter(old)
-    if(!done.length||!handling.fold(done))return
-    const folded=new Map(book.folded)
-    for(const q of done)folded.set(q.producer,Math.max(q.serial,folded.get(q.producer)??0))
-    book.folded=[...folded]
+    if(!done.length)return
+    const last=new Map(book.folded)
+    for(const q of done)last.set(q.producer,Math.max(q.serial,last.get(q.producer)??0))
+    book.folded=[...last];book.served=data.base.served
     book.receipts=book.receipts.filter(q=>!old(q))
   }
   const next=(k:string)=>itemId(source,key(k,s.serial(source)),1)
@@ -104,8 +105,8 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
   const handling:{
     fit?:(item:Item)=>boolean
     returned?:(item:Item)=>void
-    // The food journal counts old receipts before they go. It refuses when it is disputed.
-    fold?:(receipts:Request[])=>boolean
+    // False while the food journal disputes the receipts.
+    counted?:()=>boolean
     exchange?:{fits:(def:Definition,place:Place)=>boolean,collect:()=>void,empty:()=>void}
   }={}
   // Phone Take has two contacts: first the order goes in the pack, then

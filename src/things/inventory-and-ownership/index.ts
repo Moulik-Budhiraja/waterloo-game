@@ -15,10 +15,14 @@ type RecordEntry={source:string,revision:number,batch:Batch}|{request:Request}|{
 // What history() still tells about an event folded into the base.
 type Past=Pick<Event,'producer'|'serial'|'minute'|'actor'|'sequence'|'ids'|'revisions'|'victims'|'cause'|'terms'>
 type Row=Pick<Past,'sequence'|'minute'|'revisions'|'victims'|'terms'>
+// What the food journal counts in the city's folded requests: how many changed a
+// serving, and each diner's last serial. A city put back from an older copy, or
+// one that starts over, no longer has those receipts to count.
+export type Served={through:number,serials:[string,number][]}
 // The state after the first `entries` entries, in place of replaying them.
 export type Base={entries:number,sequence:number,minute:number,units:Unit[],people:string[],ranges:[string,number,number][],
   removed:string[],retired:string[],marks:string[],selected:[string,string][],epochs:[string,number][],issued:[string,number][],
-  revisions:[string,number][],sources:[string,{revision:number,terms:string}][],digests:[string,string][],events:Row[]}
+  revisions:[string,number][],sources:[string,{revision:number,terms:string}][],digests:[string,string][],events:Row[],served:Served}
 export type Data={base?:Base,entries:RecordEntry[]}
 /** How many entries a saved record stands for, folded ones included. */
 export const count=(data:Data)=>(data.base?.entries??0)+data.entries.length
@@ -55,7 +59,7 @@ const city='city-property'
 const whole=(q:Request)=>q.producer==='crafting-system'||!!q.receipt&&q.receipt!==city
 // The unit carries its serving record (food-and-drink-items/state.ts), so a
 // folded event doesn't repeat it.
-const serving=(text?:string)=>!!text?.startsWith('food/1/')
+const prefix='food/1/',serving=(text?:string)=>!!text?.startsWith(prefix)
 // Only the latest of these tells anything about where or what a unit is now.
 const plain=(c:Change)=>['hold','stow','move','drop','throw','settle','attach','detach'].includes(c.kind)||
   c.kind==='update'&&!c.cause||c.kind==='issue'&&serving(c.def?.condition)
@@ -183,6 +187,13 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
     }
     const rows=[...kept.values()].reverse(),prior=orders
     orders=results.get(city)?.length??0
+    const serials=new Map(base?.served.serials)
+    let meals=base?.served.through??0
+    for(const {terms} of events)if(terms.receipt===city){
+      const records=terms.changes.map(c=>c.def?.condition??c.cause).filter(serving).map(text=>JSON.parse(text!.slice(prefix.length)))
+      if(records.length)meals++
+      for(const {command} of records)if(command)serials.set(command.producer,command.serial)
+    }
     const next:Base=freeze(structuredClone({entries:through()+entries.length,sequence:(base?.sequence??0)+events.length,minute,
       units:[...units.values()],...ranges(defaults.values()),removed:[...removed],retired:[...retired].filter(id=>!finished(id)),
       marks:[...marks],selected:[...selected],epochs:[...epochs],sources:[...sources],
@@ -192,6 +203,7 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
       }),
       revisions:[...revisions].filter(([id])=>!units.has(id)&&!finished(id)),
       digests:[...results].map(([producer,list]):[string,string]=>[producer,list.map(r=>r.terms.length===width?r.terms:digest(r.terms)).join('')]),
+      served:{through:meals,serials:[...serials]},
       events:rows.map(({sequence,minute,revisions,victims,terms})=>({sequence,minute,revisions,victims,terms}))}))
     // The entries are the player's only other record of their things. Keep them
     // unless the base that replaces them loads.
@@ -230,6 +242,7 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
     for(const [k,n] of b.issued)issued.set(k,integer(n,1))
     for(const [id,n] of b.revisions){check(valid(id));revisions.set(id,integer(n))}
     for(const [name,row] of b.sources){check(valid(name)&&typeof row.terms==='string');integer(row.revision,1);sources.set(name,row)}
+    integer(b.served.through);for(const [diner,n] of b.served.serials){check(valid(diner));integer(n,1)}
     let total=0
     for(const [producer,list] of b.digests){
       check(valid(producer)&&!results.has(producer)&&/^[0-9a-z]+$/.test(list)&&list.length%width===0)

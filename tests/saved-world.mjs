@@ -49,7 +49,7 @@ const crafting=services=>({id:'crafting-system',version:1,accepts:crafted,requir
 const scene={index:10,pose:{x:0,z:0},officer:{x:1,z:1},trail:[],bag:false}
 const zero=Date.parse('2026-10-06T13:00:00-04:00'),till=account('shop','till','main')
 // `folds:false` keeps the full history, as every earlier version of the game did.
-export async function open(disk,{folds=true,people=['Lin'],printer=false}={}){
+export async function open(disk,{folds=true,people=['Lin'],printer=false,others=[]}={}){
   globalThis.localStorage=disk
   const state=new CityState(),notices=[]
   const city={state,open:false,notify:text=>notices.push(text.key),satchels:{air:new Map()},emptyExchange(){},
@@ -86,7 +86,7 @@ export async function open(disk,{folds=true,people=['Lin'],printer=false}={}){
       return confirmed=journal.record()
     }}
   }}
-  const host=createHost([saveState,residents,inventory,economy,food,...printer?[crafting(services)]:[]],{city,people:{encounters,selected:[]},player:{x:0,y:0,z:0},
+  const host=createHost([saveState,residents,inventory,economy,food,...printer?[crafting(services)]:[],...others],{city,people:{encounters,selected:[]},player:{x:0,y:0,z:0},
     rooms:{},physics:{},clock:{current:()=>({year:2026,month:10,day:6,minute:780,offset:-240})}})
   await host.start()
   const {inv}=services,d=state.data,pack=itemId('city-property','pack')
