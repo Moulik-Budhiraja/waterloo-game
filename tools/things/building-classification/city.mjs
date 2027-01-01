@@ -111,6 +111,9 @@ function reading(e,repeated,since){
   const razed=e.permits.some(p=>p[3]==='Demolition'&&done(p)&&!/Garage|Accessory|Portables|Deck/.test(p[2]))
   const replaced=clear.slice(0,4)>listed||razed&&e.permits.some(p=>p[3]==='New'&&done(p)&&p[0]>listed&&(housing(p[2])||Object.hasOwn(permitted,p[2])))
   const heritage=replaced?null:e.heritage
+  const stood=e.flights.find(f=>f[1]>=9&&f[2]>=80&&f[0]>clear)?.[0],mapped=own.map(t=>t[2]).filter(d=>d>clear).sort()[0]
+  // A pending permit describes the building that stands only on ground that was open before.
+  const current=p=>done(p)||clear&&+clear.slice(0,4)<=p[0]&&+[stood,mapped].filter(Boolean).sort()[0]?.slice(0,4)>=p[0]
 
   if(k)register(k)
   else open()
@@ -163,9 +166,9 @@ function reading(e,repeated,since){
     if(r.type==='semi')r.pair??=numbers.length>=2||r.area>=150
   }
   // Ground floor for business, the rest for homes. One level means a shared one.
+  // classify() asks for the floors once it has settled how many there are.
   function storeyUses(){
-    const floors=whole(k?.storeys)??Math.max(1,Math.round((r.eave??6)/3.5))
-    r.levels=Array.from({length:floors},(_,level)=>({level,area:r.area,use:level?'residential':'business'}))
+    r.levels=storeys=>Array.from({length:storeys},(_,level)=>({level,area:r.area,use:level?'residential':'business'}))
     r.minimum={unitCount:1,businessUnits:1}
   }
   function year(){
@@ -175,8 +178,6 @@ function reading(e,repeated,since){
     // Two thirds of the sheds given a year after 2021 already stood in the May 2018
     // flight. On an outbuilding the year tells when it was first mapped.
     const outbuilding=['SHED','GARAGE'].includes(k?.sub)&&note!=='CONFIRMED'&&y
-    const solid=e.flights.filter(f=>f[1]>=9)
-    const stood=solid.find(f=>f[2]>=80&&f[0]>clear)?.[0],mapped=own.map(t=>t[2]).filter(d=>d>clear).sort()[0]
     const first=[stood,mapped,outbuilding&&y+'-12-31'].filter(d=>d&&d>clear).sort()[0],by=+first?.slice(0,4)
     if(y&&!outbuilding){
       if(note==='CONFIRMED')set('era',y,at('kitchener','Register year CONFIRMED'))
@@ -188,8 +189,7 @@ function reading(e,repeated,since){
     if(!dated()&&tagYear&&era(+tagYear))set('era',+tagYear,at('osm','start_date tag'))
     const names=new Set(Object.keys(permitted).filter(p=>permitted[p]===r.type||r.type==='apartment'&&permitted[p]==='mixed'))
     const plans=e.permits.filter(p=>p[3]==='New'&&era(p[0])&&(names.has(p[2])||housing(p[2])))
-    // A pending permit dates only a building on ground that was open before.
-    const fresh=plans.filter(p=>(names.has(p[2])||residential(r.type))&&(done(p)||clear&&+clear.slice(0,4)<=p[0]&&by>=p[0])).sort((a,b)=>a[0]-b[0]).at(-1)
+    const fresh=plans.filter(p=>(names.has(p[2])||residential(r.type))&&current(p)).sort((a,b)=>a[0]-b[0]).at(-1)
     if(!dated()&&fresh)set('era',fresh[0],at('waterloo-permits',(done(fresh)?'Completed new-building permit':'New-building permit for ground that was open before')+', by year of issue'),'interpreted')
     if(dated())return
     // Open ground on one flight and a roof on a later survey bound the year.
@@ -263,7 +263,7 @@ function reading(e,repeated,since){
   function open(){
     r.land=e.land??undefined
     const kinds=new Map()
-    for(const p of e.permits)if(Object.hasOwn(permitted,p[2]))kinds.set(permitted[p[2]],(kinds.get(permitted[p[2]])??0)+(p[3]==='New'?10:1))
+    for(const p of e.permits)if(Object.hasOwn(permitted,p[2])&&(p[3]!=='New'||current(p)))kinds.set(permitted[p[2]],(kinds.get(permitted[p[2]])??0)+(p[3]==='New'?10:1))
     const main=[...kinds].sort(([a,x],[b,y])=>y-x||(a<b?-1:1)),label=main[0]?.[0]
     const permit=at('waterloo-permits','Structure named on the permits for this address',main.length>1?{alternatives:main.slice(1).map(([type,weight])=>({type,weight}))}:{})
     const point=at('waterloo-addresses','')

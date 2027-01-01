@@ -164,6 +164,7 @@ export function complete(db){
   if(a.legacy==null){
    assert(a.basis.unitCount.source!=='waterloo-permits'||a.area*a.storeys/a.unitCount>=45,'homes of a whole site on '+r.id)
    assert(a.storeys<6||a.era!==bands[0]||a.basis.era.confidence!=='inferred'||a.basis.era.reason.startsWith('Register'),'prewar tower '+r.id)
+   if(a.type==='mixed')assert.equal(a.storeyUses.length,a.storeys,'floors of '+r.id)
   }
   const counted=a.parts.filter(p=>p.units!=null)
   if(counted.length){parts+=counted.length;assert.equal(counted.reduce((n,p)=>n+p.units,0),a.unitCount,'homes on the parts of '+r.id)}

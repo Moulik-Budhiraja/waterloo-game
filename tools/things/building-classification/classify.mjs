@@ -170,6 +170,7 @@ export function classify(r,observations){
  else if(outbuilding(r.type))set('storeys',1,'Usual height of a recorded outbuilding')
  else if(floors(r.eave,home))set('storeys',floors(r.eave,home),'Measured eave in metres',{eave:r.eave})
  else if(!borrow('storeys'))set('storeys',2,'Enclosure fallback')
+ if(typeof r.levels==='function')r.levels=r.levels(r.storeys)
  const area=r.levels?allocation(r.levels):r.area*r.storeys
  if(r.type==='mixed')assert(r.levels)
  // Six permits leave 4 to 23 m² a home, so they count a whole site. The next leaves 61.

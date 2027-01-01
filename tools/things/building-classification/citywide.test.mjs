@@ -10,7 +10,7 @@ import {area,loops,wall,material,civic} from './evidence.mjs'
 import {city,describe,shared as repeated} from './city.mjs'
 import {comparables,similar,suits} from './comparables.mjs'
 import {choose,classify,bands} from './classify.mjs'
-import {derive,freeze,open,packed} from './citywide.mjs'
+import {compose,derive,freeze,open,packed} from './citywide.mjs'
 import {layerSource} from './gather.mjs'
 import {run,readFamily} from '../placement-data/cli.mjs'
 
@@ -215,10 +215,35 @@ test('a permit for a whole site does not fill one small outline',()=>{
     return [result.type,result.storeys,result.unitCount,result.basis.unitCount.source,attributes.propertyUnits]
   }
   // 158 King St N: 167 homes on 225 m² and three storeys.
-  assert.deepEqual(shop(225,'3'),['mixed',3,3,'waterloo-outlines',167])
+  assert.deepEqual(shop(225,'3'),['mixed',3,5,'waterloo-outlines',167])
   // A height that nobody recorded is settled first, and then the count has to fit it.
   assert.deepEqual(shop(225),['mixed',2,3,'waterloo-outlines',167])
   assert.deepEqual(shop(900,'20'),['mixed',20,167,'waterloo-permits',undefined])
+})
+test('the floors of a mixed building add up to its storeys',()=>{
+  const split=(levels,eave)=>{
+    const f=flight('2018-05-08',100);f[8]=eave
+    const {properties:{attributes:a}}=compose([evidence({land:'commercial',civic:[at],permits:[permit(2005,'Complete','Mercantile/Residential')],parts:box(0,0,3000,1000),flights:[f],
+      tags:[['osm','way/1',{building:'yes','building:material':'brick','roof:shape':'flat',...levels&&{'building:levels':levels}},'2020-01-01']]})],[])[0]()
+    return [a.storeyUses.join(' '),a.storeys,a.unitCount]
+  }
+  // Mapped as three storeys, and the eave alone would give two.
+  assert.deepEqual(split('3',600),['business residential residential',3,7])
+  // Without a mapper the eave gives the storeys, and the same number of floors.
+  assert.deepEqual(split(undefined,1200),['business residential residential residential',4,10])
+  assert.deepEqual(split('1',300),['business',1,1])
+})
+test('a pending permit does not name the building it would replace',()=>{
+  const type=(state,flights)=>{
+    const {r}=describe(evidence({land:'commercial',civic:[at],flights,permits:[permit(2012,'Complete','Commercial',null,'InteriorWork'),permit(2023,state,'Mercantile/Residential',90)]}))
+    return [r.type,r.proof.type.alternatives]
+  }
+  const old=[flight('2014-11-03',100),flight('2025-11-14',100)],open=[flight('2018-05-08',0),flight('2025-11-14',100)],shop=[{type:'retail',weight:1}]
+  assert.deepEqual(type('Issued',old),['retail',undefined])
+  assert.deepEqual(type('Issued',[]),['retail',undefined])
+  // The ground was open before and holds a roof now, so the new building stands.
+  assert.deepEqual(type('Issued',open),['mixed',shop])
+  assert.deepEqual(type('Complete',old),['mixed',shop])
 })
 test('any housing permit dates a home, and none is overlooked',()=>{
   const home=(permits,e={})=>describe(evidence({civic:[at],permits,...e})).r,none=/^No new-building permit/
