@@ -367,7 +367,12 @@ export function setup(ctx:Context){
   ctx.onCleanup(shell.subscribe(heard))
   ctx.onCleanup(shell.subscribe(publish))
   ctx.onCleanup(furniture.subscribe(e=>{
-    if(!play||e.actor!=='player')return
+    if(e.actor!=='player')return
+    if(!play){
+      // Only a finger has a button on screen for this.
+      if(e.event==='finish'&&beside()!==undefined&&bound?.partner?.seated&&!touch.read().enabled)city.notify(ref(message('tabletop-minigames.game.beside')))
+      return
+    }
     const p=play,now=phase()
     if(now==='invited'){
       // Any other seat, and any other use of the body, is a no.

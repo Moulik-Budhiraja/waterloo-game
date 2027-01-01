@@ -65,6 +65,9 @@ test('either hand of both sitters knocks anywhere on their patch and never goes 
   const load=async name=>(await new GLTFLoader().parseAsync(file('/assets/'+name+'.glb'),'')).scene
   const player=new Person(await load('student'),-1).owner('player','player'),partner=new Person(await load('reader'),3).identify('tabletop-minigames','partner')
   await hands(player,new AbortController().signal)
+  // Fighting closes the same hands. One that is not knocking leaves them as they are.
+  const closed=skin(player).morphTargetInfluences,idle=createHand(player,'R','counter',()=>true)
+  closed.fill(.6);idle.draw(.1);idle.drop();assert.deepEqual([...closed],[.6,.6]);closed.fill(0)
   for(const [i,a] of [player,partner].entries()){
     const q=grebel.seat(room,i),patch=grebel.patch(room,i),top=patch.corner.y,mesh=skin(a),{skinIndex,skinWeight}=mesh.geometry.attributes
     const sit=()=>{
@@ -83,6 +86,12 @@ test('either hand of both sitters knocks anywhere on their patch and never goes 
         a.group.updateMatrixWorld(true)
         const lowest=Math.min(...own.map(n=>mesh.getVertexPosition(n,new Vector3()).applyMatrix4(mesh.matrixWorld).y))-top
         assert(Math.abs(lowest)<=.002,name+' skin is '+(lowest*1000).toFixed(1)+' mm from the wood')
+      }
+      if(a===player){
+        // The hand that knocked opens again once it is back, and only that one.
+        const mine=+(side==='R');closed[1-mine]=.6
+        for(let k=0;k<4;k++)hand.draw(.1)
+        assert.equal(closed[mine],0);assert.equal(closed[1-mine],.6);closed.fill(0)
       }
       hand.drop()
     }

@@ -18,6 +18,12 @@ export function createHand(person:Person,side:'L'|'R',level:string,clear:(a:Poin
   // Only the player's model can close a hand. The left one is its first shape.
   const finger=+(side==='R')
   const fist=()=>{const m=skin(person);return m?.morphTargetInfluences?.length===2?m.morphTargetInfluences:undefined}
+  // Fighting closes the same hands, so this only ever opens the one it closed.
+  function open(){
+    const shape=wish&&fist()
+    wish=undefined
+    if(shape)shape[finger]=0
+  }
   // The part of the hand that meets the wood first, in the hand's own space.
   function touching(turn:Quaternion,up:Vector3){
     const mesh=skin(person)!,g=mesh.geometry
@@ -50,7 +56,7 @@ export function createHand(person:Person,side:'L'|'R',level:string,clear:(a:Poin
       }
       // A contact is always made by a hand that is fully there.
       raised=next?.strike&&next.strike.weight>=1?1:Math.max(0,Math.min(1,raised+(next?dt:-dt)/.2))
-      if(!raised||!wish||!person.body){wish=undefined;fist()?.fill(0);return}
+      if(!raised||!wish||!person.body){open();return}
       const {patch,strike}=wish,n=facing(patch),up=new Vector3(n.x,n.y,n.z),goal=spot.clone()
       const mark=strike&&inside(strike.at),p=mark&&at(patch,mark.u,mark.v)
       if(next&&strike&&p)goal.lerp(new Vector3(p.x,p.y,p.z),strike.weight)
@@ -75,8 +81,7 @@ export function createHand(person:Person,side:'L'|'R',level:string,clear:(a:Poin
       return {gap:off.addScaledVector(up,-gap).length()>.005?Infinity:gap,status:fit.status,point:p}
     },
     drop(){
-      raised=0;wish=undefined
-      fist()?.fill(0)
+      raised=0;open()
     }
   }
 }

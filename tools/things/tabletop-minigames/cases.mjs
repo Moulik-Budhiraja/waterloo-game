@@ -228,6 +228,12 @@ async function invited(g){
   assert.equal(s.phase,'ready');assert.equal(s.seat,0);assert.equal(s.shown.count,0)
   await g.tapAct(2.3);await g.to(2.7);await g.tapAct(2.7);await g.to(3.2);s=await g.see()
   assert.equal(s.seat,null);assert.equal(s.mode,null);assert.equal(s.desk,false)
+  // Nobody asked. A mouse is told what a click does, and a finger sees the button.
+  await g.call('prepare',{invite:false});await g.call('mark');await g.tapAct(0);await g.to(1);s=await g.see()
+  assert.equal(s.seat,0);assert.equal(s.phase,null);assert.equal(s.primary,'Play Last Knock')
+  const told=await g.page.locator('#routeHint').textContent()
+  assert.equal(told.includes('Click to play'),!g.touch);await g.shot('sat-down')
+  await g.tapAct(1);await g.to(2)
 }
 async function neighbours(g){
   await g.call('prepare',{});await g.to(.2)

@@ -7,6 +7,7 @@ function words<const K extends string,const P extends Row['params']>(key:K,conte
 export const gameMessages=[
   words('ask','Prompt beside a seated person',{},'Ask to play Last Knock','Proposer une partie de Dernier coup'),
   words('start','Prompt in the seat beside them',{},'Play Last Knock','Jouer au Dernier coup'),
+  words('beside','Just sat down beside them, with a mouse',{},'Click to play Last Knock with them.','Cliquez pour jouer au Dernier coup.'),
   words('leave','Prompt during a game',{},'Leave game','Quitter la partie'),
   words('rules','Accepted invitation',{},
     'Sit beside them to play. Take turns knocking once or twice on the counter. Whoever lands the seventh knock wins.',
