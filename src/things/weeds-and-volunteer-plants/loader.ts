@@ -1,6 +1,8 @@
 // Abort a whole generation before dropping its resources. Some decoders
 // ignore AbortSignal, so a late result must still release its own geometry.
-export function generations<T extends {release():void}>(resource:string,swap:(value:T|null)=>void){
+type Timing={limits:readonly number[],gap:number,after(ms:number,fn:()=>void):()=>void}
+const timing:Timing={limits:[8000,8000],gap:2000,after(ms,fn){const t=setTimeout(fn,ms);return ()=>clearTimeout(t)}}
+export function generations<T extends {release():void}>(resource:string,swap:(value:T|null)=>void,{limits,gap,after}=timing){
  let active:AbortController|undefined,live:T|undefined,ready=0,error=''
  let settled=Promise.resolve()
  function cancel(){active?.abort();active=undefined}
@@ -9,11 +11,11 @@ export function generations<T extends {release():void}>(resource:string,swap:(va
   const controller=active=new AbortController(),{signal}=controller
   error=''
   return settled=(async()=>{
-   for(let attempt=0;attempt<2;attempt++){
+   for(let attempt=0;attempt<limits.length;attempt++){
     const part=new AbortController()
     const abort=()=>part.abort()
     signal.addEventListener('abort',abort)
-    const timer=setTimeout(abort,8000)
+    const cancelTimer=after(limits[attempt],abort)
     try{
      const value=await new Promise<T>((resolve,reject)=>{
       part.signal.addEventListener('abort',()=>reject(Error(resource+' timeout')),{once:true})
@@ -25,19 +27,19 @@ export function generations<T extends {release():void}>(resource:string,swap:(va
      return
     }catch(e){
      if(signal.aborted)return
-     if(attempt){error=resource+' '+String(e);return}
+     if(attempt===limits.length-1){error=resource+' '+String(e);return}
     }finally{
-     clearTimeout(timer);signal.removeEventListener('abort',abort)
+     cancelTimer();signal.removeEventListener('abort',abort)
     }
     await new Promise<void>(done=>{
-     const finish=()=>{clearTimeout(delay);signal.removeEventListener('abort',finish);done()}
-     const delay=setTimeout(finish,2000)
+     const finish=()=>{cancelGap();signal.removeEventListener('abort',finish);done()}
+     const cancelGap=after(gap,finish)
      signal.addEventListener('abort',finish)
     })
     if(signal.aborted)return
    }
-  })()
+  })().finally(()=>{if(active===controller)active=undefined})
  }
- return {restart,cancel,get settled(){return settled},stats:()=>({ready,error,live:!!live}),
+ return {restart,cancel,get settled(){return settled},stats:()=>({ready,error,live:!!live,pending:Number(!!active)}),
   stop(){cancel();if(live){swap(null);live.release();live=undefined}}}
 }

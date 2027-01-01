@@ -29,7 +29,8 @@ export function decided(d:Save,before:Roster['phase']){
   if(!log||!s||s.phase===before)return
   const at=s.day*1440+s.minute
   if(before==='apply'&&s.phase==='interview')write(log,{kind:'interview',at})
-  if(before==='interview'&&s.phase==='training')write(log,{kind:'hired',at})
+  // Someone who comes back to unfinished lessons still has the first letter.
+  if(before==='interview'&&s.phase==='training'&&!s.modules)write(log,{kind:'hired',at})
   if(before==='vacancy'&&s.phase==='offer')write(log,{kind:'cover',at,lead:s.lead})
   if(before==='offer'){
     for(const n of log)if(n.kind==='cover'&&Math.floor(n.at/1440)===s.day)

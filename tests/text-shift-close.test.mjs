@@ -6,7 +6,7 @@ import {liveSources} from '../src/things/messaging-backend/live.ts'
 import {messaging,pair} from '../src/things/messaging-backend/index.ts'
 import {owners} from '../src/things/game-clock/owners.ts'
 import {start as home} from '../src/household.ts'
-import {roster,shiftPage} from '../src/shifts.ts'
+import {payShift,roster,shiftPage} from '../src/shifts.ts'
 import {fixture} from '../src/things/phone-network-and-numbers/fixture.ts'
 import {network} from '../src/things/phone-network-and-numbers/network.ts'
 import {routing} from '../src/things/phone-network-and-numbers/routing.ts'
@@ -131,6 +131,52 @@ test('skipping only to 15:00 still reports the miss once, and an early call-out 
     assert.deepEqual(state(),['cancelled',false,0])
   })
 })
+
+test('leaving for good after serving is a missed text shift, even when one skip passes midnight',()=>accepted(({x,a,at,job,press,state,until,settle,shiftDay})=>{
+  until(shiftDay,840)
+  at.here=true
+  press('sign-in');press('ask-for-order');press('ring-up-order')
+  job().attended=30;at.here=false
+  x.advance(3*day);settle()
+  assert.deepEqual([job().phase,...state()],['finished','missed',false,1])
+  payShift(a.city)
+  assert.deepEqual(cents(a),[5400,5400])
+}))
+
+for(const meal of [false,true])test(`calling out ${meal?'at the meal':'after serving'} is a missed text shift, even once the roster has moved on`,()=>
+  accepted(({a,at,job,press,state,settle,until,shiftDay})=>{
+    until(shiftDay,840)
+    at.here=true
+    press('sign-in');press('ask-for-order');press('ring-up-order')
+    if(meal){press('work-until-18-00');until(shiftDay,1080);press('take-meal-break')}
+    else{job().attended=30;at.here=false}
+    press('call-out')
+    // Both presses fit between two looks at the messages.
+    press('check-tomorrow-s-roster');settle()
+    assert.deepEqual([job().phase,...state()],['vacancy','missed',false,0])
+    payShift(a.city)
+    assert.deepEqual(cents(a),meal?[11700,11700]:[5400,5400])
+  }))
+
+for(const half of [false,true])for(const late of [false,true])test(`${half?'the first half and an hour more':'an hour served'}, then a skip to closing, is a ${half?'completed':'missed'} text shift${late?' after the roster has moved on':''}`,()=>
+  accepted(({x,a,at,job,press,state,until,bind,unbind,shiftDay,from})=>{
+    until(shiftDay,840)
+    at.here=true
+    press('sign-in');press('ask-for-order');press('ring-up-order')
+    if(half){
+      press('work-until-18-00');until(shiftDay,1080);press('take-meal-break');until(shiftDay,1110)
+      at.customer=9000000021
+      press('resume-shift');press('ask-for-order');press('ring-up-order')
+    }
+    job().attended=60
+    if(late)unbind()
+    until(shiftDay,1320)
+    assert.equal(job().phase,'finished')
+    if(late){x.advance(x.clock.boundary(shiftDay,1320)+8*day-from);bind()}
+    assert.deepEqual(state(),[half?'completed':'missed',false,0])
+    payShift(a.city)
+    assert.deepEqual(cents(a),half?[13500,13500]:[6300,6300])
+  }))
 
 test('asking for tomorrow’s roster in the afternoon still brings the text and its shift',()=>accepted(({a,state,until,shiftDay})=>{
   until(shiftDay,840)
