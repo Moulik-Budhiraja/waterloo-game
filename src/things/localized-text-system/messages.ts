@@ -1590,7 +1590,7 @@ export const messages=[
   message('map.location.lester','Street',{},'Lester Street','Rue Lester'),
   message('map.location.station','Train stop',{name:'literal'},'{name} Station','Station {name}'),
   message('map.location.train','Train destination',{name:'literal'},'ION   •   {name}','ION   •   {name}'),
-  message('map.location.last','Train sign at the last stop',{name:'literal'},'ION   •   Last stop · Exit at {name}','ION   •   Terminus · Descendre à {name}'),
+  message('map.location.last','Train sign at the last stop; two short lines on a phone',{},'ION   •   Last stop · Exit here','ION   •   Terminus · Descendre ici'),
   message('map.trip.declined','Transfer',{time:'literal'},'{time} · Pass declined','{time} · Laissez-passer refusé'),
   message('map.trip.hold','Transfer',{time:'literal',stop:'literal'},'{time} · Hold · {stop}','{time} · Attente · {stop}'),
   message('map.trip.fairway','Transfer train number',{time:'literal'},'{time} · Fairway · 6004','{time} · Fairway · 6004'),

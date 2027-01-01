@@ -167,15 +167,15 @@ test('after the last Route 13 the banner says so for five minutes, on a 24-hour 
   assert.equal(shift.tripText(),undefined)
 })
 
-for(const [side,last,crossing,name] of [['north',0,'Transit Plaza','University of Waterloo'],['south',1,'Laurel Trail','Laurier – Waterloo Park']])
+for(const [side,last,crossing] of [['north',0,'Transit Plaza'],['south',1,'Laurel Trail']])
 test(`a rider who stays at the last stop ${side}bound reads why, and ${crossing} stays open`,t=>{
   const g=load(),train=g[side],i=index(crossing)
   t.after(()=>g.clock.stop())
   g.until(open(train,last))
   g.board(train);g.tick()
-  const sign='ION   •   Last stop · Exit at '+name
+  const sign='ION   •   Last stop · Exit here'
   assert.equal(g.title(),sign)
-  assert.equal(g.french(),'ION   •   Terminus · Descendre à '+name)
+  assert.equal(g.french(),'ION   •   Terminus · Descendre ici')
 
   const waiting=shut(g,train,i)
   let moved=false

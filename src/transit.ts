@@ -337,13 +337,11 @@ export class Transit {
   }
   titleText(){
     const t=this.trains.find(v=>v.boarded)
-    if(!t?.final){
-      const trip=this.shift?.tripText(t?.run)
-      if(trip||!t)return trip
-    }
+    if(t?.final)return ref('map.location.last')
+    const trip=this.shift?.tripText(t?.run)
+    if(trip||!t)return trip
     const s=t.state
     const stop=platforms[s.at>=0?s.at:s.next]
-    if(t.final)return ref('map.location.last',{name:literal(stop.name)})
     if(stop)return ref(s.at>=0?'map.location.station':'map.location.train',{name:literal(stop.name)})
   }
   tick(dt:number,p:Walker,chase:Chase){
