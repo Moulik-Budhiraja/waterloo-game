@@ -46,12 +46,13 @@ export function createConsumers<C extends Change>(cues:()=>Cue[],keep:(c:Cue)=>v
   if(adapter.applyBooking)bookings(entry,c.next)
  }
  // One receipt for each real transition. Only a call made as it happens is voiced.
- function announce(rows:readonly Row[],instant:number,arriving=false){
+ // A cancellation or delay has no time of its own, so it takes the time it was noticed.
+ function announce(rows:readonly Row[],instant:number,arriving=false,noticed=instant){
   const known=new Set(cues().map(c=>c.id))
   for(const r of rows){
    if(r.kind!=='varsity'||!r.fixtureId)continue
-   const moments:[Cue['kind'],number,string?][]=r.withdrawn?[['cancelled',instant]]:
-    [['doors',r.doors],['kickoff',r.kickoff],['finish',r.end],...r.delay?[['delay',instant,String(r.start)] as [Cue['kind'],number,string]]:[]]
+   const moments:[Cue['kind'],number,string?][]=r.withdrawn?[['cancelled',noticed]]:
+    [['doors',r.doors],['kickoff',r.kickoff],['finish',r.end],...r.delay?[['delay',noticed,String(r.start)] as [Cue['kind'],number,string]]:[]]
    for(const [kind,at,detail] of moments){
     const id=[r.fixtureId,r.date,kind,...detail?[detail]:[]].join('/')
     if(at>instant||known.has(id))continue
