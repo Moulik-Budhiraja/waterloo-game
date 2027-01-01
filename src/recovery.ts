@@ -4,7 +4,7 @@ import {fixed} from './things/localized-text-system/screen.ts'
 import type {Connections} from './connections.ts'
 import type {ActionPoint,Activity} from './actions.ts'
 import {firstName} from './city-state.ts'
-import {calendarBook} from './things/game-clock/calendar.ts'
+import {calendarBook,officesClosed} from './things/game-clock/calendar.ts'
 import {establishedAttendance} from './shifts.ts'
 
 type Cause='Fall'|'Slip'|'Injury'
@@ -18,11 +18,10 @@ export function closing(day:number){
   const d=new Date(day*86400000),w=d.getUTCDay()
   if(!w||w===6)return 0
   if(day===Date.UTC(2026,11,21)/86400000)return 705
-  // Statutory holidays and the other days on which UW closes its offices.
-  if(campus.record(day).closed)return 0
-  // UW's published winter closures, then Campus Wellness exceptions.
+  // Statutory holidays, the winter break and the other days on which UW closes its offices.
+  if(officesClosed(campus.record(day)))return 0
+  // Campus Wellness exceptions.
   const stamp=d.toISOString().slice(0,10)
-  if(stamp>='2026-12-24'&&stamp<='2027-01-03'||stamp>='2027-12-24'&&stamp<='2028-01-03')return 0
   if(stamp>='2026-12-22'&&stamp<='2026-12-23'||stamp>='2027-01-04'&&stamp<='2027-01-08'||
     stamp>='2027-02-16'&&stamp<='2027-02-19')return 990
   return w===2||w===3?1170:990

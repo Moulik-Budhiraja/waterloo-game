@@ -20,7 +20,8 @@ export type GripRequest={
   partRevision:number,profileRevision:number,variant?:string,side?:Side,stance:string,time:number,
   layerOffset?:number,poseTime?:()=>number,level:string,support?:string,mode:'held'|'reach'|'worn'|'control',steady?:Side[],marker?:number,pose?:M,sweep?:Sweep,
   hat?:()=>number,ring?:()=>V,line?:(cord:V[],taut:boolean)=>void,strap?:(side:Side,frame:M,loose:boolean)=>void,
-  releaseHandle?:(place:Anchor)=>boolean,allowed?:()=>boolean,lens?:()=>V,transaction?:(side:Side)=>Request,
+  // An owner with no way to pick its unit up again keeps it in the hand through a hit.
+  kept?:true,releaseHandle?:(place:Anchor)=>boolean,allowed?:()=>boolean,lens?:()=>V,transaction?:(side:Side)=>Request,
   effect?:(publish:()=>boolean)=>boolean,project?:(world:M)=>void,detach?:(cause:string)=>void
 }
 export type Event={
@@ -625,9 +626,10 @@ export class Grips {
         this.cancel(g.r.token,'hit',time);continue
       }
       if(g.profile.release==='control'){this.cancel(g.r.token,'hit',time);continue}
+      if(g.r.kept)continue
       capture(g.r.unit,g.pose??g.world,g)
     }
-    for(const [unit,g] of this.revoked)if(g.r.actor===actor&&g.measured===time&&!g.writing&&
+    for(const [unit,g] of this.revoked)if(g.r.actor===actor&&g.measured===time&&!g.writing&&!g.r.kept&&
       !this.find(unit)&&!this.flights.has(unit)&&inventory.get(unit)?.revision===g.revision){
       this.revoked.delete(unit)
       capture(unit,g.pose??g.world,g)
