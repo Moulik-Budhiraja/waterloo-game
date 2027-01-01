@@ -144,8 +144,10 @@ export class Recovery{
     delete c.state.data.health
     this.turns=[];this.limit()
     // The rest can end before the wound has healed, and Recovery still offers to treat it.
-    const done=words(c.damage?.needsCare?'recovery.notice.rest-complete-not-healed':'recovery.event.complete')
-    c.state.record(done);c.close();c.notify(done)
+    const hurt=c.damage?.needsCare
+    c.state.record(words(hurt?'recovery.notice.rest-complete-not-healed':'recovery.event.complete'))
+    c.close()
+    c.notify(words(hurt?'recovery.notice.rest-complete-not-healed':'recovery.event.complete'))
   }
   private syncAppointment(h:Episode,now:number){
     if(now>h.latest){h.latest=now;this.city.state.save()}
