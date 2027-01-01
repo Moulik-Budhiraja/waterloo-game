@@ -1,3 +1,4 @@
+import {crew} from '../../picnic.ts'
 import type {Context} from '../feature-modules/index.ts'
 import type {GameClock} from '../game-clock/index.ts'
 import {iso} from '../game-clock/calendar.ts'
@@ -26,12 +27,15 @@ export function arrange(ctx:Context,people:Residents,network:PhoneNetwork,clock:
     if(a===player)return true
     const v=people.get(a)
     if(!v||!able(a))return false
-    const m=clock.at(from).minuteOfDay,span=(to-from)/minute
-    return !(v.shift&&[m,m+1440].some(x=>x<v.shift![1]&&x+span>v.shift![0]))&&
-      !v.assignments.some(r=>r.primary&&r.start*minute<to&&(r.end===null||r.end*minute>from))&&
+    const m=clock.at(from).minuteOfDay,span=(to-from)/minute,errand=people.current(a)?.activity
+    const shifts=[...v.shift?[v.shift]:[],...crew.includes(a)?[[1020,1290]]:[]]
+    return !shifts.some(([x,y])=>[m,m+1440].some(n=>n<y&&n+span>x))&&
+      ![...v.assignments,...errand?[errand]:[]].some(r=>r.start*minute<to&&(r.end===null||r.end*minute>from))&&
       !Object.entries(v.values).some(([k,row])=>{
-        const [kind,provider]=JSON.parse(k),q=(row as {value?:{start?:number,end?:number,active?:boolean}}).value
-        return kind==='commitment'&&provider!==owner&&q?.active!==false&&q?.start!==undefined&&q.end!==undefined&&q.start<to&&q.end>from
+        // An event gives the time of the booking and when they are home again. Other plans have a start and an end.
+        const [kind,provider]=JSON.parse(k),q=(row as {value?:{start?:number,end?:number,at?:number,until?:number,active?:boolean}}).value
+        const start=q?.start??q?.at,end=q?.end??q?.until
+        return kind==='commitment'&&provider!==owner&&q?.active!==false&&start!==undefined&&end!==undefined&&start<to&&end>from
       })
   }
   const trade:Trade={clear,warm,cash:pay.cash,paid:pay.paid,value:s=>s.price,condition:s=>inv.get(s.subject)?.def.condition,

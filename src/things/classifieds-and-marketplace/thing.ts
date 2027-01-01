@@ -2,6 +2,7 @@ import {ref,literal} from '../localized-text-system/index.ts'
 import type {Thing} from '../feature-modules/index.ts'
 import type {Inventory} from '../inventory-and-ownership/index.ts'
 import type {Residents} from '../resident-model/index.ts'
+import {worlds} from '../resident-model/bodies.ts'
 import type {GameClock} from '../game-clock/index.ts'
 import type {SaveState} from '../save-state/service.ts'
 import type {Economy} from '../economy/thing.ts'
@@ -60,6 +61,8 @@ export default {
     trips=travellers(ctx,people,nav,{
       carry:x=>town.carry(service.save(),x,now()),stow:id=>{if(!signal.aborted)town.stow(service.save(),id,now())},
       seen(a){
+        // Mina waits with the dogs until their walk is over.
+        if(a==='["care","Mina"]'&&!['idle','closed',undefined].includes(worlds.get(ctx.people)?.care.phase))return true
         const home=homes?.actors[homes.town.people.findIndex(p=>p.id===a)]
         return home?home.group.visible:!!people.current(a)?.present
       },

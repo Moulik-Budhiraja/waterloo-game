@@ -1,9 +1,8 @@
-import {named} from '../../city-state.ts'
 import {distSq,type Pt} from '../../geo.ts'
 import type {Guidance} from '../../crowd.ts'
 import type {Context} from '../feature-modules/index.ts'
 import type {Handle,Navigation,Request} from '../navigation/index.ts'
-import {seed,type Residents} from '../resident-model/index.ts'
+import type {Residents} from '../resident-model/index.ts'
 import {minute,type Deal,type Place} from './market.ts'
 import {choose,clear,corners,place as placed,standable,pairs,type Spot} from './place.ts'
 
@@ -111,14 +110,6 @@ export function trips(ctx:Context,people:Residents,nav:Guide,hooks:Hooks){
     void run().catch(()=>{}).finally(()=>{row.pending=false})
     return row
   }
-  function number(a:string,own?:number){
-    if(own!==undefined)return own
-    let n=86000000+seed(a)%1000000
-    while(people.resolve('city',n)!==undefined&&people.resolve('city',n)!==a||busy(n))n++
-    people.alias(n,a)
-    named.set(n,people.get(a)!.name)
-    return n
-  }
   const floor=([x,z]:Pt)=>({x,y:ctx.plan.floor(x,z),z})
   const facing=(a:Pt,b:Pt)=>Math.atan2(a[0]-b[0],a[1]-b[1])
   function halt(t:Trip){
@@ -192,7 +183,9 @@ export function trips(ctx:Context,people:Residents,nav:Guide,hooks:Hooks){
     if(missing.has(a))return
     const at=x.start-x.travel[a],e=estimate(a,x.place,t,x.walk)
     if(!e.route||!e.origin||hooks.seen(a)&&e.origin.n===undefined)return
-    const n=number(a,e.origin.n)
+    const n=e.origin.n??people.outing(a)
+    // Nobody swaps numbers to get out of a fight. They come once it is over.
+    if(busy(n))return
     // A skipped clock left on time. Someone held up, or back from a saved walk, starts from now.
     const left=x.walk?x.walk.at:t-at<2*minute||t-last>5000?at:t
     active.set(a,{deal:x.id,actor:a,n,origin:e.origin.p,route:e.route,left,spot:x.place.spots[1],state:'away',retry:0,look:0})
@@ -258,7 +251,7 @@ export function trips(ctx:Context,people:Residents,nav:Guide,hooks:Hooks){
     for(const trip of [...active.values()]){
       const x=deals.find(x=>x.id===trip.deal)
       if(trip.state==='back'){
-        if(poses.get(trip.n)!==trip.guide||jumped)finish(trip)
+        if(poses.get(trip.n)!==trip.guide||jumped||!crowd.selected.some(r=>r.id===trip.n))finish(trip)
       }else if(!x)jumped?finish(trip):leave(trip)
       else step(trip,x,t,jumped)
     }

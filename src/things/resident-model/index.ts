@@ -1,4 +1,4 @@
-import {firstName} from '../../city-state.ts'
+import {firstName,named} from '../../city-state.ts'
 import {random} from '../../geo.ts'
 import {character} from '../../encounters.ts'
 import type {Town,Save} from '../../household.ts'
@@ -370,6 +370,18 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
     check(!stopped&&natural(n)&&human(id))
     aliases.set(n,id)
   }
+  // The one number somebody goes out under. The city remembers people by it, so
+  // whoever has no place of their own in the crowd is given one that is saved.
+  function outing(id:string){
+    check(!stopped&&human(id))
+    for(const [n,owner] of aliases)if(owner===id&&typeof n==='number')return n
+    let n=86000000+seed(id)%1000000
+    while(aliases.has(n)||human(key('city',n)))n++
+    aliases.set(n,id);(state.links??={})[key('city',n)]=id
+    named.set(n,people.get(id)!.name)
+    checkpoint()
+    return n
+  }
   function driver(n:number,previous?:number){
     check(natural(n)&&!notifying&&!stopped)
     const next=previous??(state.spawn??0)+1
@@ -394,8 +406,9 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
     for(const row of saved.ranges??[])range(row.city,row.count)
     state=structuredClone(saved)
     for(const [k,id] of Object.entries(state.links??{})){
-      const [ns,slot]=JSON.parse(k)
+      const [ns,slot]=JSON.parse(k),name=state.rows[id]?.profile.name
       aliases.set(aliasSlot(ns,slot,k),id)
+      if(ns==='city'&&name)named.set(slot,name)
     }
     for(const h of state.units??[])families.set(h.id,structuredClone(h))
     for(const d of Object.values(state.rows)){
@@ -728,7 +741,7 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
     const h={id,home,capacity,city,members:[],vehicles:[],incomeBand:0}
     families.set(id,h);(state.units??=[]).push(h)
   }
-  return {loadIdentity:async(id:string)=>get(id),identityPage,unit,role,alias,driver,migrate,range,size:()=>people.size,confirmReceipt:(id:string)=>confirmed.add(id),serial:(owner:string)=>state.marks[owner]??0,minute:()=>state.cursor,
+  return {loadIdentity:async(id:string)=>get(id),identityPage,unit,role,alias,outing,driver,migrate,range,size:()=>people.size,confirmReceipt:(id:string)=>confirmed.add(id),serial:(owner:string)=>state.marks[owner]??0,minute:()=>state.cursor,
     onProjection,fact,project,adoption,attach,attachRelationships,acknowledge,
     participant:(id:string)=>typeof id==='string'&&(id==='player'||human(id)),
     socialSource:()=>copy({origin:state.origin,ties:[...ties],legacy:state.legacyEdges??state.edges,events:state.events.filter(e=>e.social||e.kinds.includes('relationship'))}),

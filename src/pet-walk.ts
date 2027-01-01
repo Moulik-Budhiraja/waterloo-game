@@ -251,8 +251,10 @@ export class PetWalk{
   // prompt is on screen. Include timers and positions, not just revision.
   return {...option,perform:()=>{if(this.current(option.pet==='groceries'?'groceries':'care'))option.perform()}}
  }
+ // Mina can be out on a trip of her own, and the dogs wait indoors.
+ private away(){return !!this.crowd.errands?.has('["care","Mina"]')}
  private choiceAt(p:Walker){
-  if(!this.permitted()||!this.available())return
+  if(!this.permitted()||!this.available()||this.away())return
   const s=this.s,d=profile(s),home=this.visible(p,0),at=this.visible(p,s.t,true),rev=s.revision
   const choice=(id:string,text:Reference)=>({text,label:english(text),pet:id,revision:rev,perform:()=>{
    if(!this.permitted()||!this.available())return
@@ -400,7 +402,7 @@ export class PetWalk{
   c.dogs.reserved=0
   this.owner.group.visible=false
   for(const slot of this.slots)if(slot)slot.root.visible=false
-  if(!this.open&&s.phase==='idle'||s.phase==='held'||s.phase==='transit')return
+  if(this.away()||!this.open&&s.phase==='idle'||s.phase==='held'||s.phase==='transit')return
   const q=this.at(s.t),m=this.at(s.mina)
   // During the return trip the walkers face opposite directions. Walk
   // around the stationary handler before reaching for the lead.
