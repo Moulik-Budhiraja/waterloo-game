@@ -15,6 +15,7 @@ import {occupied} from '../door-handling/hand.ts'
 import type {Inventory} from '../inventory-and-ownership/index.ts'
 import {collecting,armClear,crossing,duration,parts,preview,rotation,skin,target,turn,valid,type Bend,type Part} from './fit.ts'
 import type {ActionPoint} from '../../actions.ts'
+import {lerp} from '../../geo.ts'
 import type {Barrier,Input} from '../../physics.ts'
 
 type Plan={bend:Bend,part:Part,side:Side,stance:V,origin:V,heading:number,angle:number,align:number,revision:number}
@@ -58,17 +59,18 @@ export function createReach(ctx:Context){
     }
   }
   // Invisible rails wrap each counter and machine to keep feet out, often well
-  // above its worktop. The hand passes the ones in front of its own surface,
-  // and is checked against the worktop, cabinet and glass drawn there. Rails
-  // elsewhere, walls up to the ceiling and people still stop it.
+  // above its worktop. The hand passes the ones in front of its own surface and
+  // is checked against the worktop, cabinet and glass drawn there instead.
+  // Rails elsewhere, walls up to the ceiling and people still stop it.
   function housing(part:Part){
     if(part.rails)return part.rails
     const {room,center,yaw}=part,rails=new Set<Barrier>()
     const out=new V(Math.sin(yaw),0,Math.cos(yaw)),from=center.clone().addScaledVector(out,-.055),to=center.clone().addScaledVector(out,.6)
-    if(room)for(const rail of physics.furniture?.grid.around(center.x,center.z,.66)??[])
+    if(!room?.barriers)return part.rails=rails
+    for(const rail of room.barriers.grid.around(center.x,center.z,.66))
       if((rail.partition||rail.top<room.y+room.h-.01)&&intersects(from,to,{...rail,r:rail.r+.055,base:-Infinity,top:Infinity}))rails.add(rail)
     // Sneeze guards also carry a thick line that hides what is behind them.
-    for(const line of physics.sight?.grid.around(center.x,center.z,.2)??[])
+    for(const line of room.sight.grid.around(center.x,center.z,.2))
       if(intersects(center,center,{...line,r:line.r+.055}))rails.add(line)
     return part.rails=rails
   }
@@ -160,7 +162,7 @@ export function createReach(ctx:Context){
       if(reason)continue
       let best=Infinity,chosen:Side|undefined,bend:Bend|undefined
       for(const side of hands){
-        const pose={drop:0,pitch:0} as Bend
+        const pose={} as Bend
         const length=preview(body,part,side,stance,checkRay,pose)
         if(length!==undefined&&length<best){chosen=side;best=length;bend=pose}
       }
@@ -208,7 +210,9 @@ export function createReach(ctx:Context){
     // its own sightline. The IK goal remains the measured pad centre.
     const aim=part.center.clone().addScaledVector(part.face?new V().setFromMatrixColumn(part.face,2):new V(Math.sin(part.yaw),0,Math.cos(part.yaw)),.00002)
     o.space={...o.space,aim,contact:aim,radius:Math.min(part.width,part.height)/2,terminal:housing(part)}
-    if(part.owner==='lift')o.space.base={x:aim.x,y:q!.y,z:aim.z}
+    // The floor mark can be half a metre out. A player between it and the
+    // surface is still facing the surface.
+    o.space.base={x:aim.x,y:q!.y,z:aim.z}
     o.revision+=':'+part.revision
     o.eligible=()=>!!plan(part)
     o.run=h=>begin(h,o.id)?'pending':false
@@ -258,7 +262,8 @@ export function createReach(ctx:Context){
         const layer=playLayer(avatar.body!,{token:r.token,kind:'gesture',mask:{...masks[side],Spine:1,Chest:1},
           start:r.start+align,rate:1,clip:{duration:part.card?.7:.6,sample:time=>{
             const weight=smoothWeight(Math.min(time,.6-time)/.1)
-            avatar.bones.Hips.position.y-=r.bend.drop*weight
+            const {Hips}=avatar.bones
+            if(r.bend.hips!==undefined)Hips.position.y=lerp(Hips.position.y,r.bend.hips,weight)
             if(r.bend.pitch)avatar.bones.Spine.rotateX(-r.bend.pitch*weight)
             return {}
           }},envelope:v=>smoothWeight(Math.min(v,(part.card?.7:.6)-v)/.03)})
