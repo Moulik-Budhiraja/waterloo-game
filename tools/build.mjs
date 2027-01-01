@@ -10,7 +10,7 @@ import * as esbuild from 'esbuild'
 import {execFileSync} from 'node:child_process'
 import {pathToFileURL} from 'node:url'
 import {renameSync,lstatSync,realpathSync,mkdtempSync,rmSync,mkdirSync,cpSync,copyFileSync,writeFileSync, readFileSync, readdirSync, statSync, existsSync} from 'node:fs'
-import {join,sep} from 'node:path'
+import {dirname,join,sep} from 'node:path'
 import {brotliCompressSync,constants,gzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
 
@@ -112,6 +112,13 @@ async function build(out,view=false,verifyCopy){
   const entryPoints={main:'src/main.ts'}
   const worker='src/things/ambient-light-and-occlusion/worker.ts'
   if(existsSync(worker))entryPoints['assets/things/ambient-light-and-occlusion/worker']=worker
+  const ground='src/things/ground-surfaces/worker.ts'
+  if(existsSync(ground)){
+    const {contents,name}=await (await import('./ground-worker.mjs')).groundWorker()
+    mkdirSync(out+dirname(name),{recursive:true})
+    writeFileSync(out+name,contents)
+    define.__GROUND_WORKER__=JSON.stringify(name)
+  }
   const inject=existsSync('tools/browser-assets.mjs')?['./tools/browser-assets.mjs']:[]
   await esbuild.build({plugins,inject,define,preserveSymlinks,absWorkingDir:process.cwd(),entryPoints,bundle:true,external:['/assets/*'],minify:true,target:['es2022','safari16'],format:'esm',outdir:out,logLevel:'info',legalComments:'linked',sourcemap:false})
   if(existsSync('tools/things/world-streaming/pack.mjs')){

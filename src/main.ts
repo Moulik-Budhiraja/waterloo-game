@@ -101,6 +101,8 @@ import {createHost} from './things/feature-modules/index.ts'
 import {catalogue} from './things/feature-modules/catalog.ts'
 import {drawGround} from './things/ground-surfaces/flight.ts'
 import {Surfaces} from './things/ground-surfaces/index.ts'
+import {setupOf} from './things/ground-surfaces/transfer.ts'
+import {TileWorkers} from './things/ground-surfaces/workers.ts'
 import {groundQA} from './things/ground-surfaces/thing.ts'
 import {practiceTable} from './porter-practice.ts'
 import {dressStudent} from './eng-hoodie.ts'
@@ -225,6 +227,7 @@ async function start(){
   const gfx=new Graphics()
   materialGraphics.set(gfx,{renderer})
   const origin=startTarget(places[0],onDuty)
+  const tileWorkers=TileWorkers.start(mobile)
   const [session,models,vehicles]=await Promise.all([
     bootstrap(origin),
     getModels(),motorModels(),gfx.load(renderer),loadFountain(),loadLounge(),document.fonts.load('700 44px "Barlow Condensed"'),document.fonts.load('700 15px Inter')
@@ -234,6 +237,8 @@ async function start(){
   data.assembly=session.local?.assembly??await asset('assembly.json').then(r=>r.json())
   const ground=session.ground
   ground.surfaces=new Surfaces(data,ground)
+  ground.surfaces.workers=tileWorkers
+  tileWorkers?.prepare(setupOf(data,ground.queries.buffer as ArrayBuffer))
   await ground.surfaces.connect(session.world,data.date)
   const plan=new Plan(data,ground)
   sessions.set(plan,session)

@@ -1,6 +1,6 @@
 import type {BufferGeometry} from 'three'
 import {distSq} from '../../geo.ts'
-import type {Part} from './ring.ts'
+import {turf,type Part} from './ring.ts'
 type V=number[]
 const priority=(part:Part)=>part.id.startsWith('curb-')?1e6:part.rank??0
 export type Face={v:V[],part:Part,id:number}
@@ -59,6 +59,11 @@ function packRun(list:number[]){
  return -(start<<shift|count)
 }
 
+type CellColumns={offset:Int32Array,ids:Uint32Array,first:number,order:Uint16Array|Uint32Array}
+// A palette entry is its row in the survey page, -1 for plain lawn, or a
+// whole part which exists only in this tile. Side walls have none.
+export type PackedFaces={cells:CellColumns,owners:Uint16Array,parts:(number|Part|undefined)[]}
+
 // A tile spans 128 rows of 128 cells, plus its border. Store keys
 // relative to the first cell and preserve their insertion order.
 class Cells {
@@ -66,8 +71,12 @@ class Cells {
  readonly ids:Uint32Array
  readonly first:number
  private fine=new Map<number,ReturnType<typeof subdivide>>()
- private order:Uint16Array|Uint32Array
- constructor(rows:Map<number,number[]>){
+ readonly order:Uint16Array|Uint32Array
+ constructor(rows:Map<number,number[]>|CellColumns){
+  if(!(rows instanceof Map)){
+   this.offset=rows.offset;this.ids=rows.ids;this.first=rows.first;this.order=rows.order
+   return
+  }
   let first=Infinity,last=-Infinity
   for(const k of rows.keys()){first=Math.min(first,k);last=Math.max(last,k)}
   this.first=first
@@ -190,6 +199,23 @@ export class Faces {
   }
   this.parts=[...palette.keys()]
   this.owners=owners
+ }
+ // Hand a sealed index to another thread as plain columns. Parts from the
+ // survey page travel as rows, so both threads keep their own one copy.
+ pack(page:readonly Part[]):PackedFaces{
+  const {cells,owners}=this
+  if(!cells||!owners)throw Error('Ground contacts are not sealed')
+  const rows=new Map<Part,number>(page.map((part,i)=>[part,i]))
+  const {offset,ids,first,order}=cells
+  return {cells:{offset,ids,first,order},owners,parts:this.parts.map(part=>part&&(rows.get(part)??(part===turf?-1:part)))}
+ }
+ static unpack(geometry:BufferGeometry,{cells,owners,parts}:PackedFaces,page:readonly Part[]){
+  const faces=new Faces(geometry)
+  faces.parts=parts.map(part=>typeof part==='number'?part<0?turf:page[part]:part) as Part[]
+  faces.owners=owners
+  faces.cells=new Cells(cells)
+  faces.recent={x:NaN,z:NaN,k:NaN,id:-1,y:NaN}
+  return faces
  }
  private part(id:number){return this.parts[this.owners?this.owners[id]:id]}
  private vertex(i:number){

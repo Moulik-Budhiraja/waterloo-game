@@ -54,6 +54,9 @@ function referenced(positions:Float32Array,indices:number[]|Uint32Array,mark:Uin
 // The seam proof compares both rendered vertices and the original survey.
 // Rounding two distinct normals to the same short must not qualify a seam.
 const edges=new WeakMap<BufferGeometry,{west:number,rows:Float32Array}>()
+// A tile compiled on another thread brings its seam rows with it.
+export function groundEdges(g:BufferGeometry){return edges.get(g)}
+export function keepGroundEdges(g:BufferGeometry,saved:{west:number,rows:Float32Array}){edges.set(g,saved)}
 export function originalGroundEdge(g:BufferGeometry,x:number){
  const saved=edges.get(g)
  if(!saved||x!==saved.west&&x!==saved.west+256)return
