@@ -174,7 +174,7 @@ Nothing in the game can rob a till yet. The player can take food without paying,
 2. At departure the person is free, the shop's hours and stock are checked again with the same draw, and the planner slot is taken. `departed` is published.
 3. Crossing the door publishes `arrived`. They look at the line and either `joined` or `turned-away` follows.
 4. When a station frees, the front person steps up in 0.64 s and `serving` is published when they are in reach of the order point.
-5. At the end of the service time Stock's `checkout` or the food order's receipt decides. Only a committed sale publishes `bought`, and only then do money, goods and satisfaction change. Without Stock the visit completes as `served` with no money moved, no goods created and hunger relieved as described under Resident model.
+5. At the end of the service time Stock's `checkout` or the food order's receipt decides. Only a committed sale publishes `bought` and moves money and goods. Without Stock the visit completes as `served` and moves neither. Either way it sets satisfaction, counts its quote toward the weekly limit and relieves hunger as described under Resident model.
 6. They sit or leave. `left` closes the visit with its reason and satisfaction, and remarks reach the people they meet.
 
 A cancel before step 5 leaves no charge. A late sale for a closed visit is refunded through Stock and never reopens it. Two events at one instant run in this order: closings, leavings, service ends, hand-overs, then arrivals by resident key.
