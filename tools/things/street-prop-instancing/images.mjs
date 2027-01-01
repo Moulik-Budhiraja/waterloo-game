@@ -38,3 +38,18 @@ export function paint(image,draw){
   draw(copy.data)
   return copy
 }
+// How far the fixtures moved between two scenes, each drawn with and without
+// them. Only pixels with the same picture behind them count. The exposure is
+// the median step of everything else.
+export function kept(a,emptyA,b,emptyB){
+  const gap=(p,q,i)=>Math.max(...[0,1,2].map(k=>Math.abs(p.data[i+k]-q.data[i+k]))),steps=new Array(256).fill(0)
+  let pixels=0,worst=0,rest=0
+  for(let i=0;i<a.data.length;i+=4){
+    const behind=gap(emptyA,emptyB,i)
+    if(gap(a,emptyA,i)<2){steps[behind]++;rest++}
+    else if(behind<2){pixels++;worst=Math.max(worst,gap(a,b,i))}
+  }
+  let exposure=0
+  for(let n=steps[0];n<rest/2;n+=steps[++exposure]);
+  return {pixels,worst,exposure}
+}

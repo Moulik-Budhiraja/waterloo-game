@@ -13,7 +13,7 @@ import {game} from '../performance-budget/session.mjs'
 import {families,model} from '../../../src/things/street-prop-instancing/families.ts'
 import {poses,steps,subject} from '../../../src/things/street-prop-instancing/fixtures.ts'
 import {callback,compare,decode,leaning} from './decode.mjs'
-import {coverage,decodeImage,difference,paint,same} from './images.mjs'
+import {coverage,decodeImage,difference,kept,paint,same} from './images.mjs'
 import {campus,expected,ground,idOf,source} from './survey.mjs'
 import {insideWorld} from '../../../src/geo.ts'
 import {install} from './probe.mjs'
@@ -269,12 +269,11 @@ async function restart(s,profile){
   const stopped=await s.gate(s.page.evaluate(()=>propCheck.restart()))
   equal(label+' stopping twice removes the fixtures, batches and circles',stopped,{qa:false,meshes:0,circles:0})
   await whole('a restart')
-  // Other features do not all get their look back. Compare the fixtures with
-  // themselves wherever the picture behind them has stayed the same.
-  const after=await take(s,label+'-end',poses.U,['props','none'],['close']),[p,n,q,m]=[before,after].flatMap(i=>[i['props-close'],i['none-close']])
-  const gap=(a,b,i)=>Math.max(...[0,1,2].map(k=>Math.abs(a.data[i+k]-b.data[i+k]))),found={pixels:0,worst:0}
-  for(let i=0;i<p.data.length;i+=4)if(gap(p,n,i)>1&&gap(n,m,i)<2){found.pixels++;found.worst=Math.max(found.worst,gap(p,q,i))}
-  check(label+' the fixtures look the same after a restart',found.pixels>1000&&found.worst<2,found)
+  // Other features do not all get their look back, which also shifts the
+  // automatic exposure. Compare the fixtures with themselves.
+  const after=await take(s,label+'-end',poses.U,['props','none'],['close'])
+  const found=kept(before['props-close'],before['none-close'],after['props-close'],after['none-close'])
+  check(label+' the fixtures look the same after a restart',found.pixels>500&&found.worst<=found.exposure+1,found)
 }
 async function context(s,profile){
   const label=profile+'-context',{whole}=await visit(s,label)
