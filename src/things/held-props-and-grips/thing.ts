@@ -115,7 +115,7 @@ export default {
       }
     }
     return {service,save:()=>service.save(),update({dt,elapsed}){
-      service.advance(dt);service.finish(elapsed);carry(elapsed);legacy.update()
+      service.advance(dt);service.finish(elapsed);carry(elapsed);legacy.update(dt)
     }}
   }
 } satisfies Thing
