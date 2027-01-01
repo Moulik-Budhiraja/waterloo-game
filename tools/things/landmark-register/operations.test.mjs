@@ -46,6 +46,30 @@ test('overlapping restrictions, replay, expiry, invalid changes and disposal',t=
   world.stop()
   assert.throws(open)
 })
+test('libraries, shops and offices keep their posted holiday hours in any year',t=>{
+ const world=isolated({},config)
+ t.after(world.stop)
+ const {reader,time}=world
+ const open=(id,date,minute=660)=>{
+  const [service]=catalogue.records.find(p=>p.id===id).services
+  return reader.availability(id,service,time.boundary(date,minute)).open
+ }
+ const holidays=['2026-12-25','2027-02-15','2027-03-26','2027-05-24','2027-07-01','2027-09-06','2027-10-11','2028-02-21']
+ const eastside='wpl-eastside-branch',office='waterloo-service-centre',hall='kitchener-city-hall',edo='site-node-7926436853'
+ for(const date of holidays){
+  for(const id of [eastside,office])assert.equal(open(id,date),false,id+' '+date)
+  // City Hall opens two hours late on a holiday.
+  assert.deepEqual([539,540,1259,1260].map(m=>open(hall,date,m)),[false,true,true,false],date)
+ }
+ assert.equal(open(hall,'2027-02-16',420),true)
+ for(const date of ['2026-12-24','2026-12-31','2027-12-24','2027-12-31','2031-12-24'])assert.equal(open(eastside,date),false,date)
+ for(const date of ['2026-12-23','2027-02-16','2027-12-23','2028-01-04'])for(const id of [eastside,office])assert.equal(open(id,date),true,id+' '+date)
+ // Christmas 2027 falls on a Saturday, when this counter never opens.
+ assert.deepEqual([open(edo,'2027-12-18'),open(edo,'2027-12-25'),open(edo,'2027-07-01',1199),open(edo,'2027-07-01',1200)],[false,false,true,false])
+ // Closed for Christmas Eve, Christmas Day and the Sunday, the branch next opens on Monday.
+ const service=catalogue.records.find(p=>p.id===eastside).services[0]
+ assert.equal(reader.status(eastside,service,time.boundary('2027-12-23',1260)).nextOpening,time.boundary('2027-12-27',570))
+})
 test('midnight closure clears demand before lunch, continuous service keeps it',t=>{
  const world=isolated({},config)
  t.after(world.stop)

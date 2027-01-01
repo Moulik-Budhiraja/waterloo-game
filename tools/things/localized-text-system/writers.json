@@ -114,6 +114,8 @@
     "src/things/game-clock/index.ts | notify | committed",
     "src/things/game-clock/index.ts | notify | event",
     "src/things/game-clock/schedule.ts | record | k",
+    "src/recovery.ts | record | day",
+    "src/things/banking-and-cards/coverage.ts | record | key(date)",
     "src/things/simulated-local-sports-results/qa.ts | record | 'accepted'",
     "src/things/simulated-local-sports-results/qa.ts | record | 'alias'",
     "src/things/simulated-local-sports-results/qa.ts | record | 'committed'",

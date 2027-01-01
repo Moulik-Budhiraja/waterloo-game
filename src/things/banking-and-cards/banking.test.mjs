@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHost} from '../feature-modules/index.ts'
+import {boundary} from '../game-clock/calendar.ts'
 import {createStore} from '../save-state/store.ts'
 import {connect,descriptor,cash,bank} from '../economy/thing.ts'
 import {createInventory,accepts as inventory,walletId,itemId,key,profiles} from '../inventory-and-ownership/index.ts'
@@ -543,6 +544,22 @@ test('every place has one owner, original names, sane hours and a bank for each 
   assert.equal(at('2026-12-23','09:29').open,false);assert.equal(at('2026-12-23','09:30').open,true);assert.equal(at('2026-12-23','16:59').open,true)
   // Closed on Christmas Day, that weekend and the holiday Monday.
   assert.deepEqual(at('2026-12-24','17:00'),{open:false,next:Date.parse('2026-12-29T14:30:00Z')})
+})
+test('every teller keeps the statutory holidays of any year, and machines keep their own hours',()=>{
+  const listed=new Set(coverage.holidays),places=[...coverage.locations,...campus.locations],tellers=places.filter(l=>l.kind==='teller')
+  assert.equal(tellers.length,70)
+  const open=(l,date,minute=660)=>opening(l,listed,boundary(date,minute))
+  for(const date of ['2027-02-15','2027-03-26','2027-05-24','2027-07-01','2027-09-06','2027-10-11','2027-12-25','2028-01-01','2028-02-21','2028-04-14']){
+    assert.deepEqual(tellers.filter(l=>open(l,date).open).map(l=>l.id),[],date)
+    // The same weekday a fortnight earlier is ordinary, so a machine is open then exactly when it is open now.
+    const before=new Date(Date.parse(date)-14*86400000).toISOString().slice(0,10)
+    for(const l of places.filter(l=>l.kind==='atm'))assert.equal(open(l,date).open,open(l,before).open,l.id+' '+date)
+  }
+  const slc=campus.locations.find(l=>l.kind==='teller')
+  // From the evening before Good Friday, the counter next opens on Monday.
+  assert.deepEqual(open(slc,'2027-03-25',1020),{open:false,next:boundary('2027-03-29',570)})
+  assert.deepEqual(open(slc,'2027-07-01'),{open:false,next:boundary('2027-07-02',570)})
+  assert.equal(open(slc,'2027-07-02').open,true)
 })
 test('residents open accounts on first use and keep them through a reload and a detached branch',async()=>{
   const q=await cities(),before=q.save().holders.length,opened=()=>q.economy.balance(account('p0100'))
