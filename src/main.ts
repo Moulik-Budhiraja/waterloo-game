@@ -129,6 +129,7 @@ import {mapWalls} from './things/wind-field/walls.ts'
 import {advanceWind} from './things/wind-field/motion.ts'
 import {snowQA} from './things/snowfall-rendering/thing.ts'
 import {windQA} from './things/wind-field/thing.ts'
+import {treeQA} from './things/tree-framework/thing.ts'
 import {rainQA} from './things/rain-rendering/thing.ts'
 import {Repairs,shop as repairShop} from './repairs.ts'
 import {prices} from './city-state.ts'
@@ -1731,6 +1732,7 @@ async function start(){
     get phenologyQA(){return phenologyQA(city)},
     get snowQA(){return snowQA(city)},
     get windQA(){return windQA(city)},
+    get treeQA(){return treeQA(city)},
     get rainQA(){return rainQA(city)},
     get comfortQA(){return comfortQA(city)},
     get relationshipProbe(){

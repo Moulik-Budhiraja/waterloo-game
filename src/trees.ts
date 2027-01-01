@@ -152,9 +152,14 @@ const sightline=(wood:boolean)=>`
   }`
 type Stand={
   radius:number,rows?:number[],overflow?:Stand,bark:T.InstancedMesh,crown:T.InstancedMesh,capacity:number,index:number
-  slots:Instance[],changed:boolean
+  slots:Instance[],changed:boolean,own?:Own
 }
-type Instance=Readonly<{row:number,sx:number,sz:number,x:number,z:number,y:number,h:number,variant:number,type:number,turn:number,col:T.Color,near?:Stand}>
+export type Instance=Readonly<{row:number,sx:number,sz:number,x:number,z:number,y:number,h:number,variant:number,type:number,turn:number,col:T.Color}>&{near?:Stand}
+// The geometry, surfaces and size of a tree that shares its mesh with no other.
+// It stands at grade in the same ten metre space as a specimen, so that wind,
+// frost and the near lens treat it alike.
+export type Own={wood:T.BufferGeometry,leaf:T.BufferGeometry,bark:T.Material,leaves:T.Material,col:T.Color,scale:T.Vector3,radius:number}
+type Patch=(shader:Parameters<T.Material['onBeforeCompile']>[0])=>void
 function batch(bark:T.InstancedMesh,crown:T.InstancedMesh,capacity:number,radius:number):Stand{
   // Each row describes one tree. The crown has its own wind and colour,
   // but always uses the same transform as its trunk.
@@ -177,48 +182,70 @@ export class Woods {
   time:{value:number}
   sitter={value:new T.Vector4()}
   attach!:(tree:Tree,offset:number,row:number)=>()=>void
+  // Offer each new tree its own geometry, or change that of a standing tree.
+  adopt?:(tree:Instance)=>Own|undefined
+  bind!:(tree:Instance,own?:Own)=>void
+  // The leaf and bark surfaces for such geometry.
+  foliage!:(map:T.Texture,patch?:Patch)=>T.MeshLambertMaterial
+  timber!:(patch?:Patch)=>T.Material
+  private view?:Parameters<Woods['update']>
   constructor(plan:Plan,gfx:Graphics,streamed=false){
     const tex=gfx.textures.canopy
     this.time=gfx.time
-    const leaves=new T.MeshLambertMaterial({map:tex,vertexColors:true,alphaTest:.43,side:T.DoubleSide,alphaToCoverage:true})
-    leaves.shadowSide=T.DoubleSide
-    const wind=plants(gfx,leaves,'tree-framework',this.layers)
-    leaves.onBeforeCompile=(s,r)=>{
-      s.uniforms.age=this.time
-      s.uniforms.sitter=this.sitter
-      s.uniforms.breeze=gfx.air.wind
-      s.uniforms.nightLeaf=gfx.air.twilight
-      s.uniforms.frost=gfx.air.snowpack
-      if(!wind(s))s.vertexShader='uniform vec2 breeze;uniform float age;\n'+s.vertexShader.replace('#include <begin_vertex>',`
-        #include <begin_vertex>
-        vec3 anchor=instanceMatrix[3].xyz;
-        float t=1.7*age+anchor.x*1.4+anchor.z;
-        float h=clamp(position.y*.1,0.,1.);
-        transformed.x+=h*(sin(t+position.x)*.045+sin(t*.47+position.z)*.063);
-        transformed.z+=h*sin(t*1.13+position.y)*.039;
-        transformed.xz+=h*h*(.022+.012*sin(t*.698+position.z))*breeze;`)
-      s.fragmentShader='uniform float nightLeaf,frost;uniform vec4 sitter;\n'+s.fragmentShader.replace('#include <alphatest_fragment>',sightline(false)).replace('#include <normal_fragment_maps>',`
-        normal*=faceDirection;
-        #include <normal_fragment_maps>
-      `).replace('#include <opaque_fragment>',`
-        outgoingLight+=diffuseColor.rgb*vec3(.201,.255,.096)*(1.-nightLeaf*.956);
-        outgoingLight=mix(outgoingLight,vec3(.549,.615,.675)*(1.-nightLeaf*.832),frost*.442);
-        #include <opaque_fragment>`)
-      coat(s,r)
+    this.foliage=(map,patch)=>{
+      const leaves=new T.MeshLambertMaterial({map,vertexColors:true,alphaTest:.43,side:T.DoubleSide,alphaToCoverage:true})
+      leaves.shadowSide=T.DoubleSide
+      // The patch needs a program of its own.
+      if(patch)Object.assign(leaves,{defines:{OWN_LEAF:1}})
+      const wind=plants(gfx,leaves,'tree-framework',this.layers)
+      leaves.onBeforeCompile=(s,r)=>{
+        s.uniforms.age=this.time
+        s.uniforms.sitter=this.sitter
+        s.uniforms.breeze=gfx.air.wind
+        s.uniforms.nightLeaf=gfx.air.twilight
+        s.uniforms.frost=gfx.air.snowpack
+        if(!wind(s))s.vertexShader='uniform vec2 breeze;uniform float age;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+          #include <begin_vertex>
+          vec3 anchor=instanceMatrix[3].xyz;
+          float t=1.7*age+anchor.x*1.4+anchor.z;
+          float h=clamp(position.y*.1,0.,1.);
+          transformed.x+=h*(sin(t+position.x)*.045+sin(t*.47+position.z)*.063);
+          transformed.z+=h*sin(t*1.13+position.y)*.039;
+          transformed.xz+=h*h*(.022+.012*sin(t*.698+position.z))*breeze;`)
+        s.fragmentShader='uniform float nightLeaf,frost;uniform vec4 sitter;\n'+s.fragmentShader.replace('#include <alphatest_fragment>',sightline(false)).replace('#include <normal_fragment_maps>',`
+          normal*=faceDirection;
+          #include <normal_fragment_maps>
+        `).replace('#include <opaque_fragment>',`
+          outgoingLight+=diffuseColor.rgb*vec3(.201,.255,.096)*(1.-nightLeaf*.956);
+          outgoingLight=mix(outgoingLight,vec3(.549,.615,.675)*(1.-nightLeaf*.832),frost*.442);
+          #include <opaque_fragment>`)
+        patch?.(s)
+        coat(s,r)
+      }
+      gfx.finishes?.track(leaves,'leaves')
+      return leaves
     }
     // Every stem, root and branch uses bark. Leave the unrelated building
     // finishes out of this program while keeping the same weather and light.
-    const wood=gfx.material('bark'),shade=wood.onBeforeCompile
-    gfx.finishes?.track(leaves,'leaves')
-    wood.onBeforeCompile=(s,r)=>{
-      shade.call(wood,s,r)
-      s.uniforms.sitter=this.sitter
-      s.vertexShader='attribute float bough;varying float slim;\n'+s.vertexShader.replace('#include <begin_vertex>',`
-        #include <begin_vertex>
-        slim=max(bough,step(length(instanceMatrix[0].xyz),${(youngWidth+.0001).toFixed(4)}));`)
-      s.fragmentShader='uniform vec4 sitter;varying float slim;\n'+s.fragmentShader.replace('#include <alphatest_fragment>',sightline(true))
-      coat(s,r,true)
+    this.timber=patch=>{
+      const wood=gfx.material('bark'),shade=wood.onBeforeCompile
+      wood.onBeforeCompile=(s,r)=>{
+        shade.call(wood,s,r)
+        s.uniforms.sitter=this.sitter
+        s.vertexShader='attribute float bough;varying float slim;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+          #include <begin_vertex>
+          slim=max(bough,step(length(instanceMatrix[0].xyz),${(youngWidth+.0001).toFixed(4)}));`)
+        s.fragmentShader='uniform vec4 sitter;varying float slim;\n'+s.fragmentShader.replace('#include <alphatest_fragment>',sightline(true))
+        patch?.(s)
+        coat(s,r,true)
+      }
+      if(patch){
+        const key=wood.customProgramCacheKey
+        wood.customProgramCacheKey=()=>'own-'+key.call(wood)
+      }
+      return wood
     }
+    const leaves=this.foliage(tex),wood=this.timber()
     const stand=(type:number,variant:number,lod:number,hazel=false)=>{
       const tree=specimen(type,variant,lod,hazel)
       const capacity=hazel?1:lod===0?128:lod===1?250:1296
@@ -240,6 +267,37 @@ export class Woods {
       for(let type=0;type<3;type++)for(let variant=0;variant<2;variant++)tier.push(stand(type,variant,lod))
       this.layers.push(tier)
     }
+    const retire=(e:Instance)=>{
+      const {near}=e
+      if(!near)return
+      e.near=undefined
+      const tier=this.layers[0],slot=tier.indexOf(near)
+      tier.splice(slot,1)
+      // Detail bindings include the batch number as well as the row.
+      for(let i=slot;i<tier.length;i++)tier[i].slots.length=0
+      for(const mesh of [near.bark,near.crown]){
+        mesh.removeFromParent();mesh.geometry.dispose();mesh.dispose()
+      }
+    }
+    const single=(own:Own)=>{
+      // The renderer and each shadow pass can skip a lone tree by its bounds.
+      const meshes=[[own.wood,own.bark],[own.leaf,own.leaves]].map(([g,m])=>new T.InstancedMesh(g as T.BufferGeometry,m as T.Material,1))
+      for(const mesh of meshes){mesh.castShadow=mesh.receiveShadow=true;mesh.count=0}
+      this.group.add(...meshes)
+      return Object.assign(batch(meshes[0],meshes[1],1,own.radius),{own})
+    }
+    const place=(e:Instance,own?:Own)=>{
+      // Isolate the two close-up edits from trees sharing these meshes.
+      const {x,z,type,variant}=e,hazel=(x===1074&&z===-643.57)||(x===1066.89&&z===-658.98)
+      e.near=own?single(own):hazel?stand(type,variant,0,true):undefined
+      if(e.near)this.layers[0].push(e.near)
+    }
+    this.bind=(e,own)=>{
+      retire(e)
+      place(e,own)
+      // Show the change in the next frame, not at the next turn of the camera.
+      if(this.view)this.update(...this.view)
+    }
     const insert=(t:Tree,rnd:()=>number,row:number)=>{
 
       const [x,z,h,type]=t
@@ -249,11 +307,8 @@ export class Woods {
       const {sx,sz,angle}=canopy(t),turn=rnd()*tau
       const variant=rnd()<.5?0:1
       if(cleared(x,z))return
-      // Isolate the two close-up edits from trees sharing these meshes.
-      const hazel=(x===1074&&z===-643.57)||(x===1066.89&&z===-658.98)
-      const near=hazel?stand(type,variant,0,true):undefined
-      if(near)this.layers[0].push(near)
-      const item={row,x,z,h,type,sx,sz,near,y:plan.terrain.at(x,z),turn:angle??turn,variant,col}
+      const item:Instance={row,x,z,h,type,sx,sz,y:plan.terrain.at(x,z),turn:angle??turn,variant,col}
+      place(item,this.adopt?.(item))
       this.grid.add(item,x,z)
       if(!streamed)return
       const list=this.grid.at(x,z)!
@@ -266,15 +321,7 @@ export class Woods {
         if(at<0)return
         list.splice(at,1)
         if(!list.length)this.grid.cells.delete(this.grid.key(x,z))
-        if(near){
-          const tier=this.layers[0],slot=tier.indexOf(near)
-          tier.splice(slot,1)
-          // Detail bindings include the batch number as well as the row.
-          for(let i=slot;i<tier.length;i++)tier[i].slots.length=0
-          for(const mesh of [near.bark,near.crown]){
-            mesh.removeFromParent();mesh.geometry.dispose();mesh.dispose()
-          }
-        }
+        retire(item)
       }
     }
     this.attach=(t,offset,row)=>insert(t,random(51071+Math.imul(offset,0x6D2B79F5)),row)??(()=>{})
@@ -290,6 +337,7 @@ export class Woods {
     else v.w=0
   }
   update(x:number,z:number,camera:T.PerspectiveCamera){
+    this.view=[x,z,camera]
     const forward=new T.Vector3()
     camera.getWorldDirection(forward)
     const look=Math.atan2(forward.x,forward.z), angle=Math.min(1.58,Math.atan(Math.tan(camera.fov*pi/360)*camera.aspect)+.24)
@@ -301,7 +349,7 @@ export class Woods {
       if(!bound&&d>440**2)continue
       if(!bound&&d>52**2&&Math.cos(Math.atan2(dx,dz)-look)<Math.cos(angle))continue
       const lod=bound||d<near**2?0:d<middle**2?1:2
-      let a=lod===0&&e.near?e.near:this.layers[lod][2*e.type+e.variant]
+      let a=e.near&&(lod===0||e.near.own)?e.near:this.layers[lod][2*e.type+e.variant]
       if(bound&&a.index>=a.capacity){
         while(a.index>=a.capacity){
           if(!a.overflow){
@@ -326,12 +374,13 @@ export class Woods {
       if(a.slots[slot]===e)continue
       a.slots[slot]=e
       a.changed=true
-      const factor=e.h*.1
-      pos.set(e.x,e.y-.065,e.z);q.setFromAxisAngle(up,e.turn)
-      scale.set(e.sx,factor,e.sz)
+      const factor=e.h*.1,{own}=a
+      pos.set(e.x,own?e.y:e.y-.065,e.z);q.setFromAxisAngle(up,e.turn)
+      if(own)scale.copy(own.scale)
+      else scale.set(e.sx,factor,e.sz)
       mat.compose(pos,q,scale)
       a.bark.setMatrixAt(slot,mat)
-      a.crown.setColorAt(slot,e.col)
+      a.crown.setColorAt(slot,own?.col??e.col)
     }
     for(const tier of this.layers)for(const a of tier){
       // A renderer can miss a longer view. Republish newly exposed slots
@@ -341,6 +390,7 @@ export class Woods {
         mesh.count=a.index;mesh.visible=a.index>0
       }
       if(a.changed){
+        if(a.own)a.bark.boundingSphere=a.crown.boundingSphere=null
         publish(a.bark.instanceMatrix,a.index)
         publish(a.crown.instanceColor!,a.index)
       }

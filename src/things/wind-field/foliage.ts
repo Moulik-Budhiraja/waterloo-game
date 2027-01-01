@@ -65,6 +65,8 @@ export function plants(gfx:Graphics,material:T.MeshLambertMaterial,owner:string,
       if(!visible())return
       const key=field.placement()
       for(const tier of stands)for(const {crown:mesh,radius} of tier){
+        // Each kind of leaf casts its own shadow.
+        if(mesh.material!==material)continue
         const n=mesh.count
         let patch=patches.get(mesh)
         const {instanceMatrix:m}=mesh
