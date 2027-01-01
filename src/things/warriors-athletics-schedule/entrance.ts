@@ -56,7 +56,8 @@ export function attach(ctx:Context,doors:DoorHandling,clock:GameClock,schedule:S
    checked=elapsed
    if(schedule.visits('pac').some(v=>v.actor==='player')&&find('player','pac')===false)schedule.leave({...command('pac'),actor:'player'})
   },
-  watch:(fn:(notice:unknown)=>void)=>{const stop=lanes.map(key=>doors.subscribe(key,fn));return ()=>{for(const end of stop)end()}},
+  // The door system keeps one filter per callback, so each lane gets its own.
+  watch:(fn:(notice:unknown)=>void)=>{const stop=lanes.map(key=>doors.subscribe(key,e=>fn(e)));return ()=>{for(const end of stop)end()}},
   stop(){for(const fn of off.splice(0).reverse())fn()}
  }
 }

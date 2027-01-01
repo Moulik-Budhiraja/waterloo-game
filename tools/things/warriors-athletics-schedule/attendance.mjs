@@ -33,7 +33,8 @@ async function cost(page,view){
   const off=qa.bind('cost',()=>{})
   w.update(0);const on=draw();batch();const busy=Array.from({length:100},batch);off()
   const before=performance.getEntriesByType('resource').length
-  return {on,busy,base:Array.from({length:100},idle),requests:before}
+  const minutes=Array.from({length:60},(_,i)=>{const at=qa.snapshot().instant+i*60000,t=performance.now();qa.queryAt(at);return performance.now()-t})
+  return {on,busy,minutes,base:Array.from({length:100},idle),requests:before}
  },wide[view])
 }
 const p95=(busy,base)=>busy.map((t,i)=>Math.max(0,t-base[i])/100).sort((a,b)=>a-b)[94]
@@ -80,8 +81,11 @@ export async function gateReplay({page,out,ready}){
  const key=(down,touch)=>touch?page.evaluate(d=>walk.controls.arbitration.edge('interact',d,'touch','touch'),down):down?page.keyboard.down('e'):page.keyboard.up('e')
  const tap=async(touch,until=.05)=>{await key(true,touch);await to(until);await key(false,touch)}
  const events=(row,name)=>row.notices.filter(e=>e.event===name)
+ // Each case starts from a fresh approach, so one failure need not hide the rest.
+ const faults=[],step=async(name,fn)=>{try{await fn()}catch(error){faults.push(name+': '+error.message);console.error('gate case',name,error.stack)}
+  for(const k of ['e','a','w'])await page.keyboard.up(k)}
  await install()
- for(const touch of [false,true]){
+ for(const touch of [false,true])await step(touch?'touch':'keyboard',async()=>{
   const name=touch?'touch':'keyboard',start=await begin()
   await tap(touch)
   const contact=hold(name+'-contact',await to(.36))
@@ -99,58 +103,78 @@ export async function gateReplay({page,out,ready}){
   assert(inside.lanes.every(l=>!l.grants.length)&&inside.lanes[1].q===0&&inside.grounded)
   assert.equal(inside.fare,start.fare)
   if(!touch)await picture(page,out,'gate-inside','gate')
- }
+ })
  // The player really is past the strap, so a restart keeps the visit. Walking back out ends it.
- const kept=await page.evaluate(async()=>{
-  const before=athleticsQA.visits('pac').length
-  walk.things.stop();await walk.things.restart();walk.update(0,true)
-  for(let i=0;i<240&&!athleticsQA.visits('pac').length;i++)walk.update(1/60)
-  return {before,after:athleticsQA.visits('pac').length,status:athleticsQA.status()}
+ await step('restart',async()=>{
+  const kept=await page.evaluate(async()=>{
+   const before=athleticsQA.visits('pac').length
+   walk.things.stop();await walk.things.restart();walk.update(0,true)
+   for(let i=0;i<240&&!athleticsQA.visits('pac').length;i++)walk.update(1/60)
+   return {before,after:athleticsQA.visits('pac').length,status:athleticsQA.status()}
+  })
+  hold('restart-inside',kept);assert.deepEqual([kept.before,kept.after],[1,1])
  })
- hold('restart-inside',kept);assert.deepEqual([kept.before,kept.after],[1,1])
  await install()
- await begin();await tap(false);await to(.25);await page.evaluate(()=>{trial.card={credential:'revoked',paid:true}})
- const revoked=hold('revoked',await to(.45))
- assert.deepEqual(events(revoked,'sound').map(e=>[e.hz,e.pulses]),[[220,2]]);assert.equal(revoked.lanes[0].grants.length,0);assert.equal(revoked.lanes[0].lamp,'red')
- await picture(page,out,'gate-revoked','gate')
- await begin();await tap(false);await to(.2);await page.evaluate(()=>dispatchEvent(new Event('blur')))
- const blur=hold('blur',await to(.5));await page.evaluate(()=>dispatchEvent(new Event('focus')))
- assert(!events(blur,'contact').length&&events(blur,'cancel').length===1&&!blur.lanes[0].grants.length)
- await begin();await tap(false);await to(.3);await page.evaluate(()=>walk.doorQA.power(false))
- const dark=hold('power',await to(.45))
- assert(!events(dark,'sound').length&&dark.lanes[0].lamp==='dark'&&!dark.lanes[0].grants.length&&events(dark,'refusal')[0].reason==='Offline')
- await picture(page,out,'gate-dark','gate')
- await begin();await tap(false);await to(.3)
- await page.evaluate(()=>{const aim=walk.doorQA.pose().reader.aim;walk.doorQA.obstruction('crate',[aim[0],aim[1]+.25,aim[2]])})
- const blocked=hold('obstructed',await to(.45));await page.evaluate(()=>walk.doorQA.obstruction('none'))
- assert(events(blocked,'miss').length===1&&!blocked.lanes[0].grants.length&&blocked.lanes.every(l=>!l.q))
- await begin();await page.evaluate(()=>{trial.card={credential:'missing',paid:true}});await tap(false)
- const empty=hold('missing',await to(.45))
- assert(empty.cards===0&&!events(empty,'contact').length&&events(empty,'refusal')[0].reason==='No WatCard'&&!empty.lanes[0].grants.length)
- await begin();await key(true);await to(1);await key(false)
- const held=hold('held',await to(5.33)),late=hold('expired',await to(5.37))
- assert.equal(events(held,'commit').length,1);assert.equal(held.lanes[0].grants.length,1)
- assert.equal(late.lanes[0].grants.length,0);assert.equal(events(late,'expired').length,1);assert.equal(late.visits.length,0)
- await page.reload();await ready();await install()
- const fresh=hold('reloaded',await page.evaluate(()=>({visits:athleticsQA.visits().length,grants:(walk.doorQA?.pose().leaves??[]).flatMap(l=>l.grants??[]).length})))
- assert.deepEqual(fresh,{visits:0,grants:0})
+ await step('revoked',async()=>{
+  await begin();await tap(false);await to(.25);await page.evaluate(()=>{trial.card={credential:'revoked',paid:true}})
+  const revoked=hold('revoked',await to(.45))
+  assert.deepEqual(events(revoked,'sound').map(e=>[e.hz,e.pulses]),[[220,2]]);assert.equal(revoked.lanes[0].grants.length,0);assert.equal(revoked.lanes[0].lamp,'red')
+  await picture(page,out,'gate-revoked','gate')
+ })
+ await step('blur',async()=>{
+  await begin();await tap(false);await to(.2);await page.evaluate(()=>dispatchEvent(new Event('blur')))
+  const blur=hold('blur',await to(.5));await page.evaluate(()=>dispatchEvent(new Event('focus')))
+  assert(!events(blur,'contact').length&&events(blur,'cancel').length===1&&!blur.lanes[0].grants.length)
+ })
+ await step('power',async()=>{
+  await begin();await tap(false);await to(.3);await page.evaluate(()=>walk.doorQA.power(false))
+  const dark=hold('power',await to(.45))
+  assert(!events(dark,'sound').length&&dark.lanes[0].lamp==='dark'&&!dark.lanes[0].grants.length&&events(dark,'refusal')[0].reason==='Offline')
+  await picture(page,out,'gate-dark','gate')
+ })
+ await step('obstructed',async()=>{
+  await begin();await tap(false);await to(.3)
+  await page.evaluate(()=>{const aim=walk.doorQA.pose().reader.aim;walk.doorQA.obstruction('crate',[aim[0],aim[1]+.25,aim[2]])})
+  const blocked=hold('obstructed',await to(.45));await page.evaluate(()=>walk.doorQA.obstruction('none'))
+  assert(events(blocked,'miss').length===1&&!blocked.lanes[0].grants.length&&blocked.lanes.every(l=>!l.q))
+ })
+ await step('missing',async()=>{
+  await begin();await page.evaluate(()=>{trial.card={credential:'missing',paid:true}});await tap(false)
+  const empty=hold('missing',await to(.45))
+  assert(empty.cards===0&&!events(empty,'contact').length&&events(empty,'refusal')[0].reason==='No WatCard'&&!empty.lanes[0].grants.length)
+ })
+ await step('held',async()=>{
+  await begin();await key(true);await to(1);await key(false)
+  const held=hold('held',await to(5.33)),late=hold('expired',await to(5.37))
+  assert.equal(events(held,'commit').length,1);assert.equal(held.lanes[0].grants.length,1)
+  assert.equal(late.lanes[0].grants.length,0);assert.equal(events(late,'expired').length,1);assert.equal(late.visits.length,0)
+ })
+ await step('reload',async()=>{
+  await page.reload();await ready();await install()
+  const fresh=hold('reloaded',await page.evaluate(()=>({visits:athleticsQA.visits().length,grants:(walk.doorQA?.pose().leaves??[]).flatMap(l=>l.grants??[]).length})))
+  assert.deepEqual(fresh,{visits:0,grants:0})
+ })
  // Two desks ask at once for the same person. PAC goes first.
- const desk=await page.evaluate(()=>{
-  const qa=athleticsQA,{instant,revision:expected}=qa.snapshot(),actor='p0001',c=(receipt,subject,at,more)=>({receipt,expected,instant:at,actor,subject,...more})
-  const both=qa.verifyAtDesk([c('desk/pac','pac',instant,{verified:true}),c('desk/cif','cif',instant,{verified:true})])
-  const cross=qa.cross(c('desk/cross','pac',instant+1000,{side:1,admitted:true}))
-  walk.update(1/60);walk.things.flush()
-  return {both,cross,exceptions:qa.exceptions()}
+ await step('desk',async()=>{
+  const desk=await page.evaluate(()=>{
+   const qa=athleticsQA,{instant,revision:expected}=qa.snapshot(),actor='p0001',c=(receipt,subject,at,more)=>({receipt,expected,instant:at,actor,subject,...more})
+   const both=qa.verifyAtDesk([c('desk/pac','pac',instant,{verified:true}),c('desk/cif','cif',instant,{verified:true})])
+   const cross=qa.cross(c('desk/cross','pac',instant+1000,{side:1,admitted:true}))
+   walk.update(1/60);walk.things.flush()
+   return {both,cross,exceptions:qa.exceptions()}
+  })
+  assert.deepEqual(desk.both.map(r=>[r.status,r.reason??null]),[['accepted',null],['refused','exception']]);assert.equal(desk.cross.status,'accepted');assert.equal(desk.exceptions.length,1)
+  await page.reload();await ready();await install()
+  const after=await page.evaluate(()=>{
+   const qa=athleticsQA,{instant,revision:expected}=qa.snapshot(),ask=(receipt,at)=>qa.verifyAtDesk({receipt,expected,instant:at,actor:'p0001',subject:'cif',verified:true})
+   return {kept:qa.exceptions().length,again:ask('desk/later',instant+5000),term:ask('desk/winter',Date.parse('2027-01-12T18:00Z'))}
+  })
+  hold('desk',{...desk,after})
+  assert.equal(after.kept,1);assert.equal(after.again.reason,'exception');assert.equal(after.term.status,'accepted')
  })
- assert.deepEqual(desk.both.map(r=>[r.status,r.reason??null]),[['accepted',null],['refused','exception']]);assert.equal(desk.cross.status,'accepted');assert.equal(desk.exceptions.length,1)
- await page.reload();await ready();await install()
- const after=await page.evaluate(()=>{
-  const qa=athleticsQA,{instant,revision:expected}=qa.snapshot(),ask=(receipt,at)=>qa.verifyAtDesk({receipt,expected,instant:at,actor:'p0001',subject:'cif',verified:true})
-  return {kept:qa.exceptions().length,again:ask('desk/later',instant+5000),term:ask('desk/winter',Date.parse('2027-01-12T18:00Z'))}
- })
- hold('desk',{...desk,after})
- assert.equal(after.kept,1);assert.equal(after.again.reason,'exception');assert.equal(after.term.status,'accepted')
- return rows
+ // The reload left the player elsewhere. Measure the budget back at the reader.
+ await begin()
+ return {cases:Object.keys(rows),faults}
 }
 export async function fieldReplay({page,out}){
  const result=await page.evaluate(()=>{
@@ -230,43 +254,72 @@ export async function fieldReplay({page,out}){
    const same=before===frame()
    const later=at('2026-10-06T19:00Z')
    const refused=s.reserve(ask('adult-001','2026-10-06/pac-main/basketball/960',t)).status,kept=s.status()
-   s.stop();const changes=[]
+   const final=frame();s.stop();const changes=[],last=final===frame()
    const off=s.bind('late',c=>changes.push(c)),late=s.cross(ask('player','pac',later,{side:1,admitted:true})).status
    clock.skip({owner:'qa',id:'after',reason:'wait',untilMs:later});off()
-   return {stale,same,refused,kept,late,changes:changes.length,visits:s.visits().length,access:s.access('player','pac',t).credential,serial:base.serial('warriors-athletics-schedule')}
+   return {stale,same,last,refused,kept,late,changes:changes.length,visits:s.visits().length,access:s.access('player','pac',t).credential,serial:base.serial('warriors-athletics-schedule')}
   }
-  return {arrival:fill(false),tie:fill(true),course:course(),guest:guest(),joint:joint(),leagues:leagues(),venues:venues(),skip:skip(),faults:faults(),live:athleticsQA.unbound()}
+  const cases={arrival:()=>fill(false),tie:()=>fill(true),course,guest,joint,leagues,venues,skip,faults,live:()=>athleticsQA.unbound()}
+  return Object.fromEntries(Object.entries(cases).map(([name,run])=>{try{return [name,run()]}catch(error){return [name,{error:error.stack.slice(0,600)}]}}))
  })
  writeFileSync(join(out,'field-transactions.json'),JSON.stringify(result,null,2))
- const {arrival,tie,course,guest,joint,leagues,venues,skip,faults}=result
- assert(arrival.first.every(s=>s==='accepted')&&arrival.first.length===19)
- assert.deepEqual(arrival.last,[['accepted',null],['refused','full']]);assert.deepEqual(tie.last,[['accepted',null],['refused','full']])
- for(const r of [arrival,tie])assert.deepEqual([r.full,r.released,r.less,r.admitted,r.end],[20,['accepted','accepted'],19,'accepted',20])
- assert.deepEqual([course.reserve,course.released,course.plans,course.active,course.holds],['accepted',['unavailable'],1,false,0])
- assert.deepEqual(guest,{status:'accepted',writes:0,known:false});assert.deepEqual(joint,{occupied:0,free:2})
- assert.equal(leagues.templates.length,19);assert.deepEqual(leagues.basketball,['2026-09-17','2026-09-24','2026-10-01','2026-10-08','2026-10-22','2026-10-29'])
- assert.equal(leagues.pool,0);assert(leagues.indoor>0)
- assert.equal(venues.grounds.length,26);assert(venues.grounds.every(([,n])=>n>0));assert.equal(venues.amenities.length,6);assert(venues.amenities.every(([,n])=>n>0))
- assert.equal(venues.owners.length,6);assert(venues.bookings>0);assert.deepEqual(venues.pickup,['pickup',true,true]);assert.deepEqual(venues.equipment,['equipment',null])
- const skate=venues.ice.find(r=>r[0]==='skate'),service=venues.ice.find(r=>r[0]==='resurface')
- assert.deepEqual([service[1],service[2]-service[1]],[skate[2],900000])
- assert.deepEqual(skip,{first:'complete',again:'complete',receipts:1,sounds:0,fans:0,restart:{receipts:1,sounds:0,fans:0}})
- assert.deepEqual([faults.stale,faults.same,faults.late,faults.changes,faults.visits,faults.access,faults.serial],['stale',true,'unavailable',0,0,'unrecognised',0])
- assert.equal(faults.kept.writes,1)
- return result
+ const {arrival,tie,course,guest,joint,leagues,venues,skip,faults:bad}=result,faults=[]
+ const step=(name,fn)=>{try{fn()}catch(error){faults.push(name+': '+(result[name]?.error??error.message))}}
+ for(const name of ['arrival','tie'])step(name,()=>{
+  const r=result[name]
+  assert(r.first.every(s=>s==='accepted')&&r.first.length===19);assert.deepEqual(r.last,[['accepted',null],['refused','full']])
+  assert.deepEqual([r.full,r.released,r.less,r.admitted,r.end],[20,['accepted','accepted'],19,'accepted',20])
+ })
+ step('course',()=>assert.deepEqual([course.reserve,course.released,course.plans,course.active,course.holds],['accepted',['unavailable'],1,false,0]))
+ step('guest',()=>assert.deepEqual(guest,{status:'accepted',writes:0,known:false}))
+ step('joint',()=>assert.deepEqual(joint,{occupied:0,free:2}))
+ step('leagues',()=>{
+  assert.equal(leagues.templates.length,19);assert.deepEqual(leagues.basketball,['2026-09-17','2026-09-24','2026-10-01','2026-10-08','2026-10-22','2026-10-29'])
+  assert.equal(leagues.pool,0);assert(leagues.indoor>0)
+ })
+ step('venues',()=>{
+  assert.equal(venues.grounds.length,26);assert(venues.grounds.every(([,n])=>n>0));assert.equal(venues.amenities.length,6);assert(venues.amenities.every(([,n])=>n>0))
+  assert.equal(venues.owners.length,6);assert(venues.bookings>0);assert.deepEqual(venues.pickup,['pickup',true,true]);assert.deepEqual(venues.equipment,['equipment',null])
+  const skate=venues.ice.find(r=>r[0]==='skate'),service=venues.ice.find(r=>r[0]==='resurface')
+  assert.deepEqual([service[1],service[2]-service[1]],[skate[2],900000])
+ })
+ step('skip',()=>assert.deepEqual(skip,{first:'complete',again:'complete',receipts:1,sounds:0,fans:0,restart:{receipts:1,sounds:0,fans:0}}))
+ step('faults',()=>{
+  assert.deepEqual([bad.stale,bad.same,bad.last,bad.late,bad.changes,bad.visits,bad.access,bad.serial],['stale',true,true,'unavailable',0,0,'unrecognised',0])
+  assert.equal(bad.kept.writes,1)
+ })
+ return {result,faults}
 }
+// Everything drawn in one frame, so a difference can be named.
+const drawn=(page,view)=>page.evaluate(([eye,look])=>{
+ const w=walk,seen=[],c=w.chase.camera.clone()
+ c.position.set(...eye);c.lookAt(...look);c.updateMatrixWorld()
+ w.update(0);w.render();const {calls,triangles}=w.renderer.info.render
+ w.renderer.render(w.scene,c);const far=w.renderer.info.render
+ w.scene.traverseVisible(o=>{if(o.isMesh||o.isPoints||o.isLine||o.isSprite)seen.push([o.name||o.parent?.name||o.type,o.material?.name||o.material?.type||'',o.geometry?.index?.count??o.geometry?.attributes.position?.count??0].join('|'))})
+ return {counts:[calls,triangles,far.calls,far.triangles],seen}
+},wide[view])
 export async function budget({page,out,view,requests}){
- const before=requests(),on=await cost(page,view)
+ // Arriving somewhere streams its surroundings in. Wait for that before comparing.
+ let still=0,last='',settling=[]
+ for(let i=0;i<60&&still<8;i++){
+  const now=JSON.stringify([(await drawn(page,view)).counts,requests().length])
+  still=now===last?still+1:0;if(now!==last)settling.push(now);last=now
+  await new Promise(done=>setTimeout(done,250))
+ }
+ const before=requests().length,start=await drawn(page,view),on=await cost(page,view),end=await drawn(page,view)
  const off=await page.evaluate(([eye,look])=>{
   athleticsQA.stop()
   const w=walk,c=w.chase.camera.clone();c.position.set(...eye);c.lookAt(...look);c.updateMatrixWorld()
   w.update(0);w.render();const {calls,triangles}=w.renderer.info.render;w.renderer.render(w.scene,c);const far=w.renderer.info.render
   return [calls,triangles,far.calls,far.triangles]
  },wide[view])
- const row={on:on.on,off,p95:p95(on.busy,on.base),requests:requests()-before}
+ // The second figure is one uncached reading, as happens once a minute. It has no budget of its own.
+ const row={on:on.on,off,p95:p95(on.busy,on.base),minute:on.minutes.sort((a,b)=>a-b)[56],requests:requests().slice(before),settling,
+  added:end.seen.filter(x=>!start.seen.includes(x)),removed:start.seen.filter(x=>!end.seen.includes(x))}
  writeFileSync(join(out,view+'-budget.json'),JSON.stringify(row,null,2))
  console.log(view,JSON.stringify(row))
- assert.deepEqual(row.on,row.off);assert.equal(row.requests,0);assert(row.p95<=1)
+ assert.deepEqual(row.on,row.off);assert.deepEqual(row.requests,[]);assert(row.p95<=1)
  return row
 }
 export {picture}

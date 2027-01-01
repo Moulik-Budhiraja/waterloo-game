@@ -182,15 +182,16 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
   return freeze({edition:version,revision:state.revision,instant:t,sessions})
  }
  type Snapshot=ReturnType<typeof queryAt>
- let cached:Snapshot|undefined
+ let cached:Snapshot|undefined,last:Snapshot|undefined
  function snapshot(t=clock.now().instant):Snapshot{
+  if(stopped&&last)return last
   if(cached?.instant!==t)cached=queryAt(t,weather)
   return cached
  }
  function session(id:string,t=clock.now().instant){
   const match=(r:Pick<Slot,'id'|'aliases'>)=>r.id===id||r.aliases?.includes(id)
   const found=snapshot(t).sessions.find(match)
-  if(found)return found
+  if(found||stopped)return found??null
   const row=nearby(t,weather).find(match)??plan(clock.at(t).date).rejected.find(match)
   return row?describe(row,t,weather):null
  }
@@ -352,7 +353,12 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
  if(events)cleanup.push(events.subscribe({},e=>{if('type' in e&&e.type==='revised')refresh()}))
  if(classes)cleanup.push(classes.subscribe({kinds:['changed','cancelled']},refresh))
  if(sports)cleanup.push(sports.subscribe(owner,e=>{if(['opened','final','suspended','substitution','table'].includes(e.type))refresh()}))
- function stop(){if(stopped)return;stopped=true;listeners.clear();consumers.clear();admissions.stop();for(const off of cleanup.reverse())off();invalidate()}
+ function stop(){
+  if(stopped)return
+  // Whoever still holds this schedule goes on reading its last valid snapshot.
+  try{last=snapshot()}catch{last=cached}
+  stopped=true;listeners.clear();consumers.clear();admissions.stop();for(const off of cleanup.reverse())off();invalidate()
+ }
  follow(clock.now().instant,true)
  const command=(kind:Parameters<typeof admissions.run>[0])=>{
   function send(c:Command):ReturnType<typeof admissions.run>

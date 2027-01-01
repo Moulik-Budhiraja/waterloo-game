@@ -296,6 +296,16 @@ test('a rolled back skip and a stale command change nothing',()=>{
  assert.equal(JSON.stringify([s.snapshot(),s.save()]),before);assert.equal(changes.length,count)
  s.stop()
 })
+test('a stopped schedule keeps its last snapshot and takes nothing more',()=>{
+ const {s,ask,clock,people}=world(),last=s.snapshot(),serial=people.serial('warriors-athletics-schedule')
+ s.stop()
+ assert.deepEqual(s.snapshot(),last)
+ assert.equal(s.session('2026-10-07/pac-main/basketball/720'),null)
+ assert.equal(s.cross(ask('player','pac',one,{side:1,admitted:true})).status,'unavailable')
+ assert.equal(s.reserve(ask(ids[0],court)).status,'unavailable')
+ clock.skip({owner:'qa',id:'after',reason:'wait',untilMs:one+60*minute})
+ assert.deepEqual([s.snapshot(),s.visits().length,people.serial('warriors-athletics-schedule')],[last,0,serial])
+})
 test('posted sessions replace estimates and gaps keep a labelled estimate',()=>{
  const s=createSchedule(createClock(one),{listed:true}),rows=s.day(tuesday).accepted
  const main=rows.filter(r=>r.ground==='pac-main'&&r.kind==='drop-in')
