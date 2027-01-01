@@ -143,6 +143,8 @@ export function createShell(options:{skill?:(who:Actor)=>number,draw?:(q:Questio
     if(result){end(s,'result',time,result.winner);publish(s,'result',time,{actor:result.winner})}
     if(!s.receipt||result)back(s,m,time)
   }
+  // Another knock of the same choice is still to come.
+  const more=(s:Session,m:Move)=>!s.receipt&&m.landed>0&&m.stroke===m.landed-1&&m.landed<m.choice!
   function due(s:Session,m:Move){
     const {rules}=s,time=m.due
     if(m.stage==='reach'){m.stage='touch';return}
@@ -155,7 +157,7 @@ export function createShell(options:{skill?:(who:Actor)=>number,draw?:(q:Questio
       enter(s,'recovering',time);publish(s,'recovery',time,{actor:m.actor,move:m.serial})
       return
     }
-    if(m.stage==='withdraw'&&!s.receipt&&m.landed&&m.stroke===m.landed-1&&m.landed<m.choice!){m.stroke++;swing(s,m,time);return}
+    if(m.stage==='withdraw'&&more(s,m)){m.stroke++;swing(s,m,time);return}
     publish(s,'finish',time,{actor:m.actor,move:m.serial})
     if(s.receipt){enter(s,'final',time);release(s,time);return}
     // A missed first knock leaves the turn where it was. Anything that landed has used it.
@@ -170,7 +172,7 @@ export function createShell(options:{skill?:(who:Actor)=>number,draw?:(q:Questio
     if(rules.profile!=='placement'){s.plan=undefined;return}
     if(plan.choice===undefined){
       const ranked=rule(s,()=>rules.rank(s.state,who),time)
-      if(!ranked?.length)return
+      if(!ranked?.length){if(!s.receipt)stopAt(s,'provider',time);return}
       const q=draw([s.match,who,s.turn,'choice']),best=q<.25+.75*skill(who)
       plan.choice=best?ranked[0]:ranked.at(-1);plan.at=time+selecting
       begin(s,who,{u:.5,v:plan.choice===2?.75:.25},time)
@@ -182,7 +184,7 @@ export function createShell(options:{skill?:(who:Actor)=>number,draw?:(q:Questio
     if(s.phase==='invited')return {at:s.since+expiry,run:()=>{publish(s,'declined',s.since+expiry,{reason:'expired'});stopAt(s,'expired',s.since+expiry)}}
     if(s.phase==='approaching'||s.phase==='framing')return {at:s.since+timeout,run:()=>stopAt(s,'timeout',s.since+timeout)}
     const m=s.move
-    if(m&&m.stage!=='held'&&m.stage!=='touch')return {at:m.due,run:()=>due(s,m)}
+    if(m&&m.stage!=='held'&&m.stage!=='touch')return s.suspended&&more(s,m)?undefined:{at:m.due,run:()=>due(s,m)}
     if(s.plan&&!s.suspended)return {at:s.plan.at,run:()=>decide(s)}
   }
   function stopAt(s:Session,cause:string,time:number){end(s,cause,time);release(s,time)}
@@ -309,7 +311,12 @@ export function createShell(options:{skill?:(who:Actor)=>number,draw?:(q:Questio
       const m=s.move
       if(on&&m&&!m.landed&&['held','reach','touch','flight'].includes(m.stage)){
         publish(s,'cancel',now,{actor:m.actor,move:m.serial,reason:'suspended'});open(s,now,false)
+      }else if(on&&m?.landed&&!s.receipt&&(m.stage==='reach'||m.stage==='touch')){
+        // The first knock stands. A second one on its way turns back from where it is and waits.
+        const left=1-Math.min(1,(now-m.from)/reach)
+        m.stroke--;back(s,m,now);m.from=now-withdraw*left;m.due=m.from+withdraw
       }
+      if(!on&&m?.stage==='withdraw')m.due=Math.max(m.due,now)
       // Time spent looking elsewhere is not time spent thinking.
       if(!on&&s.plan)s.plan={at:now+thinking(skill(mover(s)!))}
       flush()

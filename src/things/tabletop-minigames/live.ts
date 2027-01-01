@@ -27,7 +27,7 @@ type Follow={
   requestView(name:string,mode:string,pose:Pose,generation:number,eye?:Eye):{release:()=>void}|undefined
 }
 type Indoor={sweepView(from:Vector3,to:Vector3,projection:PerspectiveCamera):{fraction:number}}
-type Bound={room:Room,generation:number,patches:readonly Patch[],seats:readonly (ActionPoint|undefined)[],place:number,partner?:Partner,release:()=>void}
+type Bound={room:Room,generation:number,hours:boolean,patches:readonly Patch[],seats:readonly (ActionPoint|undefined)[],place:number,partner?:Partner,release:()=>void}
 type Play={
   match:string,game:string,places:Readonly<Record<string,number>>,seat:ActionPoint,own:Patch,whole:Patch
   arrived:boolean,token?:string,lens?:{release:()=>void},view?:View,settled:boolean,desk?:()=>void
@@ -59,6 +59,7 @@ export function setup(ctx:Context){
     return clear(physics,lift(a),lift(b))
   }
 
+  const inHours=()=>{const {minute}=ctx.clock.current();return minute>=open&&minute<close}
   // The room and the person at its counter.
   function bind(room:Room){
     const seats=Array.from({length:grebel.stools},(_,i)=>grebel.seat(room,i)),q=seats[usual]
@@ -78,10 +79,9 @@ export function setup(ctx:Context){
         if(play.places.partner!==undefined&&!bound?.partner?.seated)return 'partner'
         if(play.arrived&&life.seat?.point!==play.seat)return 'seat'
       }})
-    const {minute}=ctx.clock.current()
-    const partner=q&&minute>=open&&minute<close&&furniture.offers(q)?seatPartner(ctx,furniture,q,grebel.behind(room,usual)):undefined
+    const hours=inHours(),partner=q&&hours&&furniture.offers(q)?seatPartner(ctx,furniture,q,grebel.behind(room,usual)):undefined
     theirs=partner&&createHand(partner.body,'R',counter,reachable)
-    bound={room,generation:mark,patches,seats,place:usual,partner,release}
+    bound={room,generation:mark,hours,patches,seats,place:usual,partner,release}
   }
   function unbind(){
     const old=bound
@@ -405,7 +405,8 @@ export function setup(ctx:Context){
   function update(dt:number){
     time+=dt;elapsed+=dt
     const room=ctx.rooms.active
-    if(bound&&bound.room!==room)unbind()
+    // They come and go with the lounge's hours, even in the middle of a game.
+    if(bound&&(bound.room!==room||bound.hours!==inHours()))unbind()
     if(loading&&loading!==room)loading=undefined
     if(!bound&&!loading&&grebel.isLounge(room))load(room)
     bound?.partner?.step(dt)

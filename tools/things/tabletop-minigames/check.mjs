@@ -104,6 +104,17 @@ async function start(browser,url,device){
         .catch(async()=>{throw Error('no readout '+text+' in '+JSON.stringify(await page.locator('.readout-extra').allTextContents()))})
     },
     seen:selector=>page.evaluate(q=>{const n=document.querySelector(q);return !!n&&n.checkVisibility({visibilityProperty:true})&&!!n.textContent.trim()},selector),
+    // Play on for a moment, leaving time for a room that is being read.
+    arrive:seconds=>page.evaluate(async s=>{for(let t=0;t<s;t+=.05){walk.update(.05);await new Promise(r=>setTimeout(r,10))}},seconds),
+    async speak(locale){
+      await page.evaluate(async locale=>{
+        if(document.documentElement.lang===locale)return
+        walk.things.stop();localStorage.setItem('waterloo.thing.1.localized-text-system',JSON.stringify({version:1,data:{locale,text:1,subtitle:1}}))
+        await walk.things.restart()
+      },locale)
+      await game.arrive(.5);await game.call('ready')
+      if(await page.evaluate(()=>document.documentElement.lang)!==locale)throw Error('still not '+locale)
+    },
     // The context action: E, or the button under a finger.
     async act(down){
       if(!touch)await page.keyboard[down?'down':'up']('KeyE')

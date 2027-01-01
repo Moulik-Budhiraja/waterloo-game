@@ -8,11 +8,11 @@ import {Matrix4,PerspectiveCamera,Vector3} from 'three'
 
 const patch=x=>({corner:{x,y:1,z:0},across:{x:.24,y:0,z:0},away:{x:0,y:0,z:-.24}})
 const close=(a,b,e=1e-9)=>assert(Math.abs(a-b)<=e,a+' is not '+b)
-function setup({skill=1,q=.1,lost}={}){
-  const shell=createShell({skill:()=>skill,draw:()=>q}),log=[]
+function setup({skill=1,q=.1,lost,rank}={}){
+  const asked=[],shell=createShell({skill:()=>skill,draw:question=>{asked.push(question);return q}}),log=[]
   const held=new Set()
   let refuse=false,gone=lost
-  shell.registerGame(lastKnock);shell.registerGame(targetPractice);shell.registerGame(fiveStep)
+  shell.registerGame(rank?{...lastKnock,rank}:lastKnock);shell.registerGame(targetPractice);shell.registerGame(fiveStep)
   shell.registerStation({id:'counter',generation:3,level:2,at:{x:0,y:1,z:0},games:['last-knock','target-practice','five-step'],
     places:[0,1,2].map(i=>({id:'s'+i,patch:patch(i)})),pairs:[[0,1],[1,2]],
     reserve:match=>{if(refuse)return;held.add(match);return ()=>held.delete(match)},lost:()=>gone})
@@ -39,7 +39,7 @@ function setup({skill=1,q=.1,lost}={}){
     return m
   }
   const knock=v=>{send('begin',{at:{u:.5,v}});run(.05);return send('release',{at:{u:.5,v}})}
-  return {shell,log,held,send,run,ready,knock,names:()=>log.map(n=>n.event),refuse:v=>{refuse=v},lose:v=>{gone=v}}
+  return {shell,log,held,asked,send,run,ready,knock,names:()=>log.map(n=>n.event),refuse:v=>{refuse=v},lose:v=>{gone=v}}
 }
 
 test('one knock contacts 16/30 s after release, withdraws 8/30 s later and passes the turn',()=>{
@@ -91,6 +91,45 @@ test('seven ends the game at its contact and names the winner once',()=>{
   assert.equal(t.shell.read(),undefined);assert.equal(t.held.size,0)
   assert.equal(t.shell.leave(match),r);assert.equal(t.names().at(-1),'released')
 })
+test('the partner can land the seventh, and then they win',()=>{
+  const t=setup({skill:1}),match=t.ready(),halves=[.25,.75]
+  // One makes one, they make three, two makes five and they take the last two.
+  for(let i=0;i<40&&t.shell.read();i++){if(t.shell.read().actor==='player'&&t.shell.read().phase==='ready')t.knock(halves.shift());t.run(.5)}
+  const r=t.shell.receipt(match),taps=t.log.filter(n=>n.event==='contact')
+  assert.equal(taps.length,7);assert.equal(r.contacts,7);assert.equal(r.cause,'result')
+  assert.equal(taps.at(-1).actor,'partner');assert.equal(r.winner,'partner')
+})
+test('exactly half way counts as the far half',()=>{
+  const t=setup();t.ready();t.knock(.5);t.run(2*(reach+withdraw)+.01)
+  assert.equal(t.shell.read().shown.count,2)
+  assert.deepEqual([.4999,.5].map(v=>lastKnock.pick({u:0,v})),[1,2])
+})
+test('a partner whose knock missed asks the same question again and cannot fish for a better answer',()=>{
+  const t=setup(),match=t.ready();t.knock(.25);t.run(1)
+  t.run(3,null);assert(t.log.some(n=>n.event==='miss'&&n.actor==='partner'));assert(t.asked.length>1)
+  for(const q of t.asked)assert.deepEqual(q,[match,'partner',1,'choice'])
+})
+test('a partner with nothing to play stops the game instead of the page',()=>{
+  const t=setup({rank:()=>[]}),match=t.ready();t.knock(.25);t.run(3)
+  assert.equal(t.shell.read(),undefined);assert.equal(t.shell.receipt(match).cause,'provider');assert.equal(t.held.size,0)
+})
+test('looking away after the first of two knocks holds the second until the game is back',()=>{
+  // On the way back, just off again, half way down and about to touch.
+  for(const after of [.1,withdraw+.02,withdraw+reach/2,withdraw+reach-.001])for(const who of ['player','partner']){
+    const t=setup(),match=t.ready();t.knock(who==='player'?.75:.25)
+    while(t.log.findLast(n=>n.event==='contact')?.actor!==who)t.run(1/120)
+    t.run(after)
+    const count=t.shell.read().shown.count,turn=t.shell.read().turn,before=t.shell.hand(who).weight,name=who+' '+after
+    t.shell.suspend(match,true)
+    // The hand goes back from where it was. It does not jump.
+    assert(Math.abs(t.shell.hand(who).weight-before)<1e-6,name+' jumped');t.run(5)
+    assert.equal(t.shell.read().shown.count,count,name);assert.equal(t.shell.read().turn,turn,name);assert.equal(t.shell.hand(who).weight,0,name)
+    const back=t.shell.now(),taps=()=>t.log.filter(n=>n.event==='contact'&&n.actor===who)
+    t.shell.suspend(match,false);t.run(reach+.02)
+    assert.equal(t.shell.read().shown.count,count+1,name);assert.equal(taps().length,2,name);close(taps()[1].time-back,reach)
+    t.run(withdraw);assert.equal(t.shell.read().turn,turn+1,name)
+  }
+})
 test('leaving after the first of two knocks keeps one and never invents the second',()=>{
   const t=setup(),match=t.ready();t.knock(.75);t.run(reach+withdraw/2)
   const r=t.shell.leave(match)
@@ -125,6 +164,10 @@ test('a knock further than 5 mm away, or that nobody saw, misses without using t
     assert.equal(t.shell.read().shown.count,0);assert.equal(t.shell.read().actor,'player');assert.equal(t.shell.read().phase,'ready')
     assert.equal(t.log.filter(n=>n.event==='miss').length,1);assert(!t.names().includes('commit'))
   }
+  // Nor does a hand that is still on its way.
+  const early=setup();early.ready();early.knock(.2);early.run(reach/2)
+  const h=early.shell.hand('player'),r=early.shell.read()
+  assert(!early.shell.observeContact({match:r.match,generation:r.generation,actor:'player',move:h.move,stroke:h.stroke,gap:0}).accepted)
   const t=setup();t.ready();t.knock(.2);t.run(reach+.01,.005);assert.equal(t.shell.read().shown.count,1)
 })
 test('an invitation lasts 30 s and has expired at exactly 30',()=>{

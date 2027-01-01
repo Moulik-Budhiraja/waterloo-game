@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createCanvas} from '@napi-rs/canvas'
-import {Vector3} from 'three'
+import {PerspectiveCamera,Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {where,plan,labels} from './world.mjs'
 import {floor,SimulatedRooms} from './routes.mjs'
@@ -13,6 +13,10 @@ import * as grebel from '../src/things/tabletop-minigames/grebel.ts'
 import {at,valid} from '../src/things/tabletop-minigames/patch.ts'
 import {seatPartner} from '../src/things/tabletop-minigames/partner.ts'
 import {createHand} from '../src/things/tabletop-minigames/hand.ts'
+import {setup} from '../src/things/tabletop-minigames/live.ts'
+import {createActivity} from '../src/things/player-activity-state/index.ts'
+import {createResolver} from '../src/things/interaction-arbitration/index.ts'
+import {Views} from '../src/things/third-person-camera/views.ts'
 import {hands,skin} from '../src/things/melee-punching/skin.ts'
 import {pose,fitSeat} from '../src/things/furniture-interactions/motion.ts'
 import {bindSupport,reserve} from '../src/things/furniture-interactions/support.ts'
@@ -96,4 +100,54 @@ test('either hand of both sitters knocks anywhere on their patch and never goes 
       hand.drop()
     }
   }
+})
+
+// The whole feature in the real room, with stand-ins for the browser, the seats and the bodies.
+function lounge(t){
+  const box={x:0,y:0,left:0,top:0,width:960,height:540},node={hidden:true,getBoundingClientRect:()=>box},saved={document:globalThis.document,window:globalThis.window}
+  Object.assign(globalThis,{window:new EventTarget(),document:Object.assign(new EventTarget(),{hidden:false,getElementById:()=>node})})
+  t.after(()=>Object.assign(globalThis,saved))
+  const body=()=>({group:{visible:false,removeFromParent(){}},bones:{},model:{traverse(){}},pose(){},releaseRig(){},identify(){return this}})
+  const activity=createActivity(),views=new Views(),camera=new PerspectiveCamera(55,16/9,.05,1000),clean=[],told=[],listeners=new Set()
+  activity.register('life',{sit:0})
+  const life={seat:undefined},clock={minute:720},seen={desk:false}
+  const row={publish(){},clear(){},remove(){}},follow={readFollow:()=>({generation:1,mode:views.active?.mode??'follow'}),
+    requestView:(name,mode,pose,_,eye)=>views.request(name,mode,pose,activity.read().revision,eye)}
+  const furniture={offers:()=>true,binding:()=>({id:'stool'}),subscribe(f){listeners.add(f);return ()=>listeners.delete(f)},player:{read:()=>undefined,cancel(){}},
+    actor(who,walker,own){let on;return {begin(q){on=q;return true},step(){if(on)own.seat={point:on}},draw(){},read:()=>on,cancel(){on=own.seat=undefined}}}}
+  const services={'furniture-interactions':furniture,'player-activity-state':activity,'interaction-arbitration':createResolver(activity),'third-person-camera':follow,
+    'camera-collision-indoors':{sweepView:()=>({fraction:1})},'hud-core-readouts':{attach:()=>row,read:()=>({})},'touch-hud-layout':{read:()=>({enabled:false,bounds:{}})},
+    'material-impact-sounds':{register:()=>({hit(){},dispose(){}})}}
+  const live=setup({city:{life,notify:m=>told.push(m.key)},physics,camera,player:{x:0,y:0,z:0},avatar:body(),signal:new AbortController().signal,get:id=>services[id],
+    controls:{keys:new Set(),stickX:0,stickY:0,bindDesk(){seen.desk=true;return ()=>{seen.desk=false}}},onCleanup:f=>clean.push(f),
+    rooms:{active:room},clock:{current:()=>clock},people:{selected:[],createBody:body,appearance:()=>({palette:0})}})
+  t.after(()=>{for(const f of clean.reverse())f()})
+  const own={x:0,y:9,z:0,yaw:0,pitch:.3,field:55}
+  // Frames of 60 Hz, letting a room that is being read finish between them.
+  async function run(seconds){
+    for(let i=0;i<Math.round(seconds*60);i++){
+      const v=views.fixed?views.place(own,1/60,false):own
+      camera.position.set(v.x,v.y,v.z);camera.rotation.set(-v.pitch,v.yaw,0,'YXZ');camera.fov=v.field;camera.updateProjectionMatrix();camera.updateMatrixWorld()
+      live.update(1/60);await new Promise(setImmediate)
+    }
+  }
+  return {live,life,clock,activity,views,told,seen,run,seats:e=>{for(const f of listeners)f({actor:'player',event:e})},partner:()=>!!live.bound?.partner?.seated}
+}
+test('the partner keeps to the hours however long the player stays in the room',async t=>{
+  const w=lounge(t)
+  for(const [minute,there] of [[599.9,false],[600,true],[1379.9,true],[1380,false],[1439,false],[0,false],[720,true]]){
+    w.clock.minute=minute;await w.run(.1);assert.equal(w.partner(),there,'minute '+minute)
+  }
+  // Nobody is swapped for a copy of themselves while the hours do not change.
+  const same=w.live.bound;w.clock.minute=900;await w.run(.1);assert.equal(w.live.bound,same)
+})
+test('closing in the middle of a game ends it and gives everything back but the seat',async t=>{
+  const w=lounge(t);await w.run(.1)
+  const {shell}=w.live,match=w.live.invite('last-knock',{player:0,partner:1}),seat={point:grebel.seat(room,0)}
+  assert(shell.enter(match).accepted);w.life.seat=seat;w.seats('finish');await w.run(1)
+  assert.equal(shell.read().phase,'ready');assert(w.seen.desk);assert(w.views.active);assert.equal(w.activity.read().action.owner,'tabletop-minigames')
+  w.clock.minute=1380;await w.run(.1)
+  assert.equal(shell.read(),undefined);assert.equal(shell.receipt(match).winner,undefined);assert.equal(w.live.play,undefined)
+  assert(!w.seen.desk);assert(!w.views.active);assert(!w.activity.read().action);assert.equal(w.life.seat,seat)
+  assert.equal(w.told.at(-1),'tabletop-minigames.game.stopped');assert(!w.partner())
 })

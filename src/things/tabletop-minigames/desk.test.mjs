@@ -55,6 +55,21 @@ test('a surface takes the walking keys and Space, and gives them back',t=>{
   s.key('keydown','KeyA');assert.equal(s.c.tick(.1,s.cam).right,-1)
   s.key('keydown','Space');assert.equal(s.c.input.jump,true);assert.equal(s.edges.length,2)
 })
+test('a key let go of by Command stays let go of when the game ends',t=>{
+  const s=setup(t),off=s.bind(),command=()=>s.key('keyup','MetaLeft',{key:'Meta'}),again=code=>s.key('keydown',code,{repeat:true})
+  // Still held during the game, it carries on.
+  s.key('keydown','KeyW');command();s.c.tick(.1,s.cam);assert.equal(s.log.at(-1)[2],0)
+  again('KeyW');s.c.tick(.1,s.cam);assert.equal(s.log.at(-1)[2],1)
+  command();off();again('KeyW');again('Space');const input=s.c.tick(.1,s.cam)
+  assert.deepEqual([input.forward,input.jump,input.jumpHeld],[0,false,false])
+  s.key('keyup','KeyW');s.key('keydown','KeyW');assert.equal(s.c.tick(.1,s.cam).forward,1)
+})
+test('Command lifts a knock held with Space, and only during a game',t=>{
+  const s=setup(t),off=s.bind(),command=()=>s.key('keyup','MetaLeft',{key:'Meta'}),primary=()=>s.edges.filter(e=>e[0]==='primary')
+  s.key('keydown','Space');command()
+  assert.deepEqual(primary(),[['primary',true,'Space'],['primary','cancel','Space','command']])
+  off();command();assert.equal(primary().length,2)
+})
 test('E still reaches the context action while a surface is bound',t=>{
   const s=setup(t);s.bind();s.key('keydown','KeyE');s.key('keyup','KeyE')
   assert.deepEqual(s.edges,[['interact',true,'KeyE'],['interact',false,'KeyE']])

@@ -7,7 +7,7 @@ async function sit(g,options){
   const ready=await g.call('prepare',options)
   assert(ready.partner,'nobody is at the counter');assert(ready.match,'no invitation')
   const s=await g.see()
-  assert.equal(s.interact,'Sit down')
+  assert(['Sit down','S’asseoir'].includes(s.interact),s.interact)
   await g.call('mark');await g.tapAct(0)
 }
 async function play(g,options){await sit(g,options);await g.to(1.25);const s=await g.see();assert.equal(s.phase,'ready');return s}
@@ -249,4 +249,39 @@ async function neighbours(g){
   })
 }
 neighbours.on=['desktop']
-export const cases={knock,refused,target,row,leaving,whole,map,obstructed,invited,neighbours}
+// How to play, in both languages and on a narrow phone. It has to fit and cover nothing the player needs.
+async function hint(g){
+  const seen=[],size=g.page.viewportSize()
+  for(const [lang,width] of [['en-CA'],['fr-CA'],...g.device==='phone'?[['fr-CA',360],['en-CA',360]]:[]]){
+    await g.page.setViewportSize(width?{width,height:740}:size);await g.speak(lang);await play(g,{});await g.to(1.4)
+    const name='hint-'+lang.slice(0,2)+(width??'');await g.shot(name)
+    const r=await g.page.evaluate(()=>{
+      const n=document.getElementById('routeHint'),b=n.getBoundingClientRect(),box=q=>document.querySelector(q)?.getBoundingClientRect()
+      const meets=c=>c&&c.width&&c.height&&b.x<c.right&&c.x<b.right&&b.y<c.bottom&&c.y<b.bottom
+      return {text:n.textContent,width:b.width,height:b.height,inside:b.x>=0&&b.y>=0&&b.right<=innerWidth&&b.bottom<=innerHeight&&n.scrollWidth<=n.clientWidth+1,
+        covers:['#act','#primary','#pause','.readout-extra','#place h1'].filter(q=>meets(box(q)))}
+    })
+    assert.equal(r.inside,true,name+' '+JSON.stringify(r));assert.deepEqual(r.covers,[],name);assert(/Espace|Space|bouton|button/.test(r.text),r.text)
+    seen.push({name,...r})
+    await g.tapAct(1.4);await g.to(1.8)
+  }
+  await g.page.setViewportSize(size);await g.speak('en-CA')
+  return seen
+}
+// At 23:00 the partner goes, whatever is under way, and they are back at 10:00 without the player leaving the room.
+async function hours(g){
+  const clock=minute=>g.page.evaluate(minute=>walk.waterloo.set({sky:'Clear',minute}),minute)
+  await clock(1379);const s=await play(g,{}),ready=event(s,'ready')[0].at
+  await g.aim(.5,.25);await g.primary(true);await g.to(ready+.1);await g.primary(false);await g.to(ready+.8);await g.shot('open')
+  assert.equal((await g.see()).shown.count,1)
+  await clock(1380);await g.to(ready+.9);let e=await g.see()
+  assert.equal(e.phase,null);assert.equal(e.partner,null);assert.equal(e.desk,false);assert.equal(e.action,null);assert.equal(e.receipt.winner,undefined)
+  await g.to(ready+1.2);e=await g.see();assert.equal(e.mode,null);assert.equal(e.seat,0);assert.equal(e.interact,'Stand up');assert.equal(e.primary==='Play Last Knock',false)
+  await g.shot('closed');await g.wide('closed-wide')
+  await g.tapAct(ready+1.2);await g.to(ready+1.8);assert.equal((await g.see()).seat,null)
+  await clock(599);await g.arrive(.5);assert.equal((await g.see()).partner,null)
+  await clock(600);await g.arrive(.5);assert.equal((await g.see()).partner.seated,true)
+  await clock(720)
+  return e.receipt
+}
+export const cases={knock,refused,target,row,leaving,whole,map,obstructed,invited,hint,hours,neighbours}
