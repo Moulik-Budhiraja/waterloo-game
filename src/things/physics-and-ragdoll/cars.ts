@@ -212,10 +212,12 @@ export class Cars{
     return true
   }
   // Ground loads nearer than streets do, and a body hangs where it ends.
-  // Past there traffic moves its own cars, as it does without physics.
+  // Past there traffic moves its own cars, as it does without physics. Cars
+  // are drawn within 274 m, so beyond 300 m a body is only work.
   private grounded(d:Driver){
-    const {regions}=this.service
+    const {regions}=this.service,{player}=this.ctx
     if(!regions)return true
+    if(Math.hypot(player.x-d.x,player.z-d.z)>(this.rows.has(d)?300:280))return false
     if(this.rows.get(d)?.b.suspended)return false
     // The chassis, and how far it can go in a long frame.
     const r=4+d.velocity*.25

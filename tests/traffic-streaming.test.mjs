@@ -87,7 +87,7 @@ test('the traffic setting and the hour still meter arrivals on loaded streets',(
 test('a driver who comes back by another road lets go of the signal it left on',()=>{
   const {traffic,p}=visit(),c=new Controller(compile(data),Date.parse('2026-10-06T13:00:00-04:00'),0)
   const lane=traffic.lanes[9],[bar]=lane.line.stops[4],spawned=[]
-  traffic.signals=road(c)
+  traffic.signals=road(c,traffic)
   traffic.residentSpawn=d=>spawned.push(d.id)
   const step=()=>{p.elapsed+=dt;traffic.advance(dt,p.elapsed,p,{closed:()=>false})}
   for(const q of [...traffic.vehicles()])if(Math.abs(q.s-bar)<80&&q.lane===lane)q.velocity=0
@@ -218,5 +218,9 @@ test('a car with a chassis drives on where the ground has not loaded, and gets i
     const back=d.s
     drive(2)
     assert(cars.owns(d)&&d.s>back+8)
+    // Cars are drawn within 274 m of the player. One that stays near 290 m
+    // must not lose and regain its body over and over.
+    const away=m=>{p.x=d.x+m;p.z=d.z;const at=d.s;drive(.2);assert(traffic.cars.includes(d)&&d.s>at);return cars.owns(d)}
+    assert.deepEqual([290,315,290,270].map(away),[true,false,false,true])
   }finally{phys.bodies=undefined;bodies.dispose()}
 })
