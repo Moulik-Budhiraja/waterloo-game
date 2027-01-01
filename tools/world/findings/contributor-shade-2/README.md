@@ -42,9 +42,11 @@ node "$F/replay.mjs" "$OUT"
 SHADE_TRACKS="$OUT/tracks.json" node --test --test-concurrency=1 "$F/shade.test.mjs" tests/trees.test.mjs tests/shops-east.test.mjs tests/weather.test.mjs
 ```
 
-Clear, Toronto time, July 15 2025. Freeze local QA, set the clock through /conditions. Start (293,−246) facing (302,−234), pitch .24. Press W for 470 × 1/60 s. Compare the start and tick 190 JPEGs at 960 × 600. Same positions to <1 mm, ending (301.979,−234.028). This is a driving aisle with cars visible in the photos. Simulated passage establishes no real pedestrian clearance or accessibility.
+Clear, Toronto time, July 15 2025. Freeze local QA, set the clock through /conditions. Start (293,−246) facing (302,−234), pitch .24. Press W for 652 × 1/60 s. It took 470 until 25 December 2026, when walking slowed from 1.93 to 1.4 m/s. Compare the start and tick 190 JPEGs at 960 × 600. Same positions to <1 mm, ending (302.001,−233.999). This is a driving aisle with cars visible in the photos. Simulated passage establishes no real pedestrian clearance or accessibility.
 
 At the endpoint, project the recorded foot positions through the sun shadow matrix with bias. Read packed depth before soft filtering. Render again without Woods, then with each tree alone including bark, restoring all instances afterward. Count the distance dark only when trees are present. The non-tree pass includes structures, the avatar and passers-by. These are direct-shadow estimates, sensitive to texel size, wind and other moving occluders. All screenshots use normal visuals.
+
+`tracks.json` is the recording from 1 January 2027, and the test reads it unless `SHADE_TRACKS` names another. Record again after changing these trees, the sun or the plaza. That run gives 11.13, 8.61, 0 and 1.89 m of tree shade for the four rows below, which are from December 2026.
 
 |Date and time|Tree shade in 14.97 m|A / B / C isolated m|Interpretation|
 |---|---|---|---|

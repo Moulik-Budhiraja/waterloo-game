@@ -50,7 +50,7 @@ On a phone, use the stick to walk, drag to look around and tap the prompts to in
 
 ## Check a build
 
-Run `npm run check` and `npm test` for type, geometry and movement checks. After building, `npm run verify` plays through the game in desktop and touch layouts using an installed copy of Google Chrome.
+Run `npm run check` and `npm test` for type, geometry and movement checks. `npm test` runs the files in `tests` and the ones kept beside the code in `src` and `tools`. Two sign face files have their own script, `npm run test:sign-faces`, because they need the Python packages in `tools/things/sign-face-generator/requirements.txt`. Point `FACE_PYTHON` at that interpreter and run it after changing sign faces. Releases don't run it. To run one file, use `node --test path/to/file.test.mjs`. After building, `npm run verify` plays through the game in desktop and touch layouts using an installed copy of Google Chrome.
 
 ### Track frame pacing
 
