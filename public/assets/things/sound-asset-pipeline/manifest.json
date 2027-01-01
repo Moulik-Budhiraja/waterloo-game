@@ -1,5 +1,5 @@
 {
-  "revision": "352b79ff00633cb6fae2f0b86e4904005a3e479110b1e156d42dbc2de12b0847",
+  "revision": "1a1821748f6ba491225a5102ead85eb22e4c794b1a85ecb0c6bd0c241553084f",
   "status": "pending",
   "deliveries": [
     {
@@ -185,6 +185,50 @@
       "review": "63e8328a61c3bfc4179fe4d7a2d215af69d63635a5bf8e0bb3c464b8089f1ac7"
     },
     {
+      "assetId": "pse-drill-press",
+      "revision": 1,
+      "path": "assets/things/metalworking-station/drill.mp3",
+      "owner": "metalworking-station",
+      "category": "effects",
+      "bus": "effects",
+      "kind": "point",
+      "conditions": [
+        "all"
+      ],
+      "areas": [
+        "0_-2:382735686:1",
+        "1_-2:382735686:1"
+      ],
+      "set": "single",
+      "take": "01",
+      "caption": "excluded: the player runs the press and sees it turn",
+      "channels": 1,
+      "rate": 48000,
+      "bytes": 29376,
+      "digest": "99c3f196c9ec3384a19bfab0cccf38f69bb4a9b5c3d188f54dde18ba50096e80",
+      "decoded": 115200,
+      "trimmed": 115200,
+      "trim": [
+        0,
+        115200
+      ],
+      "chunk": [
+        0,
+        115200
+      ],
+      "loop": null,
+      "lufs": -24.44282714073775,
+      "dbtp": -9.709619173085338,
+      "analysis": "BS.1770-5 meter on Chrome decode, 48000 Hz, whole clip",
+      "status": "reviewed",
+      "aliases": [],
+      "sources": [
+        "commons-39552395"
+      ],
+      "expires": "perpetual",
+      "review": "9887a9c0c66b70ebd16805e05eecac6311d9f932a7e96074d8abf2f2dd1f630b"
+    },
+    {
       "assetId": "road",
       "revision": 1,
       "path": "assets/sound/road.mp3",
@@ -231,6 +275,6 @@
       "review": "64a579768c490731195d411b8bf36a92ec194c34c5fe962636ed13649459bb39"
     }
   ],
-  "creditsSha256": "0dbb6fc6e4cb2ea52d5e994d9d20a37c20a6041e35d2275cc3b7145e75faecd7",
-  "textSha256": "e5e3ea9700d3e4a941b42ebab62a2dc3a683705f2e0c359a5008844e10182c7a"
+  "creditsSha256": "4dece9e5616681fcc235746cf81e37b2179675e407b6bed33a2c36a854af3bb1",
+  "textSha256": "8a6e6ddade78352d9ed5d5b234e18e2eac1f79e38a4a2c0adc3f740acc2f9d37"
 }
