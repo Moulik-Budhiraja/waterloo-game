@@ -210,7 +210,7 @@ export function couples(s:Book,k:Kit){
   function consider(guest:string,host:string):AnswerFacts{
     return {willing:k.keen(guest,host)&&!k.declined(guest,host)}
   }
-  function result(seat:string,at:number){
+  function result(seat:string,_:unknown,at:number){
     const e=s.dates[seat]
     if(!e)return
     if(!underway(e))return e.status==='completed'?'completed' as const:'cancelled' as const
