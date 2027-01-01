@@ -353,7 +353,7 @@ Milestone 1 supplies `node tools/things/optometry-building/check.mjs --case N --
 
 Unless a check says otherwise, fix the browser clock and the `/conditions` reply at 6 October 2026, 17:00 UTC, which is Tuesday 13:00 in Toronto, minute 780. Use clear weather. Seed `Math.random` before loading with state 37, where each draw is state × 1,664,525 + 1,013,904,223 modulo 2³², divided by 2³². Build with `withViewBuild` from [build](../../tools/build.mjs). Wait for `window.walk`, the ready class, a fully faded loading layer, fonts, pending terrain and the named room's `ready`. Then freeze the world, place the player with `walk.go`, `rooms.load`, `rooms.enter` and `p.teleport`, set the camera distance to 2.7 m, and call `update(0, true)` and `render()`. Hold all other residents at their seeded places. Input times count from 0 s after this.
 
-Take the normal view from the player's camera. Pitch is 0.12 radians. Take the wide view from a second camera with the same lens that stays still while the player moves. Each pose below gives the floor, the player's (u, v), the yaw added to the building's 0.45672, and the wide camera's (u, height above floor, v) and target.
+Take the normal view from the player's camera. Pitch is 0.12 radians, except 0.14 at K, S and F, 0.10 at A1, A2, A3 and J, and 0.05 at G. Take the wide view from a second camera with the same lens that stays still while the player moves. Each pose below gives the floor, the player's (u, v), the yaw added to the building's 0.45672, and the wide camera's (u, height above floor, v) and target.
 
 | Pose | Floor | u, v | Yaw added | Wide camera | Calls / triangles now |
 | --- | --- | --- | --- | --- | --- |
