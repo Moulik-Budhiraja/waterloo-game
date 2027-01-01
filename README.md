@@ -50,7 +50,7 @@ On a phone, use the stick to walk, drag to look around and tap the prompts to in
 
 ## Check a build
 
-Run `npm run check` and `npm test` for type, geometry and movement checks. The type check uses native TypeScript 7. Deploys also run `npm run check:5.9` while the two compilers are compared. After building, `npm run verify` plays through the game in desktop and touch layouts using an installed copy of Google Chrome.
+Run `npm run check` and `npm test` for type, geometry and movement checks. The type check uses native TypeScript 7, or 5.9 on Windows versions before 10. Deploys also run `npm run check:5.9` while the two compilers are compared. After building, `npm run verify` plays through the game in desktop and touch layouts using an installed copy of Google Chrome.
 
 ### Track frame pacing
 
