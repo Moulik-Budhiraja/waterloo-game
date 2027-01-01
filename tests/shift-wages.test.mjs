@@ -309,5 +309,11 @@ test('only minutes lived at the till are paid, never a generic wait',t=>{
     return a.city.data.employment.attended??0
   }
   assert.equal(run(clock=>{for(let i=0;i<3600;i++)clock.step(1)}),60)
-  assert.equal(run(clock=>assert.equal(clock.skip({owner:'game',id:'1',reason:'manual',untilMs:start+3600000}).status,'complete')),0)
+  const skip=clock=>assert.equal(clock.skip({owner:'game',id:'1',reason:'manual',untilMs:start+3600000}).status,'complete')
+  assert.equal(run(skip),0)
+  // Messages and people offscreen split a skip into pieces shorter than a minute.
+  const often=clock=>clock.participate('often',{snapshot:()=>({}),nextBoundary:after=>({id:'beat',instant:after+30000}),
+    advance(){},reduce(){},validate(){},commit(){},restore(){}})
+  assert.equal(run(clock=>{often(clock);skip(clock)}),0)
+  assert.equal(run(clock=>{often(clock);for(let i=0;i<3600;i++)clock.step(1)}),60)
 })

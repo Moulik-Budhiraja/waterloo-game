@@ -91,7 +91,7 @@ export function owners(clock:GameClock,c:Connections,h:Home,storm:(instant:numbe
       return list
     },
     advance(from,to,draft,v){
-      if(Math.floor(from/60000)!==Math.floor(to/60000))settle(draft,v.now,to-from>=60000)
+      if(Math.floor(from/60000)!==Math.floor(to/60000))settle(draft,v.now,!v.live)
     },
     reduce(){},validate:({data})=>Number.isFinite(data.cash),commit:apply,restore:apply
   }
