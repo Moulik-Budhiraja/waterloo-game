@@ -30,6 +30,7 @@ export class Bodies {
   bank:Mechanism
   solver:PhysicsService
   fixture:boolean
+  ground?:(x:number,z:number)=>number
   private surfaces=new Map<string,ReturnType<AudioService['surface']>>()
   private rows=new Map<Pose,{center:Vec,handle:Handle,remove:()=>void}>()
   private handles=new Set<Handle>()
@@ -42,8 +43,8 @@ export class Bodies {
   }
   private tick=0
   private version=0
-  constructor(bank:Mechanism,solver:PhysicsService,fixture:boolean){
-    this.solver=solver;this.bank=bank;this.fixture=fixture
+  constructor(bank:Mechanism,solver:PhysicsService,fixture:boolean,ground?:(x:number,z:number)=>number){
+    this.solver=solver;this.bank=bank;this.fixture=fixture;this.ground=ground
     try{this.install()}catch(e){this.dispose();throw e}
     if(bank.damage)bank.damage.bodies=this
     bank.drive=(p,q)=>{
@@ -137,6 +138,37 @@ export class Bodies {
       transform(this.bank,p,from,center),transform(this.bank,p,to,center),
       {owner:'world',test:b=>b.id===wall}).length>0
   }
+  // The next window, or a wall round the corner, can end inside the cap
+  // that the hinge stile turns through. It is trim as well, provided the
+  // rest of the door never meets it. Look once for all the walls it meets.
+  private met?:Set<string>
+  private endsAtHinge(p:Pose,wall:string){
+    if(!this.met){
+      this.met=new Set()
+      const {bank,solver}=this,{width,height}=bank.assembly.options,hinge=p.m.pivot[0]
+      const reach=Math.abs(hinge)-.12+width/2,center:Vec=[-Math.sign(hinge)*(width-reach)/2,height/2,0]
+      for(let i=0;i<12;i++)for(const hit of solver.sweep({kind:'box',half:[reach/2,height/2,.037]},
+        transform(bank,p,i/12,center),transform(bank,p,(i+1)/12,center),
+        {owner:'world',test:(_,part)=>part==='walls'||part==='glass'}))this.met.add(hit.body.id)
+    }
+    return !this.met.has(wall)
+  }
+  // Physics joins ground heights 2 m apart, entrance aprons included, so
+  // its triangles can rise above a sill where the ground does not. Look
+  // along the foot of the box every 5 cm of its width and of its travel.
+  private overGround(p:Pose,{center:[x,y,z],size:[w,h,d]}:Box,from:number,to:number){
+    if(!this.ground)return false
+    const across=Math.ceil(w/.05),foot=y-h/2,at=new Vector3()
+    const turns=Math.max(1,Math.ceil(Math.abs(p.m.arc*(to-from))*(Math.abs(x-p.m.pivot[0])+w/2)/.05))
+    for(let i=1;i<=turns;i++){
+      const pose=matrix(this.bank.frame,p.m,from+(to-from)*i/turns)
+      for(let j=0;j<=across;j++)for(const side of [-1,1]){
+        at.set(x+w*(j/across-.5),foot,z+side*d/2).applyMatrix4(pose)
+        if(this.ground(at.x,at.z)>at.y+.00001)return false
+      }
+    }
+    return true
+  }
   // Use a single conservative leaf envelope for the intact infill and
   // test the projections separately. The solver retains each rail and light.
   private cast(p:Pose,from:number,to:number){
@@ -154,13 +186,14 @@ export class Bodies {
         // Arcade headers are camera guards.
         test:(b,part)=>this.external(b)&&!(b.owner==='world'&&(part==='terrain'||part==='plan'||
           this.jambs&&part==='headers'))})
+      let over:boolean|undefined
       for(const hit of hits){
         if(this.jambs&&hit.body.owner==='world'){
           const {x,y,z,yaw}=bank.frame,[px,py,pz]=hit.point
           // Only flush contact with the sill is harmless. A sloped deck
           // can start below the door and rise into the outer stile.
-          if(hit.part==='floor'&&hit.body.id.startsWith('plan/')&&py<=y+.00001)continue
-          if(this.jambs.has(hit.body.id)){
+          if(hit.part==='floor'&&hit.body.id.startsWith('plan/')&&(py<=y+.00001||(over??=this.overGround(p,box,from,to))))continue
+          if(this.jambs.has(hit.body.id)||(hit.part==='walls'||hit.part==='glass')&&this.endsAtHinge(p,hit.body.id)){
             const [across,depth]=local(0,0,-yaw,px-x,pz-z)
             // A shop's interior mat can be 38 mm above the exterior
             // floor. It already touches the closed frame from behind.

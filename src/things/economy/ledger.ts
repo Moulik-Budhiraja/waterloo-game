@@ -1,6 +1,7 @@
 import {book,prepare,prepareBankTerms,type BankTerms,type Command} from './accounts.ts'
 import type {Request as Delivery} from '../inventory-and-ownership/index.ts'
 import {validate} from '../feature-modules/storage.ts'
+import {civil} from '../game-clock/calendar.ts'
 
 export const limit=1_000_000_000_000
 const kinds=['cash','chequing','savings','prepaid','till','escrow','clearing'] as const
@@ -37,7 +38,6 @@ export function canonical(v:unknown):string{
   if(v&&typeof v==='object')return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical((v as Record<string,unknown>)[k])).join(',')+'}'
   return JSON.stringify(v)
 }
-const date=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'})
 const key=(p:string,s:number)=>JSON.stringify([p,s])
 export const owner=(id:string)=>tuple(id)[0]
 export const empty=():Data=>({base:[],through:0,marks:[],journal:[],acks:[]})
@@ -220,7 +220,7 @@ export class Ledger{
       bounds(id,after);integer(revision+1)
       entries.push({id,before,after,revision:revision+1,delta})
     }
-    const receipt:Receipt={sequence:this.sequence+1,date:date.format(instant),request:q,entries}
+    const receipt:Receipt={sequence:this.sequence+1,date:civil(instant),request:q,entries}
     if(prepared){
       if(q.kind==='business'&&q.input.op.type==='work')receipt.gross=prepared.gross!
       const invoices=[...prepared.book.bills.values()].filter(i=>i.links.includes(receipt.sequence))
