@@ -1,0 +1,240 @@
+{
+  "source": {
+    "id": "commons-39552395",
+    "creator": "Work With Sounds / Werstas",
+    "uploader": "Work With Sounds",
+    "title": "WWS IMAGearedHeadDrillPress",
+    "url": "https://commons.wikimedia.org/wiki/File:WWS_IMAGearedHeadDrillPress.ogg",
+    "origin": "recording",
+    "filename": "IMAGearedHeadDrillPress.ogg",
+    "member": "standalone",
+    "parents": [],
+    "parties": [],
+    "licence": "CC-BY-4.0",
+    "uri": "https://creativecommons.org/licenses/by/4.0/",
+    "copyright": "",
+    "notice": "",
+    "warranty": "",
+    "request": "",
+    "adapter": "",
+    "previous": "No prior edit described. Model IMA IG 30-8, recorded 4 January 2015.",
+    "status": "reviewed",
+    "uploaded": "2015-04-13",
+    "captured": "2026-12-31",
+    "reviewed": "2026-12-31",
+    "reviewer": "Claude Opus 5.6, automated review",
+    "acquisition": "f9a10735b8a2fa1c0b5aa29cad3aaf719adcafcdd201686e5eeefd0d711ff17f",
+    "evidence": "50562e7d48d73ea5a9d5475b72c7e8ae58257e288371656995387d705f975f4b",
+    "expires": "perpetual",
+    "basis": {
+      "authorship": "Wikimedia ticket 2014082510012677 confirms the rights holder approved CC BY 4.0. The file matches the listed SHA-1 da65644a5d7bb71e4f1b951b1a633ccc09cb2712.",
+      "location": "A museum partner recorded its own subject and released it under the same ticket.",
+      "absent": "The five spans hold one machine. The AST AudioSet tagger scores speech and music at most 0.06 in each span and 0.01 in the finished clip, and the spectrogram shows no voice. No person has listened to this cut."
+    },
+    "clearance": {
+      "authorship": true,
+      "linkage": true,
+      "location": true,
+      "people": true,
+      "guardians": true,
+      "speech": true,
+      "broadcasts": true,
+      "music": true,
+      "logos": true,
+      "privacy": true,
+      "samples": true,
+      "composition": true,
+      "performance": true,
+      "master": true
+    },
+    "reviewDigest": "085925054fe7c9f4e0f8c7e25d69f57fc51d45f661e260185c8985bca3009599"
+  },
+  "delivery": {
+    "assetId": "pse-drill-press",
+    "revision": 1,
+    "path": "assets/things/metalworking-station/drill.mp3",
+    "owner": "metalworking-station",
+    "parents": [
+      "commons-39552395"
+    ],
+    "licence": "CC-BY-4.0",
+    "changes": "Mixed to mono, cut to 2.4 seconds of the running press with four short cutting passes laid over it, faded and levelled.",
+    "status": "reviewed",
+    "expires": "perpetual",
+    "category": "effects",
+    "bus": "effects",
+    "kind": "point",
+    "conditions": [
+      "all"
+    ],
+    "areas": [
+      "0_-2:382735686:1",
+      "1_-2:382735686:1"
+    ],
+    "set": "single",
+    "take": "01",
+    "caption": "excluded: the player runs the press and sees it turn",
+    "rate": 48000,
+    "channels": 1,
+    "bytes": 29376,
+    "digest": "99c3f196c9ec3384a19bfab0cccf38f69bb4a9b5c3d188f54dde18ba50096e80",
+    "decoded": 115200,
+    "trimmed": 115200,
+    "trim": [
+      0,
+      115200
+    ],
+    "chunk": [
+      0,
+      115200
+    ],
+    "loop": null,
+    "master": "47fa27a3241329e8480fd3d1cd98777628b198685c37df36301c0ead734cfc08",
+    "analysis": "BS.1770-5 meter on Chrome decode, 48000 Hz, whole clip",
+    "lufs": -24.44282714073775,
+    "dbtp": -9.709619173085338,
+    "aliases": [],
+    "reviewed": "2026-12-31",
+    "reviewer": "Claude Opus 5.6, automated review",
+    "spans": [
+      {
+        "source": "commons-39552395",
+        "range": [
+          441600,
+          556800
+        ],
+        "frames": 4373804
+      },
+      {
+        "source": "commons-39552395",
+        "range": [
+          1405440,
+          1427040
+        ],
+        "frames": 4373804
+      },
+      {
+        "source": "commons-39552395",
+        "range": [
+          2510400,
+          2532000
+        ],
+        "frames": 4373804
+      },
+      {
+        "source": "commons-39552395",
+        "range": [
+          1428000,
+          1449600
+        ],
+        "frames": 4373804
+      },
+      {
+        "source": "commons-39552395",
+        "range": [
+          3741600,
+          3763200
+        ],
+        "frames": 4373804
+      }
+    ],
+    "recipe": [
+      {
+        "tool": "sound.mjs",
+        "version": "1",
+        "operation": "cut and mix",
+        "settings": "Motor from 9.2 s. Bites from 29.28, 52.3, 29.75, 77.95 s at 0.18, 0.78, 1.38, 1.98 s, half level"
+      },
+      {
+        "tool": "sound.mjs",
+        "version": "1",
+        "operation": "level",
+        "settings": "DC removed, 0.528 dB"
+      },
+      {
+        "tool": "libmp3lame",
+        "version": "9.1",
+        "operation": "encode",
+        "settings": "-c:a libmp3lame -id3v2_version 0 -write_xing 1 96 kb/s mono"
+      }
+    ],
+    "mastering": {
+      "recipe": {
+        "format": "mp3",
+        "channels": 1,
+        "kbps": 96,
+        "options": [
+          "-c:a",
+          "libmp3lame",
+          "-id3v2_version",
+          "0",
+          "-write_xing",
+          "1"
+        ],
+        "digest": "99c3f196c9ec3384a19bfab0cccf38f69bb4a9b5c3d188f54dde18ba50096e80",
+        "master": "47fa27a3241329e8480fd3d1cd98777628b198685c37df36301c0ead734cfc08",
+        "bytes": 29376
+      },
+      "physical": {
+        "rate": 48000,
+        "lead": 1105,
+        "tail": 47
+      },
+      "profile": {
+        "channels": 1,
+        "decoded": 115200,
+        "trim": [
+          0,
+          115200
+        ],
+        "trimmed": 115200
+      },
+      "meter": {
+        "lufs": -23.99999999802302,
+        "dbtp": -9.117674788653753,
+        "frames": 115200,
+        "copies": 1
+      },
+      "performance": "ima-ig-30-8",
+      "pcm": "eceafd0802f5e56da429485147e87cbcff5778d585e14dc2f8ee441067bf8a3a",
+      "ffmpeg": {
+        "meter": {
+          "lufs": -24.442827912053367,
+          "dbtp": -9.709621496472394,
+          "frames": 115200,
+          "copies": 1
+        },
+        "markers": [
+          [
+            0.9982640563618022,
+            0.9972780308418707
+          ]
+        ]
+      },
+      "chrome": {
+        "meter": {
+          "lufs": -24.44282714073775,
+          "dbtp": -9.709619173085338,
+          "frames": 115200,
+          "copies": 1
+        },
+        "markers": [
+          [
+            0.9982640545022543,
+            0.9972780317570071
+          ]
+        ]
+      }
+    },
+    "checks": {
+      "edit": true,
+      "metadata": true,
+      "decode": true,
+      "loop": true,
+      "variation": true,
+      "level": true,
+      "credits": true
+    },
+    "reviewDigest": "e24d5d1fd7aee400e00e082afa2abb4b7326e35bbeb2b2476a823f389c8f5c42"
+  }
+}

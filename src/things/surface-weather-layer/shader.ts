@@ -467,6 +467,14 @@ const receiverRoles=['fields','grass','built','skyline','flight','window','motor
 type ReceiverRole=typeof receiverRoles[number]
 function receiver(role:Role):role is ReceiverRole{return receiverRoles.some(r=>r===role)}
 type Binding={report:(error:string)=>void,air?:Air}
+// The owner of the snow on the ground replaces the winter estimate. It
+// also carries the snow on a moving part from one exposure to the next.
+export type Load={readonly snowDepthM:number}
+export interface SnowField{
+  readonly carrying:boolean
+  compile(shader:Program):void
+  ride(load:Load|undefined,E:number):Load|undefined
+}
 export class SurfaceStage{
   readonly uniforms=uniforms()
   readonly moving=new Set<Object3D>()
@@ -494,6 +502,16 @@ export class SurfaceStage{
     this.finish=finish
     refresh()
     return ()=>{if(this.finish===finish){this.finish=undefined;refresh()}}
+  }
+  snow?:SnowField
+  bindSnow(field:SnowField){
+    if(this.snow)throw Error('Snow field already bound')
+    const refresh=()=>{
+      for(const m of [...this.members.keys(),...this.handles.keys()])m.needsUpdate=true
+    }
+    this.snow=field
+    refresh()
+    return ()=>{if(this.snow===field){this.snow=undefined;refresh()}}
   }
   // Three retains a single uniform table even when switching back to
   // a cached program. Fallback must keep the same sampler bindings.
@@ -596,6 +614,7 @@ export class SurfaceStage{
         }else specialist(shader,role,weatherCoordinates.has(m))
         if(role==='fields'||role==='built')this.paving?.compile(shader,role)
         if(receiver(role))this.finish?.compile(shader,role)
+        this.snow?.compile(shader)
       }catch(e){this.binding.report(role+' '+String(e))}
     }
     if(role==='bound')this.handles.set(m,{hook,restore})
@@ -603,7 +622,7 @@ export class SurfaceStage{
     m.addEventListener('dispose',restore)
     m.customProgramCacheKey=()=>(role==='bound'||tracked.has(m)?key.call(m):base)+(enabled()?'-surface-2-local-2-'+family+
       ((role==='fields'||role==='built')&&this.paving?'-'+this.paving.version:'')+
-      (receiver(role)&&this.finish?'-'+this.finish.version:''):'')
+      (receiver(role)&&this.finish?'-'+this.finish.version:'')+(this.snow?'-snow':''):'')
     m.onBeforeCompile=hook
     if(enabled())m.needsUpdate=true
   }
