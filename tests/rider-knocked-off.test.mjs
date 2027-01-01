@@ -10,6 +10,7 @@ import {Bounds,Walker} from '../src/physics.ts'
 import {BicycleService} from '../src/things/bicycle-riding/index.ts'
 import {Bindings} from '../src/things/character-animation/rig.ts'
 import {PhysicsService} from '../src/things/physics-and-ragdoll/service.ts'
+import {liveWorld} from '../src/things/physics-and-ragdoll/world.ts'
 import {createActivity} from '../src/things/player-activity-state/index.ts'
 import {reconcile,registerOwners} from '../src/things/player-activity-state/live.ts'
 import {hosts} from '../src/things/vehicle-framework/providers.ts'
@@ -33,10 +34,13 @@ async function city(active){
   const model=(await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')).scene
   const body=new Bindings().attach('student',1,model,138),group=new Group()
   group.add(model);body.root=group
-  const avatar={group,body,bones:body.bones},p=new Walker(),solver=new PhysicsService()
-  const physics={bodies:solver,plan:{floor:()=>0},vehicles:new Bounds(),walls:new Bounds(),outdoor:new Bounds(),
-    roof:()=>Infinity,height:()=>0,wet:()=>false,move:(x,z,y,dx,dz)=>[x+dx,z+dz],
-    blocked(x,y,z,r=.33,t=1.79){return this.vehicles.blocked(x,y,z,r,t)||this.outdoor.blocked(x,y,z,r,t)}}
+  // The car's own body is what hits people. Its footprint only stops them standing inside it.
+  const avatar={group,body,bones:body.bones},p=new Walker(),footprint=new Bounds()
+  const physics={plan:{floor:()=>0,terrain:{},blocks:{around:()=>[]}},vehicles:new Bounds(),walls:new Bounds(),outdoor:new Bounds(),
+    furniture:new Bounds(),roof:()=>Infinity,height:()=>0,wet:()=>false,swimmable:()=>false,move:(x,z,y,dx,dz)=>[x+dx,z+dz],
+    blocked(x,y,z,r=.33,t=1.79){return [this.vehicles,this.outdoor,footprint].some(b=>b.blocked(x,y,z,r,t))}}
+  // Walls and parked vehicles, the cycles among them, are solid to the solver.
+  const solver=physics.bodies=new PhysicsService(liveWorld({physics,ground:{},plan:physics.plan,rooms:{live:new Map()},sound:{}}))
   const activity=createActivity(),encounters=new Encounters(),seats=new Map(),log=[]
   registerOwners(activity)
   const world={drive:{},life:{},state:{data:{}},get out(){
@@ -71,11 +75,11 @@ async function city(active){
   let hits=0,car
   const s={c,p,v,fleet,log,solver,world,seats,activity,
     hips:()=>solver.pose(body)?.parts[0].position,
-    // A 1.3 t car comes at the player from the side at 8 m/s.
-    hit(){
+    // A 1.3 t car comes at the player from the side.
+    hit(speed=8,lead=0){
       const x=Math.cos(v.yaw),z=-Math.sin(v.yaw)
       car=solver.registerBody({owner:'cars',id:'hit'+hits++,group:'car',mode:'awake',mass:1305,
-        position:[p.x+5*x,.75,p.z+5*z],velocity:[-8*x,0,-8*z],orientation:[0,Math.sin(v.yaw/2+Math.PI/4),0,Math.cos(v.yaw/2+Math.PI/4)],
+        position:[p.x+5*x+lead*z,.75,p.z+5*z-lead*x],velocity:[-speed*x,0,-speed*z],orientation:[0,Math.sin(v.yaw/2+Math.PI/4),0,Math.cos(v.yaw/2+Math.PI/4)],
         parts:[{id:'body',shape:{kind:'box',half:[.9,.6,2.2]}}]})
       assert(car.ok)
     },
@@ -83,8 +87,9 @@ async function city(active){
     // main.ts pauses every vehicle while the solver has the player.
     frame(input=still()){
       c.changed()
-      physics.vehicles.grid.cells.clear()
-      if(car){const {position:[x,,z]}=solver.read(car.handle);physics.vehicles.box(x,z,1.8,4.4,v.yaw+Math.PI/2,.15,1.3)}
+      for(const b of [physics.vehicles,footprint])b.grid.cells.clear()
+      c.vehicles.forEach((v,i)=>{if(i!==c.active)c.outline(v,i)})
+      if(car){const {position:[x,,z]}=solver.read(car.handle);footprint.box(x,z,1.8,4.4,v.yaw+Math.PI/2,.15,1.3)}
       if(solver.falls.player)p.elapsed+=dt
       else{
         if(!c.step(dt,input))p.elapsed+=dt
@@ -144,6 +149,25 @@ for(const speed of [0,2])test(`a cyclist hit by a car at ${speed} m/s stays wher
   assert.equal(c.resident.lease,lease)
 })
 
+test('a cyclist who lands against the fallen bike gets up without a key, clear of it',async()=>{
+  for(const [speed,hit,lead] of [[0,12,-.6],[0,12,0],[4,12,-.6],[4,12,0]]){
+    const s=await city(0),{c,p,v,solver}=s
+    ride(s,speed)
+    s.hit(hit,lead+c.speed*4/hit)
+    for(let i=0;i<180&&!solver.falls.player;i++)s.frame()
+    assert(solver.falls.player,'never knocked down')
+    // The car drives on, so only the bike is left beside the rider.
+    s.clear()
+    let time=0
+    for(;solver.falls.player&&time<10;time+=dt)s.frame()
+    assert(time<4,'still down after '+time.toFixed(1)+' s')
+    s.frame()
+    assert.equal(c.mounted,false,'back on the bike')
+    assert(!c.phys.blocked(p.x,.06,p.z,.29,1.68),'stood up inside the bike')
+    assert(Math.hypot(p.x-v.at.x,p.z-v.at.y)<12)
+  }
+})
+
 test('a cyclist who rides into the car at speed is counted as one crash',async()=>{
   const s=await city(0),{c,v}=s
   ride(s,5)
@@ -182,6 +206,8 @@ test('a motorcyclist hit by a car stays where they fell and rides on from there'
 
 test('the passenger of the used car is inside it, so traffic cannot knock them off the drive',async()=>{
   const s=await city(0)
+  // Away from the bike, which would take the blow.
+  s.p.teleport(s.p.x-15,0,s.p.z,0)
   s.fleet.moving=true
   s.hit()
   for(let i=0;i<120;i++)s.frame()

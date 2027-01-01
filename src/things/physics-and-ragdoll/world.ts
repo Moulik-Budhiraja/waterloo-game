@@ -194,7 +194,8 @@ export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'so
     function barrier(line:Barrier){
       // A retired vehicle door remains in the transient grid until the next
       // frame. Match Bounds.blocked while the walker checks the landing.
-      if(layer==='vehicles'&&line.breached||seen?.has(line)||physics.bodies?.cars?.proxy(line,moving))return
+      // A cycle beside the fallen player is no wall either, or it could pin them.
+      if(layer==='vehicles'&&(line.breached||line.loose)||seen?.has(line)||physics.bodies?.cars?.proxy(line,moving))return
       seen??=new Set()
       seen.add(line)
       span(layer,line,line.r,height)

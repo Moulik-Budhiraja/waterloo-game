@@ -694,13 +694,17 @@ export class Cycles {
    b['Hand'+side].rotateX(angle)
   }
  }
+ // A cycle nobody rides keeps walkers and cars out. While the player is down
+ // it only keeps them from standing up inside it.
+ outline(v:Cycles['vehicles'][number],i:number){
+  if(Math.hypot(this.p.x-v.at.x,this.p.z-v.at.y)>=25)return
+  const d=i?.70:.58,x=Math.sin(v.yaw)*d,z=Math.cos(v.yaw)*d,y=this.phys.height(v.at.x,v.at.y)
+  this.phys.vehicles.line([v.at.x-x,v.at.y-z],[v.at.x+x,v.at.y+z],i?.405:.34,y,y+1.15,false).loose=!!this.phys.bodies?.falls?.player
+ }
  draw(deferPlayer=false){
   this.vehicles.forEach((v,i)=>{
    const k=i?'moto':'bike',model=this.root.getObjectByName(k)!,on=i===this.active
-   if(!on&&Math.hypot(this.p.x-v.at.x,this.p.z-v.at.y)<25){
-    const d=i?.70:.58,x=Math.sin(v.yaw)*d,z=Math.cos(v.yaw)*d,y=this.phys.height(v.at.x,v.at.y)
-    this.phys.vehicles.line([v.at.x-x,v.at.y-z],[v.at.x+x,v.at.y+z],i?.405:.34,y,y+1.15,false)
-   }
+   if(!on)this.outline(v,i)
 
    const part=(s:string)=>model.getObjectByName(k+s)!
    part('Stand').visible=!on&&(!!i||!this.bike.fallen)
