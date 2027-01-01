@@ -41,6 +41,9 @@ export function residents(lawn:T.Texture,time:{value:number}){
   records.needsUpdate=views.needsUpdate=true
   const uniforms={lgRoots:{value:records as T.Texture},lgWindow:{value:views as T.Texture},lgLawn:{value:lawn},
     lgTurf:{value:new T.Vector4(.08,10,.3,0)},lgColour:{value:new T.Color()},lgPixel:{value:0},lgTime:time,snowCover:{value:0}}
+  // Squares without a root own no slot. They are kept apart, so that making
+  // room never picks one, and the oldest are forgotten first.
+  const empty=new Set<number>(),nothing:Block={slot:-1,low:Infinity,high:-Infinity,count:0,used:0}
   const blocks=new Map<number,Block>(),free=Array.from({length:capacity},(_,i)=>capacity-1-i)
   const chosen:{i:number,j:number,block:Block}[]=[]
   const frustum=new T.Frustum(),matrix=new T.Matrix4(),box=new T.Box3(),port=new T.Vector4()
@@ -55,18 +58,22 @@ export function residents(lawn:T.Texture,time:{value:number}){
     blocks.delete(old!)
     return b.slot
   }
+  const find=(i:number,j:number)=>blocks.get(key(i,j))??(empty.has(key(i,j))?nothing:undefined)
   function build(source:Source,i:number,j:number){
     const rows=source.plant(i,j)
     if(!rows)return
+    planted++
+    if(!rows.length){
+      if(empty.size===capacity)empty.delete(empty.values().next().value!)
+      empty.add(key(i,j))
+      return nothing
+    }
     let low=Infinity,high=-Infinity
     for(const r of rows){low=Math.min(low,r.y);high=Math.max(high,r.y)}
-    const block:Block={slot:rows.length?room():-1,low,high,count:rows.length,used:serial}
-    if(rows.length){
-      pack(rows,records.image.data as unknown as Uint32Array,4*perBlock*block.slot)
-      records.addUpdateRange(4*perBlock*block.slot,4*perBlock)
-      records.needsUpdate=true;uploads++
-    }
-    planted++
+    const block:Block={slot:room(),low,high,count:rows.length,used:serial}
+    pack(rows,records.image.data as unknown as Uint32Array,4*perBlock*block.slot)
+    records.addUpdateRange(4*perBlock*block.slot,4*perBlock)
+    records.needsUpdate=true;uploads++
     blocks.set(key(i,j),block)
     return block
   }
@@ -79,7 +86,7 @@ export function residents(lawn:T.Texture,time:{value:number}){
       for(let j=Math.max(Math.floor(z-reach),Math.floor(b));j<=Math.min(Math.floor(z+reach),Math.floor(d));j++){
         const flat=gap(x,i,i+1)**2+gap(z,j,j+1)**2
         if(!all&&flat>=reach*reach)continue
-        const block=blocks.get(key(i,j))
+        const block=find(i,j)
         if(!block&&!all&&flat+gap(y,source.height(i+.5,j+.5)-2,source.height(i+.5,j+.5)+2)**2>=reach*reach)continue
         fn(i,j,block)
       }
@@ -133,8 +140,8 @@ export function residents(lawn:T.Texture,time:{value:number}){
     return chosen.length
   }
   return {uniforms,view,prefetch,chosen:chosen as readonly {i:number,j:number,block:Block}[],
-    clear(){for(const b of blocks.values())if(b.slot>=0)free.push(b.slot);blocks.clear()},
-    block:(i:number,j:number)=>blocks.get(key(i,j)),
-    stats:()=>({blocks:blocks.size,planted,uploads,bytes:records.image.data.byteLength+views.image.data.byteLength}),
-    dispose(){blocks.clear();records.dispose();views.dispose()}}
+    clear(){for(const b of blocks.values())free.push(b.slot);blocks.clear();empty.clear()},
+    block:find,
+    stats:()=>({blocks:blocks.size,empty:empty.size,planted,uploads,bytes:records.image.data.byteLength+views.image.data.byteLength}),
+    dispose(){blocks.clear();empty.clear();records.dispose();views.dispose()}}
 }

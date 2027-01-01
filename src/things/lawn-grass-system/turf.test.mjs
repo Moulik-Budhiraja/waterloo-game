@@ -205,6 +205,34 @@ test('each camera draws its own bounded window and shares the planted squares',(
  assert.equal(slots.size,capacity)
  store.dispose();assert.equal(store.stats().blocks,0)
 })
+test('making room never takes the slot of a square without roots',()=>{
+ const stem=seed(run,'ground')
+ // West of zero is paved. Nothing grows there, but the lawn still asks.
+ const source={bounds:[-900,-900,900,900],height:()=>0,plant(i,j){
+  const rows=[]
+  if(i>=0)for(let c=4*i;c<4*i+4;c++)for(let r=4*j;r<4*j+4;r++)for(const q of cell(stem,c,r))rows.push({...q,y:0,normal:[0,1,0],join:1})
+  return rows
+ }}
+ const store=residents(new Texture(),{value:0}),renderer={getCurrentViewport:v=>v.copy(new Vector4(0,0,960,540))}
+ const wind=(p,out)=>out.fill(0),eye=new PerspectiveCamera(56,960/540,.05,1250)
+ const visit=x=>{
+  eye.position.set(x,1,.5);eye.updateMatrixWorld()
+  return store.view(renderer,eye,source,wind,.13,true)
+ }
+ assert.equal(visit(-400.5),0);assert.ok(store.block(-400,0));assert.equal(store.block(-400,0).count,0)
+ for(const x of [100.5,200.5,300.5]){
+  assert.equal(visit(x),625)
+  const slots=store.chosen.map(c=>c.block.slot)
+  assert.ok(slots.every(s=>s>=0&&s<capacity),x+' has slot '+Math.min(...slots));assert.equal(new Set(slots).size,625)
+ }
+ const {updateRanges}=store.uniforms.lgRoots.value
+ assert.ok(updateRanges.every(r=>r.start>=0&&r.start+r.count<=store.uniforms.lgRoots.value.image.data.length))
+ // A long walk over paving does not pile up either.
+ for(let x=-800;x<-100;x+=25)visit(x+.5)
+ assert.ok(store.stats().empty<=capacity,String(store.stats().empty))
+ assert.ok(store.block(300,0)?.count)
+ store.dispose();assert.equal(store.stats().empty,0)
+})
 test('skipping a square never changes the air over its neighbours',()=>{
  // Sloped ground, and air which quickens with height as it does over a wall.
  const stem=seed(run,'ground'),slope=(x,z)=>.2*x+.1*z
