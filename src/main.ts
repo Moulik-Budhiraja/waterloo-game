@@ -10,6 +10,7 @@ import {plantViews} from './things/level-of-detail/plants.ts'
 import {shareSceneUniforms} from './scene-uniforms.ts'
 import {walkingShadow} from './walking-shadow.ts'
 import {classifiedsQA} from './things/classifieds-and-marketplace/registry.ts'
+import {mailQA} from './things/email-and-notices/registry.ts'
 import {labs as timetableLabs} from './things/grt-network-and-timetables/thing.ts'
 import {labs as grtLabs} from './things/grt-bus-fleet/thing.ts'
 import {checkoutCase} from './things/checkout-counters-and-tills/view.ts'
@@ -65,6 +66,7 @@ import {labs as behaviourLabs} from './things/animal-behaviour-framework/thing.t
 import {qaWorlds as perceptionWorlds} from './things/perception/thing.ts'
 import {parts as reachParts} from './things/reach-and-press/fit.ts'
 import {reaches,labs as reachLabs} from './things/reach-and-press/thing.ts'
+import {tables,labs as tableLabs} from './things/tabletop-minigames/thing.ts'
 import {chairBack} from './things/interaction-arbitration/geometry.ts'
 import {pointKey,choices,action as actionOffer,space} from './things/interaction-arbitration/live.ts'
 import {pickups,pickupQA} from './things/pick-up-and-hold/thing.ts'
@@ -1277,6 +1279,7 @@ async function start(){
     finishPose(avatar,p.elapsed)
     deskPose(avatar,life.seat?.point)
     reach?.after()
+    tables.get(life)?.draw()
     if(qa)pickupQA.get(city)?.focus()
     controls.arbitration?.present(chase.bearing,host.ready)
     if(snap||dirty||p.elapsed-lastDraw>1/30) {
@@ -1709,6 +1712,7 @@ async function start(){
     get homeDesksQA(){return deskLabs.get(life)},
     get officeFurnitureQA(){return officeLabs.get(avatar)},
     get furnitureQA(){return restLabs.get(life)},
+    get tabletopQA(){return tableLabs.get(life)?.attach({update,render})},
     get plumbingQA(){return plumbingLabs.get(life)},
     get softSeatingQA(){return seatingLabs.get(life)},
     get smartQA(){return smartCourts.get(city)},
@@ -1745,6 +1749,7 @@ async function start(){
     get gripQA(){return gripQA(city,render)},
     get meleeQA(){return city.melee?.qa},
     get classifiedsQA(){return classifiedsQA.get(city)},
+    get mailQA(){return mailQA.get(city)},
     get inventoryQA(){return inventoryQA(city,render)},
     get clockQA(){return clockQA(city)},
     get resultsQA(){return resultsProbes.get(city)},
