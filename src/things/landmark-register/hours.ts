@@ -1,7 +1,8 @@
 import type {GameClock} from '../game-clock/index.ts'
-import {day,iso,key,max,min} from '../game-clock/calendar.ts'
+import {day,iso,key,max,min,weekday} from '../game-clock/calendar.ts'
 
-export type Hours={week:[number,number][][],url:string,notice?:string,
+// Holiday hours replace the week on a statutory holiday. Yearly dates, as MM-DD, are always closed.
+export type Hours={week:[number,number][][],url:string,notice?:string,holiday?:[number,number][],yearly?:string[],
   season?:{weekday:number,first:string,last:string},exceptions:Record<string,[number,number][]>}
 export const owner='landmark-register'
 export function schedule(clock:GameClock,id:string,h:Hours,cleanup:(fn:()=>void)=>void){
@@ -21,6 +22,7 @@ export function schedule(clock:GameClock,id:string,h:Hours,cleanup:(fn:()=>void)
     cleanup(clock.registerSchedule(owner,local,{
       weekly:entries(h.week[d]),mask:h.week.map((_,i)=>days.includes(i)),
       predicate:s&&d===s.weekday?r=>r.date>=s.first&&r.date<=s.last:undefined,
+      holiday:h.holiday&&(d===0?entries(h.holiday):[]),
       replace:exceptions.map(([date,list])=>({date,entries:d===0?entries(list):[]}))
     }))
     keys.push(owner+'/'+local)
@@ -35,8 +37,11 @@ export function schedule(clock:GameClock,id:string,h:Hours,cleanup:(fn:()=>void)
   const active=(t:number)=>{
     if(lastTime===t&&lastRevision===clock.revision)return open
     const date=clock.at(t).date
-    open=h.exceptions[date]?.length!==0&&keys.some(k=>clock.active(k,t).some(e=>e.serviceDate===date||
-      !exceptions.some(([closed,list])=>!list.length&&closed>e.serviceDate&&closed<=date)))
+    // Holiday hours do not open a place on a weekday when it never opens.
+    const posted=(served:string)=>!!h.exceptions[served]||h.week[weekday(key(served))].length>0
+    open=h.exceptions[date]?.length!==0&&(!!h.exceptions[date]||!h.yearly?.includes(date.slice(5)))&&
+      keys.some(k=>clock.active(k,t).some(e=>posted(e.serviceDate)&&(e.serviceDate===date||
+        !exceptions.some(([closed,list])=>!list.length&&closed>e.serviceDate&&closed<=date))))
     lastTime=t;lastRevision=clock.revision
     return open
   }
