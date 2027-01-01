@@ -434,3 +434,32 @@ test('streamed fittings wait for the matching building, retry and attach to the 
   assert.equal(current.group.children.length,2)
   assert.ok(eit.group.getObjectByName('ControlFace'))
 })
+
+test('hiding the page saves once it has been played, and a spare untouched tab stays quiet',async t=>{
+  const old=['window','document','navigator'].map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)])
+  t.after(()=>{for(const [k,d] of old)if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k]})
+  const page=new EventTarget(),userActivation={hasBeenActive:false}
+  for(const [k,value] of Object.entries({window:new EventTarget(),document:page,navigator:{userActivation}}))
+    Object.defineProperty(globalThis,k,{configurable:true,value})
+  const show=hidden=>{page.hidden=hidden;page.dispatchEvent(new Event('visibilitychange'))}
+  let saves=0
+  const host=createHost([item('a',[],()=>({save(){saves++}}))],world)
+  const start=host.start()
+  show(true)
+  await start
+  show(false);show(true)
+  assert.equal(saves,0)
+  userActivation.hasBeenActive=true
+  show(false)
+  assert.equal(saves,0)
+  show(true)
+  assert.equal(saves,1)
+  const hide=persisted=>window.dispatchEvent(Object.assign(new Event('pagehide'),{persisted}))
+  hide(true);show(true)
+  assert.equal(saves,2)
+  window.dispatchEvent(Object.assign(new Event('pageshow'),{persisted:true}))
+  hide(false)
+  assert.equal(saves,3)
+  show(true)
+  assert.equal(saves,3)
+})
