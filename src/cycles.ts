@@ -178,12 +178,32 @@ export class Cycles {
   const control=secondary?'cycleExtra':'cycle'
   if(this.note&&this.note!==previous){
    const key=this.note.key
-   if(key==='cycle.status.accept'||key==='cycle.status.need'||key==='cycle.status.returned'||key==='cycle.status.returned-short'||key==='cycle.status.fuel-added')
+   if(key==='cycle.status.accept'||key==='cycle.status.need'||key==='cycle.status.returned'||key==='cycle.status.returned-short'||key==='cycle.status.debt-paid'||key==='cycle.status.fuel-added')
     this.feedback?.('cycles',control,'select')
    else if(key!=='cycle.status.off'&&key!=='cycle.status.recovered')this.feedback?.('cycles',control,'error')
   }else if(!leased&&this.resident.lease)this.feedback?.('cycles',control,'select')
   this.changed()
   this.save()
+ }
+ // The bike's own debt and the wallet's bill clear in one commit or not at all.
+ private settleDebt(){
+  const r=this.resident,debt=r.debt
+  if(!this.city.money&&r.cents<debt||!this.payRental({debt:0},money=>money.settleRental(debt),debt)){
+   this.note=ref('cycle.status.rental-debt',{debt});return
+  }
+  r.debt=0
+  this.note=ref('cycle.status.debt-paid',{debt})
+ }
+ // The wallet checkpoints city data before act() saves the live journey.
+ private payRental(change:Partial<Journey>,pay:(money:NonNullable<CityState['money']>)=>boolean,cents:number){
+  const r=this.resident
+  if(!this.city.money){r.cents=Math.max(0,r.cents-cents);return true}
+  const d=this.city.data as CityState['data']&{cycles?:Journey},previous=d.cycles,hadJourney='cycles' in d
+  d.cycles={...this.journey(),...change}
+  if(pay(this.city.money))return true
+  if(hadJourney)d.cycles=previous
+  else delete d.cycles
+  return false
  }
  perform(secondary:boolean){
   const i=this.near(),r=this.resident,g=r.inventory
@@ -231,7 +251,7 @@ export class Cycles {
   }
   if(!i&&!r.lease){
    if(secondary)return
-   if(r.debt){this.note=ref('cycle.status.rental-debt',{debt:r.debt});return}
+   if(r.debt){this.settleDebt();return}
    if(!this.available||r.cents<100||this.people().some(a=>Math.abs(a.y-this.p.y)<1.7&&Math.hypot(a.x-v.at.x,a.z-v.at.y)<.75)){this.note=fixed('cycle.status.rental');return}
    this.available=false;r.lease=true;r.started=this.p.elapsed;return
   }
@@ -245,16 +265,7 @@ export class Cycles {
     if(v.at.distanceTo(bay(0))>.25)return
     const due=100+35*Math.ceil((this.p.elapsed-r.started)/60)
     const remaining=Math.max(0,due-r.cents)
-    if(this.city.money){
-     // The wallet checkpoints city data before act() saves the live journey.
-     const d=this.city.data as CityState['data']&{cycles?:Journey},previous=d.cycles,hadJourney='cycles' in d
-     d.cycles={...this.journey(),lease:false,debt:remaining}
-     if(!this.city.money.rental(due)){
-      if(hadJourney)d.cycles=previous
-      else delete d.cycles
-      this.note=fixed('cycle.status.payment');return
-     }
-    }else r.cents=Math.max(0,r.cents-due)
+    if(!this.payRental({lease:false,debt:remaining},money=>money.rental(due),due)){this.note=fixed('cycle.status.payment');return}
     r.debt=remaining
     this.available=true;r.lease=this.helmet=false
     this.note=remaining?ref('cycle.status.returned-short',{paid:due-remaining,debt:remaining}):ref('cycle.status.returned',{amount:due})
