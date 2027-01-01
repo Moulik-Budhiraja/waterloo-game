@@ -224,4 +224,8 @@ export function pack(root,reverse=false){
   packNavigation(root)
   return {version,count:covered.size,bytes:names.reduce((n,k)=>n+inputs[k].length,0),unplaced:unplaced.length}
 }
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)console.log(pack(process.argv[2]??'public'))
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+  // No default: packing into public rewrites the building pages kept in git.
+  if(!process.argv[2])throw Error('Name the folder to pack into: node tools/things/world-streaming/pack.mjs FOLDER')
+  console.log(pack(process.argv[2]))
+}
