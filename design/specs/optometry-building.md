@@ -164,7 +164,7 @@ Empty equipment works alone. E on the chart steps one line. E on the lens head w
 
 ### Library
 
-Keep the entrance partition at u 2.822 and fit a pair of glazed leaves, each 0.70 m wide, into its 1.452 m opening centred near v 34.1. Outside library hours the leaves are locked from the corridor and always open from inside. Ten minutes before closing the ceiling lights dip to 60 percent once for 2 s. Nobody is ejected or locked in.
+Keep the entrance partition at u 2.822 and fit a pair of glazed leaves, each 0.70 m wide, into its 1.452 m opening centred at v 34.295. I closed that opening in the game's walkable map and it was the only way in. Outside library hours the leaves are locked from the corridor and always open from inside. Ten minutes before closing the ceiling lights dip to 60 percent once for 2 s. Nobody is ejected or locked in.
 
 Replace the solid block at (−13.092, 43.255), 4.402 by 13.588 m, with four rooms. Partitions at v 39.858, 43.255 and 46.652 make four bays of 3.397 m. Keep the present doors at v 38.101, 41.458, 44.815 and 48.172 and the numbers 2112 to 2115. Give each room a glazed front like 2109 to 2111, a table of 1.60 by 0.80 m, four chairs and a whiteboard. Together with 2109, 2110 and 2111 that makes the seven published rooms. Booking rules belong to library-services. Until it exists the rooms are free to enter.
 
@@ -360,7 +360,7 @@ Take the normal view from the player's camera. Take the wide view from a second 
 | C | 4 | 6.60, 5.60 | +3π/4 | (11.5, 2.7, 5.5) to (5.5, 1.2, 9.0) | - | - |
 | R | 4 | 3.20, 11.20 | +3π/4 | (8.9, 2.6, 13.6) to (−4.0, 1.0, 19.0) | not open yet | not open yet |
 | B | 4 | 1.35, 7.20 | 0 | (−0.2, 2.0, 10.5) to (1.35, 1.1, 6.2) | not open yet | not open yet |
-| E | 2 | 0.60, 34.10 | −π/2 | (−1.5, 2.7, 32.6) to (3.5, 1.3, 34.3) | - | - |
+| E | 2 | 0.60, 34.30 | −π/2 | (−1.5, 2.7, 32.6) to (3.5, 1.3, 34.3) | - | - |
 | K | 2 | −17.00, 42.00 | −π/2 | (−17.6, 2.8, 50.5) to (−15.3, 1.1, 43.2) | - | - |
 | S | 2 | 9.60, 37.30 | π | (5.5, 3.0, 36.9) to (10.7, 1.0, 41.9) | - | - |
 | M | 1 | −3.20, 48.30 | +π/2 | (1.9, 2.6, 50.5) to (−6.8, 1.1, 46.0) | - | - |
