@@ -20,7 +20,7 @@ fs.mkdirSync=(...args)=>{
  return mkdirSync(...args)
 }
 fs.writeFileSync=(path,data,opts)=>{
- if(path.startsWith(process.env.CLAIM_DIR+'/claim.json')&&
+ if(path.replaceAll('\\\\','/').startsWith(process.env.CLAIM_DIR.replaceAll('\\\\','/')+'/claim.json')&&
     fault===(JSON.parse(data).source?'final':'initial')){
   writeFileSync(path,data.slice(0,12),opts)
   fail()
