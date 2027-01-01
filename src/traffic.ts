@@ -17,7 +17,9 @@ export type Driver=Car&{
   stunned?:number,offset?:number,pass?:{car:Car,side:number},id:number,lane:Lane,s:number,forward:number,rx:number,rz:number,ratio:number,
   velocity:number,desired:number,limit:number,braking:boolean,brake:number,
   turn?:Turn,blinker:number,lastStop:number,wait:number,wheel:number,half:number,gap:number,
-  segment:number,priority:number,acceleration:number
+  segment:number,priority:number,acceleration:number,
+  // How far the lights have come up since it arrived on the loaded streets.
+  lamps?:number
 }
 const bodyRadius=[.337,.375,.323,.349],bodyHalf=[2.368,2.412,2.145,2.313]
 const colors=[0xf3f4f1,0x181b20,0x1d242e,0xc5c5c7,0x797e83,0x0c1420,0xa5a4a1,0xe9e3da,0x2f3539,0x8c151d,0x255180,0x13464b,0x616369,0xf9f9f7,0x090b10,0x550e11,0x995c43,0x3c4743,0xcebd9e,0x283f59,0x909695]
@@ -268,12 +270,12 @@ export class Traffic{
       this.arriving.push({d,lane,s})
       return
     }
-    this.spawn(lane,s)
+    this.spawn(lane,s).lamps=0
   }
   private enter(d:Driver,lane:Lane,s:number){
     const segment=lane.find(s)
     Object.assign(d,{lane,s,segment,velocity:lane.speeds[segment]*d.ratio,turn:this.choose(lane,s),
-      lastStop:-1,wait:0,offset:0,stunned:0,brake:0,braking:false,blinker:0})
+      lastStop:-1,wait:0,offset:0,stunned:0,brake:0,braking:false,blinker:0,lamps:0})
     lane.pose(d)
     this.residentSpawn?.(d)
     this.cars.push(d);this.cells.add(d,d.x,d.z,10)
@@ -522,6 +524,8 @@ export class Traffic{
     for(const d of this.cars){
       d.lane.ordered.push(d)
       this.cells.add(d,d.x,d.z,10)
+      // Lights show at any distance, so an arrival brings them up over 4 s.
+      if(d.lamps!==undefined&&d.lamps<1)d.lamps=Math.min(1,d.lamps+dt/4)
       this.destination(d,dt,time,rail)
       const guide=this.guidance.get(d)
       if(guide)d.limit=Math.min(d.limit,guide.before(time))

@@ -11,6 +11,7 @@ import {liveWorld} from '../src/things/physics-and-ragdoll/world.ts'
 import {select} from '../src/things/world-streaming/index.ts'
 import {Controller} from '../src/things/junction-control-and-signal-timing/index.ts'
 import {compile} from '../src/things/junction-control-and-signal-timing/plan.ts'
+import {Sockets} from '../src/things/night-light-rendering/vehicles.ts'
 import {road} from '../src/things/junction-control-and-signal-timing/adapters.ts'
 
 const dt=.061,quad=[70,60]
@@ -158,6 +159,27 @@ test('a car never arrives in sight, or right behind a queue',()=>{
   assert(!arrives(100))
   assert(!arrives(280,30))
   assert(arrives(280,60))
+})
+
+test('a car arrives with its lights off and brings them up over a few seconds',()=>{
+  const {traffic,p}=visit(),entrance=traffic.entrances[0]
+  const lights=d=>{const s=new Sockets();s.road(d,0,1,0);return Math.max(...s.rows.map(r=>r.dimmer))}
+  assert.equal(lights(traffic.cars[0]),1)
+  traffic.cars.length=0;traffic.cells.cells.clear()
+  const left=traffic.spawn(entrance.lane,0)
+  traffic.covered=new Set();traffic.refreshVehicles(p)
+  // First the driver who left, then a new one.
+  for(const returns of [true,false]){
+    traffic.cars.length=0;traffic.cells.cells.clear()
+    const step=()=>{traffic.advance(dt,p.elapsed+=dt,p,{closed:()=>false});traffic.observed(p.elapsed)}
+    traffic.entrances=[{...entrance,due:0}];step();traffic.entrances=[]
+    const [d]=traffic.cars,seen=[lights(d)]
+    assert.equal(d===left,returns)
+    while(seen.length<5/dt){step();seen.push(lights(d))}
+    assert(seen[0]<.02,'Lit '+seen[0]+' on arrival')
+    assert(seen.every((v,i)=>!i||v>=seen[i-1]&&v-seen[i-1]<.02))
+    assert.equal(seen.at(-1),1)
+  }
 })
 
 test('a car with a chassis drives on where the ground has not loaded, and gets it back where it has',()=>{
