@@ -10,7 +10,7 @@ import {loadCold} from './things/level-of-detail/cold.ts'
 import {Person} from './people.ts'
 import {Bounds,type Barrier,type Walker,type Physics} from './physics.ts'
 import {space} from './things/interaction-arbitration/live.ts'
-import {clear as clearReach} from './things/interaction-arbitration/geometry.ts'
+import {ivoWalk} from './household-walk.ts'
 import type {Chase} from './camera.ts'
 import type {Life} from './life.ts'
 import type {Traffic} from './traffic.ts'
@@ -277,7 +277,7 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
     const t=Math.max(0,Math.min(1,(-687-p.z)/54))
     return p.z>=-745&&p.z<=-684&&Math.abs(p.x-(458.44-30*t))<15
   }
-  const parcel=bookParcel(phys)
+  const parcel=bookParcel(phys),walk=ivoWalk(phys)
   let location=''
   function reserve(){
     const id=s.inventory.books
@@ -365,11 +365,6 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
   }
   let recovery:undefined|{point:Point,elapsed:number,lifting:boolean,heading:number}
   function arrive(lifting:boolean,dt:number){
-    if(lifting&&s.target>0){
-      if(!s.ground)return false
-      const {base,aim,terminal}=parcel.pickup(s.ground),y=floor(s.ivo.x,s.ivo.z)
-      if(Math.abs(y-base.y)>=.16||!clearReach(phys,{...s.ivo,y:y+1.374},aim,terminal))return false
-    }
     if(!recovery){
       const point=lifting?s.ground:spots(porch).find(q=>distance(p,q)>.82&&!phys.blocked(q.x,floor(q.x,q.z)+.1,q.z,.32,.35))
       if(!point)return false
@@ -384,6 +379,14 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
     }
     recovery=undefined
     return true
+  }
+  // Whether the player could watch something appear or vanish here.
+  function seen(q:Point){
+    if(distance(p,q)>60)return false
+    const y=floor(q.x,q.z),{camera}=chase,at=new T.Vector3(q.x,y+.5,q.z).project(camera)
+    if(Math.abs(at.x)>1.1||Math.abs(at.y)>1.1||at.z>1)return false
+    const {x,y:eye,z}=camera.position
+    return life.visible({x,y:eye-1.374,z},phys,q.x,y-.874,q.z)
   }
   function animate(actor:Person,m:{elapsed:number,heading:number,point:Point},lifting:boolean){
     const smooth=(x:number)=>T.MathUtils.smoothstep(x,0,1)
@@ -422,8 +425,12 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
     if(!manual&&!failed){
       clock(s,c)
       if(!motion&&free()&&s.phase==='carrying')carry(s,p,near(path[Math.min(6,s.next)],1.85))
-      moving=recover(s,
-        dt,!working(s,cast[0])&&!guard.away?.(cast[0].id),q=>phys.blocked(q.x,floor(q.x,q.z)+.15,q.z,.26,1.6)||traffic.visible.some(v=>distance(v,q)<3),lifting=>arrive(lifting,dt))
+      const off=!working(s,cast[0])&&!guard.away?.(cast[0].id)
+      let waiting=false
+      moving=recover(s,dt,off,
+        (q,leaving)=>walk.blocked(q,leaving&&s.ground?walk.parcelAt(s.ground):undefined)||traffic.visible.some(v=>distance(v,q)<3),
+        lifting=>{waiting=true;return arrive(lifting,dt)},walk)
+      if(off&&s.time>=1040&&walk.rescue(s,dt,moving,waiting,seen)){recovery=undefined;location=''}
       guard.resident?.()
       if(last!==s.revision||((moving||s.phase==='carrying')&&p.elapsed-lastSaved>.5))save()
     }
@@ -453,7 +460,7 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
       walkers.push({...q,y,a:heading,route:{speed:1.42,moving:+walking}})
     })
     const holder=s.inventory.books==='player'?avatar:s.inventory.books==='p0001'?actors[0]:undefined
-    books.visible=holder?holder.group.visible:distance(p,s.position)<60
+    books.visible=holder?holder.group.visible:distance(p,s.ground??s.position)<60
     if(recovery&&actors[0].group.visible)animate(actors[0],recovery,recovery.lifting)
     else if(motion)transfer(dt)
     else if(holder&&!guard.projectGrip?.(holder)){
@@ -468,7 +475,10 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
       loseGrip(x:number,z:number,yaw:number){
         if(s.phase!=='carrying')return
         motion=undefined;s.phase='agreed';s.inventory.books='p0003';s.handler=''
-        s.position=s.ground={x,z};s.groundYaw=yaw;s.revision++
+        // The box is held out in front. Against a wall, drop it on the player's side.
+        const spot=[0,.25,.5,.75,1].map(k=>({x:x+(p.x-x)*k,z:z+(p.z-z)*k}))
+          .find(q=>!phys.blocked(q.x,floor(q.x,q.z)+.1,q.z,.24,.35))??{x,z}
+        s.position=s.ground=spot;s.groundYaw=yaw;s.revision++
         location='';reserve()
       },
       get recovery(){return recovery},get busy(){return !!motion},onLester,town,s,actors,books,walkers,update,offer,offerText,act,save,get count(){return visible},get held(){return held(s)},
