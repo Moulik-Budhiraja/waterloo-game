@@ -2,7 +2,7 @@
 // gap, which is 10^10 comparisons here. These pools hold only the donors it would
 // pick, so the decision and its tier are unchanged.
 import {compare} from '../placement-data/records.mjs'
-import {residential,floors} from './classify.mjs'
+import {residential,storeysOf} from './classify.mjs'
 
 const axis=n=>Math.floor(n/500)
 const push=(map,k,v)=>{const list=map.get(k);if(list)list.push(v);else map.set(k,[v])}
@@ -10,7 +10,7 @@ const fields=['type','era','storeys','unitCount','businessUnits','roof','claddin
 // Counts only compare between buildings with similar floor areas. Without this a
 // tower gives a walk-up next door its 250 homes. Among recorded apartments the
 // estimate is within a quarter of the count for 72% instead of 47%.
-const stack=d=>d.area*(d.storeys??floors(d.eave,residential(d.type))??NaN)
+const stack=d=>d.area*(storeysOf(d)??NaN)
 export function similar(r,d){
   const [a,b]=[stack(r),stack(d)]
   return Math.max(a,b)<=1.25*Math.min(a,b)

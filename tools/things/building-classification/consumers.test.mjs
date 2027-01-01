@@ -1,12 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {surveyReads} from './live.mjs'
+import {readBuildings} from './survey.mjs'
 import {frequency,joins,locality} from './consumers.mjs'
 
-// One file, so that only one process at a time holds both cities.
-test('published placements and staged survey',async()=>{await surveyReads()})
+// One file and one read, so that only one process at a time holds both cities.
+const db=readBuildings('.')
+test('published placements and staged survey',async()=>{await surveyReads(undefined,db)})
 test('every source outline is accounted for and eight consumers read one revision',async()=>{
- const result=await joins()
+ const result=await joins(undefined,db)
  assert.equal(Object.keys(result.clients).length,9)
  assert.deepEqual(result.coverage,['surveyed','surveyed'])
  // Each register's own count, as its server reported it.

@@ -4,7 +4,7 @@
 //
 // Measured eaves / 3 m give the recorded storeys of 72% of 53,222 Kitchener
 // houses, and are within one storey for 99.9%.
-import {measure,era,classify,misread,floors,residential} from './classify.mjs'
+import {measure,era,classify,misread,storeysOf,floors,residential} from './classify.mjs'
 import {comparables} from './comparables.mjs'
 
 // The first download began at 2027-01-01T01:14Z.
@@ -42,11 +42,19 @@ const permitted={'Single Detached Dwelling':'detached','Detached House (1 or 2 U
   'Business and Personal Services (Group D)':'office','Commercial Office Building':'office','Office Building':'office','Hotel/Motel':'hotel',
   'Elementary School':'education','Post-Secondary Institution/College':'education',University:'education','Parking Garage':'parking',
   'Mercantile/Residential':'mixed','Multi-Use (Non-Res)/Residential':'mixed','Assembly/Residential':'mixed','Business and Personal Services/Residential':'mixed','Residential/Commercial':'mixed'}
+// Every name the permit register has had for a building of homes.
+const housing=s=>/Dwelling|House|Apartment|Terrace|(^|\/)Residential/.test(s)&&!/Septic/.test(s)
 const shapes={gabled:'gable',hipped:'hip',flat:'flat',pyramidal:'hip',skillion:'mono-pitch',gambrel:'gambrel',mansard:'mansard',round:'curved',half_hipped:'hip'}
 const materials=new Set(['brick','stone','concrete','wood','vinyl','metal','stucco','glass'])
 
+const extent=parts=>parts.reduce((s,g)=>s+g.reduce((n,r,i)=>n+(i?-1:1)*Math.abs(r.reduce((a,[x,y],j)=>j?a+r[j-1][0]*y-x*r[j-1][1]:a,0))/2e4,0),0)
 // The last flight over open ground, and the newest later one that measured enough of the roof.
-const cleared=e=>e.flights.filter(f=>f[1]>=9&&f[2]<15).at(-1)?.[0]??''
+// Ground across half of a larger outline is open too, as trees or a crane hide the rest.
+// Kitchener dates 184 buildings after such a flight and 2 before it.
+function cleared(e){
+  const large=extent(e.parts)>=90
+  return e.flights.filter(f=>f[1]>=9&&(f[2]<15||large&&f[5]<100)).at(-1)?.[0]??''
+}
 const flight=(e,since)=>e.flights.filter(f=>f[1]>=12&&f[2]>=60&&f[0]>since).at(-1)
 const lidar=date=>'lidar-'+date.slice(0,4)
 // The eave is read from the lowest tenth of the outline. Under 1.5 m that is open
@@ -76,7 +84,7 @@ export function describe(e,repeated=()=>false){
 function reading(e,repeated,since){
   const k=e.register,at=(source,reason,extra={})=>({source,date:taken,meaning:'snapshot',reason,...extra})
   const shape=measure(e.parts[0].map(r=>r.slice(0,-1).map(([x,y])=>[x/100,y/100])))
-  const size=e.parts.reduce((s,g)=>s+g.reduce((n,r,i)=>n+(i?-1:1)*Math.abs(r.reduce((a,[x,y],j)=>j?a+r[j-1][0]*y-x*r[j-1][1]:a,0))/2e4,0),0)
+  const size=extent(e.parts)
   const own=e.links.filter(l=>['same','offset'].includes(l[2])).map(l=>[l[0],l[5],l[6]]).concat(e.tags.map(t=>['osm/'+t[1],t[2],t[3]])).filter(t=>t[1]).sort(([a],[b])=>a<b?-1:1)
   const wide=e.links.filter(l=>l[2]==='coarse'&&l[5]).map(l=>[l[0],l[5],l[6]])
   const tag=(key,list=own)=>list.find(t=>t[1][key]!=null)
@@ -98,6 +106,12 @@ function reading(e,repeated,since){
   if(m&&eaveOf(m,r.area)>0){r.eave=eaveOf(m,r.area)/100;a.lidar={date:m[0],eave:r.eave,ridge:m[7]/100,pitch:m[9]==null?null:m[9]/100,...sunken(m,r.area)&&{from:'median height'}}}
   const guess=Math.max(1,Math.round((r.eave??5)/3)),flats=whole(Number(tag('building:flats')?.[1]['building:flats']))
 
+  // The heritage inventory can describe a building that is gone.
+  const done=p=>p[1]!=='Issued',clear=cleared(e),listed=e.heritage?.[0]?.match(/(\d{4})/)?.[1]
+  const razed=e.permits.some(p=>p[3]==='Demolition'&&done(p)&&!/Garage|Accessory|Portables|Deck/.test(p[2]))
+  const replaced=clear.slice(0,4)>listed||razed&&e.permits.some(p=>p[3]==='New'&&done(p)&&p[0]>listed&&(housing(p[2])||Object.hasOwn(permitted,p[2])))
+  const heritage=replaced?null:e.heritage
+
   if(k)register(k)
   else open()
   structure()
@@ -118,8 +132,8 @@ function reading(e,repeated,since){
   else if(fit)set('roof',fit,at(lidar(m[0]),'Lidar roof pitch',{date:m[0],meaning:'capture',extent:'main roof'}),'interpreted')
   const finish=tag('building:material')?.[1]['building:material']
   if(materials.has(finish))set('cladding',finish,at('osm','building:material tag'))
-  else if(e.heritage?.[3])set('cladding',e.heritage[3],at('waterloo-heritage','Wall material named in the heritage inventory'),'interpreted')
-  if(e.heritage?.[1]&&/^[A-Z][A-Za-z ]{3,40}$/.test(e.heritage[1]))set('style',slug(e.heritage[1]),at('waterloo-heritage','Style named in the heritage inventory'))
+  else if(heritage?.[3])set('cladding',heritage[3],at('waterloo-heritage','Wall material named in the heritage inventory'),'interpreted')
+  if(heritage?.[1]&&/^[A-Z][A-Za-z ]{3,40}$/.test(heritage[1]))set('style',slug(heritage[1]),at('waterloo-heritage','Style named in the heritage inventory'))
 
   a.uses=r.collective?['collective']:homes.has(r.type)||r.land==='residential'&&!r.type?['residential']:r.type==='mixed'?['residential','commercial']:r.type?[r.type]:[]
   a.collective=!!r.collective
@@ -161,7 +175,7 @@ function reading(e,repeated,since){
     // Two thirds of the sheds given a year after 2021 already stood in the May 2018
     // flight. On an outbuilding the year tells when it was first mapped.
     const outbuilding=['SHED','GARAGE'].includes(k?.sub)&&note!=='CONFIRMED'&&y
-    const solid=e.flights.filter(f=>f[1]>=9),clear=cleared(e)
+    const solid=e.flights.filter(f=>f[1]>=9)
     const stood=solid.find(f=>f[2]>=80&&f[0]>clear)?.[0],mapped=own.map(t=>t[2]).filter(d=>d>clear).sort()[0]
     const first=[stood,mapped,outbuilding&&y+'-12-31'].filter(d=>d&&d>clear).sort()[0],by=+first?.slice(0,4)
     if(y&&!outbuilding){
@@ -169,21 +183,27 @@ function reading(e,repeated,since){
       else if(note==null&&!(by<y))set('era',y,at('kitchener','Register year without a qualifier'),'interpreted')
       else r.estimate={year:y,reason:'Register year '+(note??'without a qualifier')}
     }
-    const tagYear=tag('start_date')?.[1].start_date?.match(/^(\d{4})/)?.[1],built=e.heritage?.[0]?.match(/(\d{4})/)?.[1]
-    if(!dated()&&built&&era(+built))set('era',+built,at('waterloo-heritage','Construction date in the heritage inventory'),/^\d{4}$/.test(e.heritage[0])?'observed':'interpreted')
+    const tagYear=tag('start_date')?.[1].start_date?.match(/^(\d{4})/)?.[1],built=heritage&&listed
+    if(!dated()&&built&&era(+built))set('era',+built,at('waterloo-heritage','Construction date in the heritage inventory'),/^\d{4}$/.test(heritage[0])?'observed':'interpreted')
     if(!dated()&&tagYear&&era(+tagYear))set('era',+tagYear,at('osm','start_date tag'))
     const names=new Set(Object.keys(permitted).filter(p=>permitted[p]===r.type||r.type==='apartment'&&permitted[p]==='mixed'))
-    const fresh=e.permits.filter(p=>p[3]==='New'&&p[1]!=='Issued'&&names.has(p[2])&&era(p[0])).map(p=>p[0]).sort()
-    if(!dated()&&fresh.length)set('era',fresh.at(-1),at('waterloo-permits','Completed new-building permit, by year of issue'),'interpreted')
+    const plans=e.permits.filter(p=>p[3]==='New'&&era(p[0])&&(names.has(p[2])||housing(p[2])))
+    // A pending permit dates only a building on ground that was open before.
+    const fresh=plans.filter(p=>(names.has(p[2])||residential(r.type))&&(done(p)||clear&&+clear.slice(0,4)<=p[0]&&by>=p[0])).sort((a,b)=>a[0]-b[0]).at(-1)
+    if(!dated()&&fresh)set('era',fresh[0],at('waterloo-permits',(done(fresh)?'Completed new-building permit':'New-building permit for ground that was open before')+', by year of issue'),'interpreted')
     if(dated())return
     // Open ground on one flight and a roof on a later survey bound the year.
-    const until=city==='Waterloo'&&numbers.length&&(homes.has(r.type)||!r.type)
+    // In census areas with at most one home in ten from before 2001, 5% of the detached
+    // houses have no permit. 38% of the rows and 40% of the apartments have none either,
+    // so there it only makes a later period less likely.
+    const unlisted=city==='Waterloo'&&numbers.length&&!plans.some(p=>!(by<p[0])),until=unlisted&&['detached','semi','duplex',undefined].includes(r.type)
+    if(unlisted&&!until&&residential(r.type))r.unlisted=.4
     if(clear){
       r.interval=[+clear.slice(0,4),by||+taken.slice(0,4)]
       r.bounds={absent:clear,present:first??taken}
     }else if(until&&!(by<1999)){
       r.interval=[0,1999]
-      r.bounds={present:'1999-12-31',reason:'No new-building permit at this address since the permit register begins in 2000'}
+      r.bounds={present:'1999-12-31',reason:plans.length?'Older than the only new-building permit at this address':'No new-building permit at this address since the permit register begins in 2000'}
     }else if(first&&!(r.estimate?.year<=by)){
       r.interval=[0,by]
       r.bounds={present:first}
@@ -279,7 +299,7 @@ export function city(rows,published){
   const repeated=shared(rows),inputs=rows.map(e=>describe(e,repeated))
   // Mixed use needs its own floor evidence, so it dates neighbours but never names them.
   const basis={},unnamed={type:{confidence:'inferred'}}
-  const roof=r=>misread(r,r.storeys??floors(r.eave,residential(r.type)))?undefined:r.roof
+  const roof=r=>misread(r,storeysOf(r))?undefined:r.roof
   const donors=[...published,...inputs.map(({r})=>({...r,era:era(r.year),roof:roof(r),basis:r.type==='mixed'?unnamed:basis}))]
   // A donor needs a known form, and that form must be observed or interpreted.
   const pools=comparables(donors.filter(d=>d.type)),examples=Object.fromEntries(published.map(d=>[d.id,d]))
@@ -290,6 +310,8 @@ export function city(rows,published){
     const light=['shed','garage','shelter','farm'].includes(r.type)||!r.type&&r.allowed?.includes('shed')
     r.analog={roof:{...pick(small?219960315:466403500),reason:small?'Compact house span':'Broad flat span like Blair House'},
       cladding:light?{...pick(158979447),reason:'Light frame outbuilding like the wood campus portable'}:{...pick(133952430),reason:'Regional masonry apartment envelope'}}
-    return {e:rows[i],r,attributes,result:classify(r,pools(r))}
+    const result=classify(r,pools(r))
+    if(r.propertyUnits)attributes.propertyUnits=r.propertyUnits
+    return {e:rows[i],r,attributes,result}
   })
 }

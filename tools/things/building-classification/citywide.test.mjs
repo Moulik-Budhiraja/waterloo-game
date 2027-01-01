@@ -207,6 +207,79 @@ test('a mapped number of flats counts after the register and before neighbours',
   assert.deepEqual([site.r.unitCount,site.attributes.propertyUnits,site.attributes.parts.length],[undefined,21,3])
   for(const bad of ['0','2.5','1A,1,2'])assert.equal(describe(tower({register:block,tags:flats(bad)})).r.unitCount,undefined)
 })
+const at=['10 ELM ST','',0],permit=(year,state,structure,homes=null,kind='New')=>[year,state,structure,kind,homes]
+test('a permit for a whole site does not fill one small outline',()=>{
+  const shop=(area,levels)=>{
+    const {attributes,result}=city([evidence({land:'commercial',civic:[at],permits:[permit(2014,'Complete','Mercantile/Residential',167)],parts:box(0,0,area*10,1000),
+      tags:[['osm','way/1',{building:'yes','building:material':'brick','roof:shape':'flat',...levels&&{'building:levels':levels}},'2020-01-01']]})],[])[0]()
+    return [result.type,result.storeys,result.unitCount,result.basis.unitCount.source,attributes.propertyUnits]
+  }
+  // 158 King St N: 167 homes on 225 m² and three storeys.
+  assert.deepEqual(shop(225,'3'),['mixed',3,3,'waterloo-outlines',167])
+  // A height that nobody recorded is settled first, and then the count has to fit it.
+  assert.deepEqual(shop(225),['mixed',2,3,'waterloo-outlines',167])
+  assert.deepEqual(shop(900,'20'),['mixed',20,167,'waterloo-permits',undefined])
+})
+test('any housing permit dates a home, and none is overlooked',()=>{
+  const home=(permits,e={})=>describe(evidence({civic:[at],permits,...e})).r,none=/^No new-building permit/
+  assert.deepEqual([home([]).interval,none.test(home([]).bounds.reason)],[[0,1999],true])
+  for(const name of ['Townhouse/Row House','Terrace Units','Semi-Detached House Infill (1 or 2 Units)','Residential','Group E/Multi-Unit Dwelling (10+ Units)'])
+    assert.equal(home([permit(2010,'Complete',name)]).year,2010,name)
+  for(const name of ['Residential Septic System','Garage/Carport','Accessory Structure'])assert.equal(home([permit(2010,'Complete',name)]).year,undefined,name)
+  const pending=home([permit(2025,'Issued','Single Detached Dwelling')])
+  assert.deepEqual([pending.year,pending.bounds],[undefined,undefined])
+  // It stands on ground that an earlier flight found open, so the permit is its own.
+  const open=[flight('2018-05-08',0),flight('2025-11-14',100)]
+  assert.equal(home([permit(2023,'Issued','Single Detached Dwelling')],{flights:open}).year,2023)
+  // An old roof on every flight keeps a pending permit for the house to come.
+  const old=[flight('2014-11-03',100),flight('2025-11-14',100)],kept=home([permit(2026,'Issued','Detached House Infill (1 or 2 Units)')],{flights:old})
+  assert.deepEqual([kept.year,kept.interval,none.test(kept.bounds.reason)],[undefined,[0,1999],false])
+  // Trees on a wooded lot look like a roof, so a completed permit still counts.
+  assert.equal(home([permit(2021,'Complete','Single Detached Dwelling')],{flights:old}).year,2021)
+  // The register lacks two in five new rows and apartments.
+  const tag=building=>home([],{tags:[['osm','way/1',{building},'2020-01-01']],flights:old})
+  assert.deepEqual(['semidetached_house','terrace','apartments'].map(t=>[tag(t).interval,tag(t).unlisted]),[[[0,1999],undefined],[[0,2014],.4],[[0,2014],.4]])
+  const look={type:'row',storeys:2,roof:'flat',cladding:'brick'},mode=(before,after,extra)=>classify({...tag('terrace'),...look,census:{area:'a',periods:[before,0,0,0,after,0,0,0]},...extra},{}).era
+  assert.deepEqual([mode(100,200),mode(100,300),mode(100,200,{unlisted:undefined})],['through-1960','2001-2005','2001-2005'])
+})
+test('an outline that is mostly ground was open, and a tower is never taken for prewar',()=>{
+  const ground=(covered,median,parts)=>{const f=flight('2018-05-08',covered);f[5]=median;return describe(evidence({flights:[f],...parts&&{parts}})).r.interval}
+  // 108 Garment St: 15% of the outline rises above the ground, and the median is 4 cm.
+  assert.deepEqual([ground(15,4),ground(40,4)].map(i=>i[0]),[2018,2018])
+  assert.equal(ground(40,300),undefined)
+  assert.equal(ground(40,4,box(0,0,500,500)),undefined)
+  const old={area:1,periods:[300,40,5,0,0,20,0,0]},donor=(id,era)=>({id,city:'Kitchener',anchor:[1,0],type:'office',era,year:1950,storeys:2,area:400,aspect:1,basis:{}})
+  const decide=(extra,donors=[])=>{
+    const {r}=describe(evidence({register:{sub:'APARTMENT'}}))
+    Object.assign(r,{census:old,analog:{roof:{id:'a',roof:'flat',reason:'-'},cladding:{id:'a',cladding:'brick',reason:'-'}}},extra)
+    return classify(r,{era:donors}).basis.era
+  }
+  assert.equal(decide({storeys:3}).decision,'through-1960')
+  const tall=decide({storeys:26})
+  assert.deepEqual([tall.decision,tall.alternatives],['1961-1980',[{value:'through-1960',rejected:'Six or more storeys without a date of its own'}]])
+  assert.equal(decide({eave:20}).decision,'1961-1980')
+  assert.equal(decide({type:'office',storeys:9},[donor('d1','through-1960'),donor('d2','2006-2010')]).decision,'2006-2010')
+  // A date of its own stands. So does a survey that leaves no other period.
+  assert.equal(decide({storeys:7,year:1929}).decision,'through-1960')
+  assert.equal(decide({storeys:9,estimate:{year:1955,reason:'Register year ESTIMATED SAP'}}).decision,'through-1960')
+  assert.equal(decide({storeys:9,interval:[0,1955]}).decision,'through-1960')
+  assert.equal(decide({storeys:9,interval:[0,1975]}).confidence,'inferred')
+})
+test('a heritage date does not outlive its building',()=>{
+  const listed=e=>describe(evidence({civic:[at],heritage:['Circa 1877','Gothic Revival',null,'brick'],...e})).r,was=r=>[r.year,r.style,r.cladding]
+  assert.deepEqual(was(listed()),[1877,'gothic-revival','brick'])
+  // 181 King St S: a tower on ground that was open in 2018.
+  assert.deepEqual(was(listed({flights:[flight('2018-05-08',0),flight('2025-11-14',100)]})),[undefined,undefined,undefined])
+  const razed=permit(2010,'Complete','Single Detached Dwelling',null,'Demolition'),built=permit(2011,'Complete','Multi-Unit Dwelling',41)
+  assert.deepEqual(was(listed({permits:[razed,built]})),[2011,undefined,undefined])
+  for(const permits of [[razed],[built],[permit(2010,'Complete','Garage/Carport',null,'Demolition'),built]])assert.equal(listed({permits}).year,1877)
+})
+test('a shed without a record has one storey, whatever its tree measures',()=>{
+  const storeys=(sub,extra)=>{const [f]=city([{...evidence({register:{sub,...extra},flights:[flight('2018-05-08',100)].map(f=>{f[8]=1100;return f}),tags:[['self','way/1',{'building:material':'wood'},'2025-01-01']]})}],[]);return f().result.basis.storeys}
+  assert.deepEqual(['SHED','GARAGE','SHELTER'].map(s=>storeys(s).decision),[1,1,1])
+  assert.equal(storeys('GARAGE',{storeys:2}).decision,2)
+  assert.equal(storeys('SINGLE/SEMI/DUPLEX').decision,4)
+})
 test('a source is dated by its last edit, never by the download',()=>{
   const city=['City','https://example.org/licence','Credit'],layer={url:'https://example.org/0',count:1,pages:[],edited:Date.UTC(2026,11,8)}
   assert.deepEqual([layerSource(layer,city).date,layerSource(layer,city).meaning],['2026-12-08','edit'])

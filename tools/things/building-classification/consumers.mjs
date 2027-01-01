@@ -38,11 +38,15 @@ function connect(version){
  return {...buildings(world,ctrl.signal),world,signal:ctrl.signal,version,stop(){ctrl.abort();world.stop()}}
 }
 const stage=(api,k)=>api.provider.stage({version:api.version,key:k},api.signal,{onCleanup(){}})
-export function project(r,client){
+// Every client reads the same five values, so view() writes those once.
+const common=r=>[r.id,[r.geometry.type,r.geometry.coordinates],r.support,r.city,r.aliases]
+function own(r,client){
  const a=r.attributes
- for(const k of clients[client])assert(Object.hasOwn(a,k)&&a[k]!==undefined,client+' has to guess '+k+' of '+r.id)
- return [r.id,[r.geometry.type,r.geometry.coordinates],r.support,r.city,r.aliases,...[...clients[client],...optional[client]??[]].map(k=>a[k]??null)]
+ for(const k of clients[client])if(a[k]===undefined)assert.fail(client+' has to guess '+k+' of '+r.id)
+ return [...clients[client],...optional[client]??[]].map(k=>a[k]??null)
 }
+export const project=(r,client)=>[...common(r),...own(r,client)]
+const view=r=>[common(r),...Object.keys(clients).map(c=>own(r,c))].map(v=>JSON.stringify(v))
 
 // Census 2021: dwellings by structure (characteristics 41 to 49) and by period
 // of construction (1426 to 1434). The first value of each list is its own total.
@@ -157,6 +161,10 @@ export function complete(db){
    }
   }
   assert(!held.has(r.id.split('/').at(-1)),'published plan '+r.id)
+  if(a.legacy==null){
+   assert(a.basis.unitCount.source!=='waterloo-permits'||a.area*a.storeys/a.unitCount>=45,'homes of a whole site on '+r.id)
+   assert(a.storeys<6||a.era!==bands[0]||a.basis.era.confidence!=='inferred'||a.basis.era.reason.startsWith('Register'),'prewar tower '+r.id)
+  }
   const counted=a.parts.filter(p=>p.units!=null)
   if(counted.length){parts+=counted.length;assert.equal(counted.reduce((n,p)=>n+p.units,0),a.unitCount,'homes on the parts of '+r.id)}
   if((r.geometry.type==='Polygon'?[r.geometry.coordinates]:r.geometry.coordinates).some(p=>p.length>1))holes++
@@ -167,18 +175,10 @@ export function complete(db){
 }
 
 const digest=()=>Object.fromEntries(['shared',...Object.keys(clients)].map(c=>[c,createHash('sha256')]))
-// Hash a record as every client sees it. The first five values are common to all.
-function see(sums,r){
- for(const c of Object.keys(clients)){
-  const view=project(r,c)
-  if(c==='building-shell-generator')sums.shared.update(JSON.stringify(view.slice(0,5)))
-  sums[c].update(JSON.stringify(view.slice(5)))
- }
-}
 const close=sums=>Object.fromEntries(Object.entries(sums).map(([c,h])=>[c,h.digest('hex')]))
-export async function joins(out){
+export async function joins(out,db=readBuildings('.')){
  const manifest=read('manifest.json'),version=read('pages/0_0.json').payload.version
- const db=readBuildings('.'),rows=db.rows(),original=global.fetch,api=connect(version)
+ const rows=db.rows(),original=global.fetch,api=connect(version)
  assert.equal(db.revision,manifest.revision)
  const populations=Object.fromEntries(Object.keys(census).map(city=>[city,frequency(rows.filter(r=>r.city===city||city==='Kitchener'&&r.city==='both'),city)]))
  assert.equal(Object.values(populations).reduce((n,c)=>n+c.footprints,0),rows.length)
@@ -198,13 +198,18 @@ export async function joins(out){
   }
  }
  assert.deepEqual([...memberships.keys()].sort(),manifest.cells.map(key).sort())
- const offline=digest()
- for(const r of rows)see(offline,r)
+ // What the offline reader gives every client for every building.
+ const offline=digest(),sums=Object.values(offline),wanted=new Map()
+ for(const r of rows){
+  const texts=view(r)
+  texts.forEach((t,i)=>sums[i].update(t))
+  wanted.set(r.id,hash(texts.join('\n')))
+ }
  const expected=close(offline)
  global.fetch=fetchLocal
  try{
   for(const order of [manifest.cells,manifest.cells.toReversed()]){
-   const seen=new Map(),left=new Map(reads)
+   const left=new Map(reads)
    for(const c of order){
     const batch=await stage(api,key(c)),list=batch.snapshot()
     try{
@@ -212,16 +217,14 @@ export async function joins(out){
      assert.deepEqual(list.map(r=>r.id),memberships.get(key(c)))
      for(const r of list){
       // A record split across cells is the same in each of them.
-      if(!seen.has(r.id))seen.set(r.id,hash(JSON.stringify(Object.keys(clients).map(k=>project(r,k)))))
-      else if(reads.get(r.id)>1)assert.equal(hash(JSON.stringify(Object.keys(clients).map(k=>project(r,k)))),seen.get(r.id))
+      assert.equal(hash(view(r).join('\n')),wanted.get(r.id),r.id)
       left.set(r.id,left.get(r.id)-1)
      }
     }finally{batch.dispose()}
     for(const id of memberships.get(key(c)))assert.equal(api.refs(id),0)
    }
-   assert([...left.values()].every(n=>n===0))
-   // Every client gets what the offline reader gives, for every building.
-   for(const r of rows)assert.equal(seen.get(r.id),hash(JSON.stringify(Object.keys(clients).map(k=>project(r,k)))),r.id)
+   // Every building arrived from every one of its cells.
+   assert(left.size===rows.length&&[...left.values()].every(n=>n===0))
   }
  }finally{api.stop();global.fetch=original}
  const result={revision:db.revision,coverage:db.coverage.map(c=>c.state),active:rows.length,cells:manifest.cells.length,...shape,...ledger,clients:expected}

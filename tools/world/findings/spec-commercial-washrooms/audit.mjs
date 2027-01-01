@@ -36,9 +36,9 @@ function draw(key){
   return n%100
 }
 const rooms=[]
-for(const {attributes:a,id} of hosts){
-  assert.equal(a.businessUnits,1)
-  const bank=a.area>=500
+// Each business unit has its own room and an equal share of the floor.
+for(const {attributes:a,id:host} of hosts)for(let unit=0;unit<a.businessUnits;unit++){
+  const id=host+(unit?'/unit-'+unit:''),bank=a.area/a.businessUnits>=500
   const guest=visitors.has(a.legacy)||a.type==='hotel'||(a.type==='retail'&&bank)
   rooms.push({id,bank,guest})
   if(bank&&guest)rooms.push({id:id+'/staff',bank:false,guest:false})

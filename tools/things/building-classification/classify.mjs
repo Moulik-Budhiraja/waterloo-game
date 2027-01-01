@@ -17,6 +17,10 @@ function rounded(n){
  return v
 }
 export const floors=(h,home)=>Number.isFinite(h)&&h>0?rounded(h/(home?3:4)):undefined
+// A laser measures the tree over a small roof. One storey is right for 99% of 10,699
+// recorded sheds and 69% of 5,339 garages, and the measured eave for 82% and 65%.
+const outbuilding=t=>['shed','garage','shelter'].includes(t)
+export const storeysOf=r=>r.storeys??(outbuilding(r.type)?1:floors(r.eave,residential(r.type)))
 export const bays=cm=>Number.isSafeInteger(cm)&&cm>0?rounded(cm/770):undefined
 export const suites=m=>m===0?0:Number.isFinite(m)&&m>0?rounded(m/90):undefined
 export function dominant(faces){
@@ -133,34 +137,46 @@ export function classify(r,observations){
  }
  const home=residential(r.type),business=r.business??['office','retail','mixed','hotel','industrial'].includes(r.type)
  const [absent,present]=r.interval??[0,2026]
- r.periods=bands.filter((_,i)=>ends[i]>absent&&(ends[i-1]??0)<present)
- assert(r.periods.length)
+ const possible=bands.filter((_,i)=>ends[i]>absent&&(ends[i-1]??0)<present)
+ assert(possible.length)
+ // Kitchener's register dates 59 buildings of six or more storeys, and only a hospital
+ // is from before 1961. It takes a date of its own to put a tower there.
+ const tall=storeysOf(r)>=tower&&possible.length>1&&possible[0]===bands[0]
+ r.periods=tall?possible.slice(1):possible
  const periodIds=r.periods.map(p=>bands.indexOf(p))
  if(era(r.year)){
   direct('era',era(r.year))
   basis.era.originalYear=r.year
   if(r.priorEra)basis.era.alternatives.push(r.priorEra)
  }
- else if(r.interval&&r.periods.length===1)set('era',r.periods[0],'Dated presence interval',{confidence:'interpreted'})
+ else if(r.interval&&possible.length===1)set('era',possible[0],'Dated presence interval',{confidence:'interpreted'})
  // A register's own estimate stays an estimate. It never dates a neighbour.
- else if(r.periods.includes(era(r.estimate?.year)))set('era',era(r.estimate.year),r.estimate.reason,r.estimate.year>present?{}:{originalYear:r.estimate.year})
+ else if(possible.includes(era(r.estimate?.year)))set('era',era(r.estimate.year),r.estimate.reason,r.estimate.year>present?{}:{originalYear:r.estimate.year})
  // The commonest period of the census area beats dated neighbours, which are mostly
  // recent. Of 11,758 assessed Kitchener homes it is right for 67% and they for 42%.
- else if(home&&Math.max(...periodIds.map(i=>r.census?.periods[i]??0))>0){
-  const i=ranked(periodIds,r.census.periods)
-  set('era',bands[i],'Census 2021 dissemination area modal construction period',{area:r.census.area,frequency:r.census.periods[i]})
- }else if(!borrow('era')){
-  set('era',home?bands[ranked(periodIds,census[r.city][1])]:r.periods[0],home?homeSource+' modal construction period':'Earliest compatible period')
+ else{
+  if(home&&Math.max(...periodIds.map(i=>r.census?.periods[i]??0))>0){
+   const i=ranked(periodIds,r.census.periods.map((n,i)=>ends[i]>2000?n*(r.unlisted??1):n))
+   set('era',bands[i],'Census 2021 dissemination area modal construction period',{area:r.census.area,frequency:r.census.periods[i],...r.unlisted&&{unlisted:r.unlisted}})
+  }else if(!borrow('era'))
+   set('era',home?bands[ranked(periodIds,census[r.city][1])]:r.periods[0],home?homeSource+' modal construction period':'Earliest compatible period')
+  if(tall)basis.era.alternatives.push({value:bands[0],rejected:'Six or more storeys without a date of its own'})
  }
  if(r.year!=null&&!era(r.year))basis.era.alternatives.push({year:r.year,rejected:'Invalid original year'})
  if(r.estimate&&basis.era.originalYear!==r.estimate.year)basis.era.alternatives.push({year:r.estimate.year,rejected:r.estimate.reason+'. '+(r.year?'A recorded year replaces it':'Dated surveys exclude it')})
  if(r.interval)Object.assign(basis.era,{interval:r.interval},r.bounds&&{bounds:r.bounds})
  if(r.storeys!=null){assert(count(r.storeys));direct('storeys',r.storeys)}
  else if(r.noFloor)set('storeys',0,'No above-grade floor')
+ else if(outbuilding(r.type))set('storeys',1,'Usual height of a recorded outbuilding')
  else if(floors(r.eave,home))set('storeys',floors(r.eave,home),'Measured eave in metres',{eave:r.eave})
- else if(!borrow('storeys'))set('storeys',['shed','garage','shelter'].includes(r.type)?1:2,'Enclosure fallback')
+ else if(!borrow('storeys'))set('storeys',2,'Enclosure fallback')
  const area=r.levels?allocation(r.levels):r.area*r.storeys
  if(r.type==='mixed')assert(r.levels)
+ // Six permits leave 4 to 23 m² a home, so they count a whole site. The next leaves 61.
+ if(r.proof?.unitCount?.source==='waterloo-permits'&&r.area*r.storeys/r.unitCount<45){
+  r.propertyUnits=r.unitCount
+  delete r.unitCount
+ }
  const supplied=r.unitCount
  if(supplied!=null&&!count(supplied))throw Error('Invalid dwelling count')
  if(r.businessUnits!=null&&!count(r.businessUnits))throw Error('Invalid business count')

@@ -186,7 +186,7 @@ function recover(paths,live){
     // A writer from before the split journalled names alone.
     const {file,digest}=typeof entry==='string'?{file:entry,digest:entry.slice(-69,-5)}:entry
     if(file==='manifest.json'||keep.has(file))continue
-    const isAudit=/^([a-f0-9]{2}_|history_)?[a-f0-9]{64}\.json$/.test(file)
+    const isAudit=/^([a-f0-9]{2}_)?[a-f0-9]{64}\.json$/.test(file)
     check(isAudit||/^-?\d+_-?\d+_[a-f0-9]{64}\.json$/.test(file),'invalid recovery file')
     const dest=safe(isAudit?audit:p,file)
     if(fs.existsSync(dest)&&hash(fs.readFileSync(dest))===digest)fs.unlinkSync(dest)
@@ -224,7 +224,7 @@ export function readFamily(owner,family,{root=process.cwd(),audit=false}={}){
   check(m,'missing manifest')
   const full=audit?m.audit.whole():undefined,records=[]
   const convert=p=>typeof p[0]==='number'?p.map(x=>x/100):p.map(convert)
-  for(const p of full?[full]:m.audit.each())for(const r of p.records)if(audit||r.status==='active')records.push(r)
+  for(const list of full?[full.records]:m.audit.lists())for(const r of list)if(audit||r.status==='active')records.push(r)
   const rows=records.sort((a,b)=>compare(a.id,b.id)).map(r=>({...r,
     anchor:convert(r.anchor),geometry:{...r.geometry,coordinates:convert(r.geometry.coordinates)},
     source:m.audit.sources[r.positionSource]}))

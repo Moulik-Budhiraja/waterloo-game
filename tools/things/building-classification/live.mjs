@@ -15,8 +15,8 @@ const owner='building-classification',layer=owner+'/footprints'
 const file=(root,url)=>fs.readFileSync(join(root,'public',url))
 const load=(root,key)=>JSON.parse(fs.readFileSync(join(root,base,'pages',key+'.json'))).payload
 const fields=['type','era','style','storeys','roof','cladding','unitCount']
-export async function surveyReads(){
- const db=readBuildings('.'),seen=new Set()
+export async function surveyReads(_,db=readBuildings('.')){
+ const seen=new Set()
  assert.equal(db.rows().length,157183)
  for(const row of db.rows()){
   const a=row.attributes
