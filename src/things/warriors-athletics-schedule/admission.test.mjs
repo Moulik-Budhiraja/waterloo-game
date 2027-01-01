@@ -389,6 +389,15 @@ test('a subscriber hears about a change only after places have settled',()=>{
  assert.equal(s.session(court).confirmed,0)
  s.stop()
 })
+test('a cancelled booking gives its places back before subscribers hear',()=>{
+ const {s,ask}=world(local(tuesday,660)),held=[]
+ s.bind('routes',{route:()=>30})
+ assert.equal(s.reserve(ask(ids[0],court)).status,'accepted')
+ s.subscribe({},c=>{if(c.cause==='revision')held.push(s.status().holds)})
+ assert.equal(s.amend({receipt:'flood',provider:'pac',expected:0,instant:local(tuesday,660),id:court,cancel:'flood'}).status,'accepted')
+ assert.deepEqual([held,s.released().map(r=>r.reason)],[[0],['flood']])
+ s.stop()
+})
 test('a storm empties the field before the weather change is announced',()=>{
  const t=local('2026-10-06',1030),clock=createClock(t),seen=[]
  let storm=false
