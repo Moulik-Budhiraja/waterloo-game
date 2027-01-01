@@ -34,6 +34,10 @@ function adapter({bank,bodies}:Live,p:Pose,s:Socket){
     leaf.width=bank.assembly.options.width
     leaf.bankWidth=leaf.width*(legacy.sibling?2:1)
     leaf.depth=.075
+    // The pull is 0.95 m up and the push bar 0.86 m, less on a low door.
+    // Upright, a straight arm meets the pull only from 0.5 m or nearer and
+    // the bar from nowhere.
+    leaf.bends=[0,.1,.2,.3,.4,.5,.6]
   }
   leaf.hardware=()=>({reach:0,height:leaf.grip(1).y-bank.frame.y,span:.05,radius:0,stand:Math.abs(s.center[2]),horizontal:true})
   leaf.grip=(_side,q=leaf.q)=>point(bank.frame,m,q,s.center)
@@ -65,11 +69,10 @@ function reachContext(ctx:Context,leaf:Leaf,socket:Socket):Context{
     }
     const end=new Vector3(...to.position),start=new Vector3(...from.position)
     const gap=end.distanceTo(leaf.grip(side))
-    // The palm touches the projecting shop pull before its centre reaches
-    // the socket. Keep the full sweep against everything except that grip.
-    if(socket.part==='pull'&&shape.kind==='sphere'&&shape.radius>=.01&&gap>.004&&gap<=shape.radius+.004)
-      return service.sweep(shape,from,to,{...filter,test:(body,part)=>
-        !(body===leaf.handle&&part==='pull/grip')&&(!filter?.test||filter.test(body,part))})
+    // The palm closes on a projecting shop pull or push bar before its centre
+    // reaches the socket. Keep the sweep against everything except that grip.
+    const test=filter?.test
+    filter={...filter,test:(body,part)=>!(body===leaf.handle&&part===socket.part+'/grip')&&(!test||test(body,part))}
     if(shape.kind!=='sphere'||shape.radius<.01||gap>.004)
       return service.sweep(shape,from,to,filter)
     const length=start.distanceTo(end),t=length>.16?1-.16/length:0

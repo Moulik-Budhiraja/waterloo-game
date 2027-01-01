@@ -106,11 +106,11 @@ async function shop(width,extra=()=>{},x=width<1.5?width/2-.35:0,height=2.3,hand
   return {...f,p,pose,leaves,reach,tap,walls}
 }
 
-async function storefrontPull(blocked,run){
-  const width=1.09
+async function storefrontPull(blocked,run,{height=2.284,inside=false,beside=.19,from=.436,stride}={}){
+  const width=1.09,side=inside?-1:1
   const f=await shop(width,walls=>{
     if(blocked)walls.line([-.51,.65],[-.39,.65],.02,.1,.8)
-  },width/2-.125-.19,2.284,true)
+  },inside?beside:width/2-.125-beside,height,true)
   const {world,item,panel,layout,solver,ctx,p}=f
   item.near=true
   const [cut]=storefrontCuts(layout,item,panel,{source:'test',confidence:'fixture',floor:'ground',ready:true,route:'door'})
@@ -128,22 +128,30 @@ async function storefrontPull(blocked,run){
   bank.changed=()=>cut.legacy.setFraction(leaf.q)
   bank.occupants=()=>[{id:'player',x:p.x,y:p.y,z:p.z,r:.30,h:1.74}]
   try{
-    p.z=.436;f.pose()
-    const grip=bank.read(key).sockets.find(s=>s.id==='grip-out')
+    p.z=side*from
+    if(inside)p.heading=Math.PI
+    if(stride)Object.assign(p,{speed:1.93,moving:1})
+    for(let i=stride?14:1;i--;p.elapsed+=1/60){
+      if(stride)p.phase=Math.PI*2*(stride-i*1.93/60/1.62)
+      f.pose()
+    }
+    p.speed=p.moving=0
+    const grip=bank.read(key).sockets.find(s=>s.id===(inside?'grip-in':'grip-out'))
     const camera=new PerspectiveCamera(60,1,.01,10)
     ctx.camera=camera
-    camera.position.set(p.x,1.5,2.1)
+    camera.position.set(p.x,1.5,side*2.1)
     camera.lookAt(...grip.center);camera.updateMatrixWorld()
     const resolver=world.resolver
-    const {interact}=resolver.present({feet:p,lens:camera.position,layer:'exterior',yaw:0,
+    const {interact}=resolver.present({feet:p,lens:camera.position,layer:'exterior',yaw:p.heading,
       ray:camera.getWorldDirection(new Vector3()),matrix:new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).toArray(),
       fov:camera.fov,width:800,height:800,clear:(a,b)=>clear(ctx.physics,a,b)})
-    assert.equal(interact?.label,'Pull')
+    assert.equal(interact?.label,inside?'Push':'Pull',(inside?'Inside ':'Outside ')+from+' m from a '+height+' m door')
     for(const down of [true,false])resolver.input({slot:'interact',control:'e',device:'keyboard',down})
     run({p,ctx,bank,leaf,events,width,panel,step:seconds=>{
       p.elapsed+=seconds
       solver.advance(seconds);f.pose();input.step(seconds)
-      assert(bank.aperture(key,bank.occupants()[0]),'Swing crossed the player')
+      // A push may start with the student already against the bar.
+      assert(inside||bank.aperture(key,bank.occupants()[0]),'Swing crossed the player')
     }})
   }finally{input.dispose();stop();lease.release();bodies.dispose();bank.dispose();f.close()}
 }
@@ -182,6 +190,17 @@ for(const fps of [30,60,120])for(const cause of ['sidestep','lost footing'])
     })
   })
 
+test('a student at a furnished shop door opens it from either side with the first tap',async()=>{
+  // Shop doors are 2.14 to 2.30 m high and their hardware scales with them.
+  // Inside, 0.33 m is right up against the push bar. Seen mid-stride, the
+  // shoulder is lower than when the hand arrives.
+  for(const height of [2.143,2.284])for(const inside of [false,true])
+    for(const [from,stride] of [[inside?.33:.36],[.45],[.60],[.50,.25],[.70,.25]])
+      await storefrontPull(false,({leaf,events,step})=>{
+        for(let i=0;i<66;i++)step(1/60)
+        assert.equal(leaf.q,1,(inside?'Push':'Pull')+' from '+from+' m on a '+height+' m door'+(stride?' mid-stride: ':': ')+events.join(' '))
+      },{height,inside,from,stride})
+})
 test('a narrow shop door offers its pull beside the wall, a wall across the handle still blocks it',async()=>{
   for(const width of [.94,1.09]){
     const f=await shop(width)
