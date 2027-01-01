@@ -9,7 +9,9 @@ export type Copy={title:string,description:string,price:number}
 export type Source=Copy&{id:string,subject:string,author:string,city:'Waterloo'|'Kitchener',area:string,kind:Kind,
   revision:number,active:boolean,inferred:boolean,until:number,facts:Facts,storage?:string,children?:string[],committed?:boolean}
 export type Post=Copy&{id:string,source:string,version:number,revision:number,author:string,created:number,close:number,state:string,
-  buyers?:{next:number,tried:string[]}}
+  buyers?:{next:number,tried:string[]},
+  // A resident's ad from the daily round. No command placed it, so it keeps its own closing time.
+  daily?:true,closed?:number}
 export type Bid={price:number,until:number,state:'open'|'countered'|'declined'|'expired'|'accepted'|'unavailable'}
 type Note={from:string,text:string,at:number,delivered:number,answer:number,intent:string,bid?:Bid}
 export type Chat={id:string,post:string,buyer:string,lines:Note[],buyerRead:number,authorRead:number}
@@ -24,9 +26,11 @@ export type Command={actor:string,producer:string,event:string,serial:number,at:
   op:typeof ops[number],copy?:Copy,text?:string,intent?:string,through?:number,price?:number,to?:Custody}
 const ops=['publish','edit','withdraw','resolve','send','read','offer','counter','accept','decline','cancel','exchange','move'] as const
 type Receipt={command:Command,id:string}
-export type State={sources:Source[],posts:Post[],chats:Chat[],receipts:Receipt[],drafts:{key:string,value:string}[],sequence:number,deals?:Deal[]}
+export type State={sources:Source[],posts:Post[],chats:Chat[],receipts:Receipt[],drafts:{key:string,value:string}[],sequence:number,deals?:Deal[],
+  // When the next round is, and the last ad number given out once old ads have been cleared away.
+  round?:number,issued?:number}
 export const empty=():State=>({sources:[],posts:[],chats:[],receipts:[],drafts:[],sequence:0})
-export const minute=60000,day=1440*minute,patience=120*minute,wait=20*minute
+export const minute=60000,day=1440*minute,patience=120*minute,wait=20*minute,cooldown=7*day
 export const good=(k:Kind)=>k==='book'||k==='bike'||k==='furniture'
 export const lifetime=(s:Source)=>day*(s.kind==='pet'?30:['sublet','roommate'].includes(s.kind)?14:7)
 export function deadline(s:Source,t:number){
@@ -73,6 +77,9 @@ export function canonical(x:unknown):string{
 }
 export const source=(d:State,id:string)=>d.sources.find(s=>s.id===id)!
 export const post=(d:State,id:string)=>d.posts.find(p=>p.id===id)!
+const number=(p:Post)=>Number(p.id.slice(1))
+const issued=(d:State)=>d.issued??d.posts.length
+const listed=(p:Post)=>p.state==='open'||p.state==='reserved'
 export function chat(d:State,id:string,a:string){
   return d.chats.find(c=>c.id===id&&(c.buyer===a||post(d,c.post).author===a))
 }
@@ -84,20 +91,21 @@ export const standing=(c:Chat)=>c.lines.find(l=>l.bid?.state==='open')
 // What a resident takes for an ad asking this much, and bids for it first.
 export const least=(ask:number)=>Math.ceil(4*ask/5)
 const offered=(price:number)=>'Offer: $'+price
+export const stocked=(source:string)=>source.startsWith('classifieds/')
 export type Filters={city?:string,kind?:string,max?:number,search?:string}
 export type Cursor={anchor:number,time:number,id:string}
 const fold=(v:string)=>v.normalize('NFC').toUpperCase().toLowerCase().normalize('NFC')
 export function project(d:State,p:Post,a:string){
   const {kind,area,city,facts}=source(d,p.source)
-  const {author,source:_,buyers,...row}=p
+  const {author,source:_,buyers,daily,closed,...row}=p
   return {...row,kind,area,city,facts,own:a===author,basis:kind==='pet'?'':kind==='roommate'||kind==='sublet'?'/month':kind==='job'?' total':'',
     actions:p.state!=='open'?[]:a===author?['edit',good(kind)?'withdraw':'resolve']:good(kind)?['send','offer']:['send']}
 }
 export function query(d:State,a:string,f:Filters={},cursor?:Cursor){
-  const anchor=cursor?.anchor??d.posts.length,terms=fold(f.search??'').split(/\s+/)
-  const rows=d.posts.slice(0,anchor).filter(p=>{
+  const anchor=cursor?.anchor??issued(d),terms=fold(f.search??'').split(/\s+/)
+  const rows=d.posts.filter(p=>{
     const s=source(d,p.source)
-    return p.state==='open'&&(!cursor||p.created<cursor.time||p.created===cursor.time&&p.id>cursor.id)&&
+    return number(p)<=anchor&&p.state==='open'&&(!cursor||p.created<cursor.time||p.created===cursor.time&&p.id>cursor.id)&&
       (!f.city||s.city===f.city)&&(!f.kind||s.kind===f.kind)&&(f.max===undefined||p.price>0&&p.price<=f.max)&&
       terms.every(term=>fold(p.title+' '+p.description).includes(term))
   }).sort((x,y)=>y.created-x.created||(x.id<y.id?-1:1))
@@ -129,13 +137,18 @@ export function accepts(raw:unknown):raw is State{
     const unique=(xs:string[])=>xs.length===new Set(xs).size
     if(!nat(d.sequence)||!unique(d.sources.map(s=>s.id))||!d.sources.every(validSource)||
       !unique(d.drafts.map(r=>r.key))||!d.drafts.every(r=>clean(r.key)&&typeof r.value==='string'&&r.value.length<=4096))return false
-    for(const [i,p] of d.posts.entries()){
-      const s=source(d,p.source),b=p.buyers
-      if(p.id!=='L'+(i+1)||p.author!==s.author||!validCopy(p,s.kind)||!nat(p.created)||!nat(p.close)||p.close<=p.created||
+    if(d.round!==undefined&&!nat(d.round)||d.issued!==undefined&&!nat(d.issued))return false
+    let last=0
+    for(const p of d.posts){
+      const s=source(d,p.source),b=p.buyers,n=number(p)
+      // Numbers only skip where old ads have been cleared away.
+      if(!nat(n)||p.id!=='L'+n||n<=last||n>issued(d)||p.author!==s.author||!validCopy(p,s.kind)||!nat(p.created)||!nat(p.close)||p.close<=p.created||
         p.close>p.created+lifetime(s)||!nat(p.revision)||p.revision<1||!nat(p.version)||!p.version||p.version>s.revision||
+        (p.daily?p.author==='player'||listed(p)!==(p.closed===undefined)||p.closed!==undefined&&!nat(p.closed):p.daily!==undefined||p.closed!==undefined)||
         b&&(!nat(b.next)||!unique(b.tried)||!b.tried.every(a=>clean(a)))||
         !['open','withdrawn','resolved','reserved','sold',...closed].includes(p.state))return false
-      if(p.state==='open'||p.state==='reserved'){
+      last=n
+      if(listed(p)){
         if(active.has(s.subject)||!s.active||p.version!==s.revision)return false
         active.add(s.subject)
       }
@@ -162,6 +175,7 @@ export function accepts(raw:unknown):raw is State{
     const revisions=new Map(d.posts.map(p=>[p.id,[] as number[]]))
     for(const x of deals)revisions.get(d.chats.find(c=>c.id===x.chat)!.post)!.push(x.revision,...x.ended?[x.ended]:[])
     const booked=new Set(d.posts.filter(p=>revisions.get(p.id)!.length).map(p=>p.id))
+    for(const p of d.posts)if(p.daily){latest.set(p.id,1);revisions.get(p.id)!.push(1)}
     for(const {command:q,id} of d.receipts){
       if(owners.has(q.producer)&&owners.get(q.producer)!==q.actor)return false
       owners.set(q.producer,q.actor)
@@ -212,8 +226,10 @@ export type Trade={meet:(s:Source,seller:string,buyer:string,t:number)=>Meeting,
   warm?:(a:string,t:number)=>void,
   // When the ledger took this deal's payment, if it did.
   paid:(x:Deal)=>number|'conflict'|undefined}
+// Who places the next ad of a kind. `free` tells whether a resident may use a source today.
+export type Round={on:()=>boolean,next:(kind:Kind,t:number,free:(author:string,source:string)=>boolean)=>Source|undefined}
 export type Gates={usable:(s:Source,t:number)=>boolean,available:(a:string,b:string)=>boolean,online:(a:string)=>boolean,
-  free:(a:string,t:number)=>boolean,working:(t:number)=>number,trade?:Trade}
+  free:(a:string,t:number)=>boolean,working:(t:number)=>number,trade?:Trade,round?:Round}
 export type Change={type:'listingChanged'|'messageDelivered'|'leadCreated'|'dealChanged'|'sold',id:string,instant:number,reason:string,sequence:number,revision:number}
 // The ad an event is about. Deals and threads both belong to one.
 export function about(d:State,id:string){
@@ -225,6 +241,7 @@ export function reduce(d:State,g:Gates,events:Change[]){
   const {trade}=g
   function close(p:Post,reason:string,t:number){
     p.state=reason
+    if(p.daily)p.closed=t
     emit('listingChanged',p.id,t,reason,++p.revision)
     for(const c of d.chats)if(c.post===p.id)lapse(c,'unavailable',t)
   }
@@ -303,6 +320,7 @@ export function reduce(d:State,g:Gates,events:Change[]){
     x.state=state;x.closed=t;delete x.intent;delete x.moved
     p.state=state==='sold'?'sold':state==='disputed'?'unavailable':'open'
     if(state==='sold')source(d,p.source).active=false
+    if(p.daily&&p.state!=='open')p.closed=t
     x.ended=++p.revision
     emit('listingChanged',p.id,t,p.state==='open'?'reopened':p.state,p.revision)
     emit('dealChanged',x.id,t,state,p.revision)
@@ -327,6 +345,42 @@ export function reduce(d:State,g:Gates,events:Change[]){
     if(selling?!bids.length:bids.length<2&&limit>(bids.at(-1)??0))return propose(c,a,limit,t,'automatic')
     lapse(c,'declined',t)
     append(c,a,selling?'Sorry, that’s too low for me.':'Sorry, that’s more than I can pay.',t,'automatic')
+  }
+  // Each morning a resident takes every place that stands empty. Mornings are
+  // worked through one at a time, so a long skip ends where playing it would.
+  function restock(t:number){
+    const {round}=g
+    if(!round?.on()||!trade){delete d.round;return}
+    if(d.round!==undefined&&d.round>t)return
+    clear(t)
+    const ads=()=>d.posts.filter(p=>listed(p)&&p.author!=='player'&&stocked(p.source))
+    for(const kind of kinds){
+      if(ads().some(p=>source(d,p.source).kind===kind))continue
+      const s=round.next(kind,t,(a,id)=>!ads().some(p=>p.author===a)&&!d.posts.some(p=>p.source===id&&(p.closed??p.close)+cooldown>t))
+      if(!s)continue
+      const prior=source(d,s.id)
+      s.revision=(prior?.revision??0)+1
+      if(!g.usable(s,t))continue
+      if(prior)d.sources[d.sources.indexOf(prior)]=s
+      else d.sources.push(s)
+      const {title,description,price}=s,p=add({title,description,price,author:s.author,version:s.revision,revision:1,created:t,close:deadline(s,t),state:'open',source:s.id,daily:true})
+      emit('listingChanged',p.id,t,'publish',1)
+    }
+    d.round=trade.morning(t)
+  }
+  // An ad from an earlier round that nobody wrote to is gone for good once its source has rested.
+  function clear(t:number){
+    const old=new Set(d.posts.filter(p=>p.closed!==undefined&&p.closed+cooldown<=t&&!d.chats.some(c=>c.post===p.id)))
+    if(!old.size)return
+    d.issued=issued(d)
+    d.posts=d.posts.filter(p=>!old.has(p))
+    for(const {source:id} of old)if(!d.posts.some(p=>p.source===id))d.sources=d.sources.filter(s=>s.id!==id)
+  }
+  function add(fields:Omit<Post,'id'>){
+    const n=issued(d)+1,p={id:'L'+n,...fields}
+    if(d.issued!==undefined)d.issued=n
+    d.posts.push(p)
+    return p
   }
   function advance(t:number){
     // Paid receipts come first, then lost goods and closing times, then decisions.
@@ -372,6 +426,7 @@ export function reduce(d:State,g:Gates,events:Change[]){
       b.next=limit<1?trade.morning(t):0
       if(a&&limit>=1)propose(thread(p,a),a,Math.min(least(p.price),limit),t,'automatic')
     }
+    restock(t)
   }
   function bargain(q:Command){
     const {actor:a,op,target,at:t,expected,price}=q
@@ -457,10 +512,9 @@ export function reduce(d:State,g:Gates,events:Change[]){
     if(!validCopy(fields,s.kind)||!good(s.kind)&&fields.price!==s.price)throw Error('Check title, description and price')
     const copy={title:clean(fields.title,60),description:clean(fields.description,400,true),price:fields.price}
     if(op==='publish'){
-      if(d.posts.some(x=>['open','reserved'].includes(x.state)&&source(d,x.source).subject===s.subject))throw Error('Already listed')
-      p={...copy,author:a,id:'L'+(d.posts.length+1),version:s.revision,revision:1,created:t,close:deadline(s,t),state:'open',source:s.id,
-        ...(trade&&a==='player'&&good(s.kind)?{buyers:{next:g.working(t+5*minute),tried:[]}}:{})}
-      d.posts.push(p)
+      if(d.posts.some(x=>listed(x)&&source(d,x.source).subject===s.subject))throw Error('Already listed')
+      p=add({...copy,author:a,version:s.revision,revision:1,created:t,close:deadline(s,t),state:'open',source:s.id,
+        ...(trade&&a==='player'&&good(s.kind)?{buyers:{next:g.working(t+5*minute),tried:[]}}:{})})
     }else{
       Object.assign(p,copy,{revision:p.revision+1})
       // Nobody is held to a price agreed for different terms.
@@ -472,7 +526,7 @@ export function reduce(d:State,g:Gates,events:Change[]){
   return {apply,advance}
 }
 export function due(d:State){
-  let t=Infinity
+  let t=d.round??Infinity
   for(const p of d.posts)if(p.state==='open')t=Math.min(t,p.close,p.buyers?.next||Infinity)
   for(const c of d.chats)for(const l of c.lines){
     if(l.answer)t=Math.min(t,l.answer)

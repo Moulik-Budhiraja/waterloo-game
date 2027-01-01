@@ -28,7 +28,10 @@ export function market(initial:State|undefined,network:PhoneNetwork,g:Gates,now:
     try{
       for(const e of events){
         log(e)
-        const s=source(data,about(data,e.id).source)
+        // A long skip can open, close and clear away an ad in one go.
+        const ad=about(data,e.id)
+        if(!ad)continue
+        const s=source(data,ad.source)
         try{
           if(e.reason==='resolved')providers.get(s.id)?.resolve?.()
           if(e.type==='leadCreated')providers.get(s.id)?.lead?.(e.id+'-'+e.revision)
