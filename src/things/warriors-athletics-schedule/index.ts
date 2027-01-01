@@ -4,17 +4,25 @@ import type {Calendar} from '../events-calendar/index.ts'
 import {edition} from '../events-calendar/catalogue.ts'
 import type {SportsRules} from '../sports-rules/index.ts'
 import type {Timetable} from '../uw-course-timetable/index.ts'
-import {amenities,closedPool,home,keys,local,minute,order,outdoor,owner,resolveGames,resources,site,slot,type Slot} from './edition.ts'
+import {amenities,closedPool,home,keys,local,minute,order,outdoor,owner,resolveGames,resources,site,slot,turf,type Slot} from './edition.ts'
 import {allocate,install,recreation} from './recreation.ts'
+import {complete,published,term as posted} from './published.ts'
+import {retrieved,source as portal} from './listing.ts'
 import {draw} from './league.ts'
+import {rulesets} from '../sports-rules/rulesets.ts'
+import {seed,type Residents} from '../resident-model/index.ts'
+import {accepts as attendance,createAdmissions,type Attendance,type Command,type Session} from './admission.ts'
+import {createConsumers,type Adapter,type Sheet} from './consumers.ts'
 
 export const version='2026-12-19'
-type Environment={storm?:boolean,snow?:boolean,ends?:Record<string,number>,peaks?:Record<string,number>,extra?:Slot[]}
+type Environment={storm?:boolean,snow?:boolean,ends?:Record<string,number>,peaks?:Record<string,number>,extra?:Slot[],inferred?:boolean}
 type Ready={ready:boolean,usable?:number,reason?:string,measured?:number,seats?:number[],playable?:boolean}
 type Edit={receipt:string,provider:string,expected:number,instant:number,id:string,booking?:Slot,ready?:Ready,cancel?:string,finish?:number,complete?:boolean}
-type Saved={edition:string,revision:number,edits:Edit[],cursor:number}
-type Inputs={events?:Calendar,sports?:SportsRules,classes?:Timetable,rooms?:Record<string,string>,weather?:()=>Environment,checkpoint?:()=>void,saved?:Saved}
-const validGround=(g:string)=>keys.includes(g)||amenities.includes(g)||g==='cif-pair'
+type Saved={edition:string,revision:number,edits:Edit[],cursor:number,attendance?:Attendance}
+type Inputs={events?:Calendar,sports?:SportsRules,classes?:Timetable,rooms?:Record<string,string>,weather?:()=>Environment,checkpoint?:()=>void,saved?:Saved,listed?:boolean,
+ people?:Residents,fallback?:(actor:string,site:string)=>boolean,located?:(actor:string,site:string)=>boolean|undefined,durable?:()=>boolean}
+// Older worlds kept the simulator at CIF. The facility calendar lists it in PAC.
+const validGround=(g:string)=>keys.includes(g)||amenities.includes(g)||g==='cif-pair'||g==='cif-golf'
 const count=(n:number)=>Number.isSafeInteger(n)&&n>=0
 function valid(e:Edit){
  if(typeof e?.id!=='string'||!e.id||typeof e.receipt!=='string'||typeof e.provider!=='string'||!e.receipt||!e.provider||!count(e.expected)||!count(e.instant)||e.instant<min||e.instant>max||
@@ -31,7 +39,8 @@ export function accepts(value:unknown){
  try{
   const s=value as Saved
   return s.edition===version&&count(s.cursor)&&Array.isArray(s.edits)&&s.edits.length===s.revision&&
-   s.edits.every((e,i)=>valid(e)&&e.expected===i)&&new Set(s.edits.map(e=>e.receipt)).size===s.revision
+   s.edits.every((e,i)=>valid(e)&&e.expected===i)&&new Set(s.edits.map(e=>e.receipt)).size===s.revision&&
+   (s.attendance===undefined||attendance(s.attendance))
  }catch{return false}
 }
 export function crowd(peak:number,minutes:number,limits:number[]){
@@ -42,11 +51,12 @@ export function crowd(peak:number,minutes:number,limits:number[]){
 export function createSchedule(clock:GameClock,input:Inputs={}){
  if(input.saved&&!accepts(input.saved))throw Error('Invalid athletics edition')
  const {events,sports,classes}=input
- let state:Saved=structuredClone(input.saved??{edition:version,revision:0,edits:[],cursor:clock.now().instant})
+ const {attendance:kept,...base}=input.saved??{edition:version,revision:0,edits:[],cursor:clock.now().instant}
+ let state:Omit<Saved,'attendance'>=structuredClone(base)
  const cleanup=[install(clock)],years=new Map<number,Slot[]>(),terms=new Map<string,ReturnType<typeof draw>>()
  const daily=new Map<string,ReturnType<typeof allocate>>()
  let stopped=false,weather=input.weather?.()??{}
- function invalidate(){years.clear();terms.clear();daily.clear();cached=undefined;edgeDate=''}
+ function invalidate(){building.clear();years.clear();terms.clear();daily.clear();cached=undefined;edgeDate=''}
  function season(year:number){
   return freeze([...ledger(year),...ledger(year+1)].filter(r=>r.season===String(year)).sort(order))
  }
@@ -63,7 +73,7 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
   return rows
  }
  function plan(date:string,env:Environment={}){
-  const test=!!(env.ends||env.extra)
+  const test=!!(env.ends||env.extra||env.inferred),listed=!!input.listed&&!env.inferred
   if(!test&&daily.has(date))return daily.get(date)!
   const [day]=clock.calendar('uw',date,date),{year,term}=day
   const start=local(date,0),end=local(date,1440)
@@ -83,7 +93,8 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
   resolveGames(rows,{...ends,...env.ends})
   const k=year+'/'+term+'/'+edits.length
   if(!terms.has(k)||test){
-   const league=draw(clock,year,term!,rows.filter(r=>!r.reason&&r.kind!=='drop-in'&&r.kind!=='practice'),sports)
+   const league=draw(clock,year,term!,rows.filter(r=>!r.reason&&r.kind!=='drop-in'&&r.kind!=='practice'),sports,
+    listed?posted(...(term==='winter'?[year+'-01-01',year+'-04-30']:term==='spring'?[year+'-05-01',year+'-08-31']:[year+'-09-01',year+'-12-31']) as [string,string]):[])
    if(!test)terms.set(k,league)
    rows.push(...league.rows)
   }else rows.push(...terms.get(k)!.rows)
@@ -99,8 +110,9 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
    if(g==='pac-main')bound=true
    for(const b of list)active.push(slot(b.allocation+'/'+g,date,g,'teaching','academic',b.start,b.end,0,'uw-course-timetable'))
   }
-  if(!bound&&day.phase==='exams')active.push(slot(date+'/exam',date,'pac-main','exam','academic',start,end,0))
-  for(const r of recreation(clock,date)){
+  // Dated exam bookings replace the whole-day assumption.
+  if(!bound&&day.phase==='exams'&&!(listed&&(complete('pac-main',date)||published(date).some(r=>r.ground==='pac-main'&&r.kind==='academic'))))active.push(slot(date+'/exam',date,'pac-main','exam','academic',start,end,0))
+  for(const r of recreation(clock,date,listed)){
    const override=overrides.get(r.id)
    if(override&&r.kind!=='closure'){active.push({...r,reason:override.cancel??'replaced'});continue}
    const published=supplied.filter(b=>b.date===date&&b.resources.some(g=>r.resources.includes(g)))
@@ -116,7 +128,7 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
   if(overnight.length){
    const through=Math.max(...overnight.map(r=>r.end))
    const following=iso(day.dayKey+1)
-   adjacent.push(...recreation(clock,following).filter(r=>r.start<through&&r.kind==='closure'),
+   adjacent.push(...recreation(clock,following,listed).filter(r=>r.start<through&&r.kind==='closure'),
     ...rows.filter(r=>r.start>=end&&r.start<through))
   }
   const resolved=allocate([...active,...adjacent])
@@ -147,16 +159,20 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
   const suspended=outdoor(g)&&(env.storm||binding?.playable===false||!binding&&env.snow)
   const reason=r.reason??(r.kind==='closure'||r.kind==='academic'||r.kind==='service'?r.sport:
     suspended?env.storm?'storm':'unplayable':binding&&!binding.ready?binding.reason??'changeover':null)
+  const tally=admissions.tally(r)
   const active=t>=r.start&&t<r.end,open=active&&!r.restriction&&!reason&&r.kind!=='external'&&r.kind!=='gathering'
   const m=clock.at(t).minuteOfDay
   const target=r.kind==='drop-in'?Math.min(capacity,binding?.measured??Math.floor(capacity*(m<720?.5:m<960?.75:1))):capacity
   const setup=r.setup??r.start-15*minute
   return freeze({...r,owner,site:site(g),season:r.season??r.date.slice(0,4),revision:state.revision,sourceRevision:r.revision,
-   zone:'America/Toronto',retrieved:r.fixtureId?version:r.estimated?null:'2026-12-26',
+   zone:'America/Toronto',retrieved:r.fixtureId?version:r.estimated?null:[portal,turf].includes(r.source)?retrieved:'2026-12-26',
    inferred:{time:r.estimated,finish:!r.finish,capacity:true,ground:r.venue==='Waterloo'||r.estimated,peak:r.attendance===undefined},
    setup,doors,kickoff,release:Math.max(r.release??finish,finish),lastEntry:finish,eligibleOnly:!!r.restriction&&active&&!reason,open,reason,
    status:suspended?'suspended':t>=finish?'released':t<setup?'reserved':t<r.start?'setting up':reason?'closed':'ready',
-   binding:binding?'attached':'unbound',capacity,target,confirmed:0,present:0,departing:0,remaining:open?capacity:0,fans})
+   binding:binding?'attached':'unbound',capacity,target,withdrawn:!!r.reason,
+   confirmed:tally.held+tally.seats,present:active?tally.present:0,departing:active?0:tally.present,
+   remaining:open?Math.max(0,capacity-tally.present-tally.held):0,
+   fans:{...fans,present:t<finish?tally.fans:0,departing:t<finish?0:tally.fans}})
  }
  function queryAt(t:number,env:Environment={}){
   integer(t)
@@ -166,15 +182,16 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
   return freeze({edition:version,revision:state.revision,instant:t,sessions})
  }
  type Snapshot=ReturnType<typeof queryAt>
- let cached:Snapshot|undefined
- function snapshot(t=clock.now().instant){
+ let cached:Snapshot|undefined,last:Snapshot|undefined
+ function snapshot(t=clock.now().instant):Snapshot{
+  if(stopped&&last)return last
   if(cached?.instant!==t)cached=queryAt(t,weather)
   return cached
  }
  function session(id:string,t=clock.now().instant){
   const match=(r:Pick<Slot,'id'|'aliases'>)=>r.id===id||r.aliases?.includes(id)
   const found=snapshot(t).sessions.find(match)
-  if(found)return found
+  if(found||stopped)return found??null
   const row=nearby(t,weather).find(match)??plan(clock.at(t).date).rejected.find(match)
   return row?describe(row,t,weather):null
  }
@@ -201,22 +218,92 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
   }
   return [...flow.values()].filter(r=>r.players||r.fans)
  }
+ // A later date comes from the ID itself, or from the fixture or league round it names.
+ function distant(id:string,t:number){
+  const match=(r:Slot)=>r.id===id||r.aliases?.includes(id)
+  const dated=/^\d{4}-\d\d-\d\d(?=\/)/.exec(id)?.[0],{year}=clock.at(t)
+  const date=dated??[year,year+1].flatMap(y=>ledger(y)).find(match)?.date??[...terms.values()].flatMap(l=>l.rows).find(match)?.date
+  if(!date)return null
+  const {accepted,rejected}=plan(date),row=accepted.find(match)??rejected.find(match)
+  return row?describe(row,t,weather):null
+ }
+ const find=(id:string,t:number)=>session(id,t)??distant(id,t)
+ const building=new Map<string,boolean>()
+ // A home game lets people in half an hour before it starts.
+ const entry=(r:Slot)=>r.kind==='drop-in'?r.start:r.kind==='varsity'?Math.max(r.start,r.actual??r.start)-30*minute:Infinity
+ // When members can next get into a building, looking two weeks ahead.
+ function opens(name:string,after:number){
+  for(let i=0;i<15;i++){
+   const d=clock.at(after).dayKey+i
+   if(d>key('9999-12-31'))break
+   const rows=plan(iso(d)).accepted.filter(r=>!r.restriction&&site(r.ground)===name&&entry(r)>after&&entry(r)<Infinity)
+   const at=Math.min(...rows.map(entry))
+   if(rows.length)return {at,estimated:rows.every(r=>r.estimated||entry(r)>at)}
+  }
+  return null
+ }
+ const admissions=createAdmissions({people:input.people,fallback:input.fallback,located:input.located,saved:kept,
+  classes:classes&&((id,from,until)=>classes.itinerary(id,from,until)),event:id=>events?.get(id),
+  permission:()=>consumers.hook('credential'),route:()=>consumers.hook('route'),
+  revision:()=>state.revision,minuteOfDay:t=>clock.at(t).minuteOfDay,
+  term:t=>{const d=clock.at(t);return d.year+'-'+clock.calendar('uw',d.date,d.date)[0].term},
+  find(id,t){
+   const s=find(id,t)
+   return s&&{...s,roster:s.roster??sheets(s)} as Session
+  },
+  now:()=>clock.now().instant,
+  // Members' hours are the hours when something in the building is open to them.
+  open(s,t){
+   const k=s+'/'+Math.floor(t/minute)
+   if(!building.has(k)){
+    if(building.size>64)building.clear()
+    building.set(k,nearby(t,{}).some(r=>site(r.ground)===s&&entry(r)<=t&&r.end>t))
+   }
+   return building.get(k)!
+  },
+  changed(t,receipt){cached=undefined;edgeDate='';input.checkpoint?.();publish('admission',t,receipt)}
+ })
+ const consumers=createConsumers<Change>(()=>admissions.state.cues,c=>{admissions.state.cues.push(c);input.checkpoint?.()},
+  t=>{const d=clock.at(t);return d.date+' '+[d.minuteOfDay/60,d.minuteOfDay%60].map(n=>String(Math.floor(n)).padStart(2,'0')).join(':')})
+ // A league team keeps its first drawn members. Someone who cannot play leaves a gap for the roster owner.
+ function sheets(r:Session|ReturnType<typeof describe>):string[][]|undefined{
+  if(r.kind!=='league'||!r.division)return
+  const live=sports?.match(r.aliases?.[0]??r.id)?.snapshot()
+  if(live)return [live.line.a,live.line.b].map(l=>[...l.active,...l.bench])
+  const size=rulesets.find(x=>x.id===r.rules)?.players[1]??12,given=consumers.hook('roster')
+  const rows=(['a','b'] as const).map(squad=>{
+   const sheet:Sheet={season:r.season!,sport:r.sport,squad,match:r.id},sent=given?.(sheet)
+   return sent?[...sent]:admissions.state.rosters[r.division+'/'+squad]
+  })
+  if(rows.every(Boolean))return rows as string[][]
+  const ids=[...new Set(consumers.hook('members')?.(r.sport,r.division)??[])].filter(id=>{
+   const p=input.people?.get(id)
+   return p&&p.death===undefined&&(p.age??0)>=18&&!rows.some(ids=>ids?.includes(id))
+  })
+  if(!ids.length)return
+  const rank=new Map(ids.map(id=>[id,seed(JSON.stringify([r.season,r.sport,id]))]))
+  ids.sort((a,b)=>rank.get(a)!-rank.get(b)!||(a<b?-1:1))
+  return rows.map((row,i)=>row??(admissions.state.rosters[r.division+'/'+'ab'[i]]=ids.splice(0,size)))
+ }
  const listeners=new Set<(change:Change)=>void>()
  let previous:Snapshot|null=null
  function publish(cause:string,instant:number,receipt:string){
-  if(!listeners.size)return
+  if(!listeners.size&&!consumers.size())return
   const next=snapshot(instant),change=freeze({previous,next,cause,instant,receipt,flow:differences(previous,next)})
   previous=next
   for(const fn of [...listeners])try{fn(change)}catch(error){console.error(owner,error)}
+  consumers.send(change)
  }
  function subscribe(filter:{site?:string},fn:(c:Change)=>void){
   const notify=(c:Change)=>{if(!filter.site||[c.previous,c.next].some(s=>s?.sessions.some(r=>r.site===filter.site)))fn(c)}
+  if(stopped)return ()=>{}
   if(!previous)previous=snapshot()
   listeners.add(notify)
   return ()=>{listeners.delete(notify)}
  }
  function amend(edit:Edit){
-  const result=(status:string,reason?:string)=>({status,revision:state.revision,reason})
+  const result=(status:string,reason?:string)=>({status,revision:state.revision,reason,
+   remaining:stopped||!edit?.id||edit.ready?null:session(edit.id)?.remaining??null})
   if(stopped)return result('unavailable')
   if(edit?.booking)edit={...edit,booking:{...edit.booking,resources:resources(edit.booking.ground)}}
   const prior=state.edits.find(e=>e.receipt===edit.receipt)
@@ -233,14 +320,23 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
   state={...state,revision:state.revision+1,edits:[...state.edits,structuredClone(edit)]}
   invalidate()
   try{snapshot()}catch{state=before;invalidate();return result('refused','invalid edition')}
-  input.checkpoint?.();publish('revision',clock.now().instant,edit.receipt)
+  follow(clock.now().instant);input.checkpoint?.();publish('revision',clock.now().instant,edit.receipt)
   return result('accepted')
+ }
+ // Holds, departures and announcements follow each committed change, never a preview.
+ // They settle before anyone is told, so a subscriber never reads places that are about to go.
+ function follow(t:number,arriving=false){
+  admissions.settle(t)
+  const today=plan(clock.at(t).date)
+  consumers.announce([...nearby(t,weather),...today.rejected].filter(r=>r.kind==='varsity').map(r=>describe(r,t,weather)),t,arriving)
+  cached=undefined
  }
  function update(){
   const next=input.weather?.()??{}
   if(stopped)return
+  admissions.reconcile(clock.now().instant)
   if(next.storm!==weather.storm||next.snow!==weather.snow){
-   weather=next;cached=undefined;publish('weather',clock.now().instant,'weather/'+clock.now().instant)
+   weather=next;cached=undefined;follow(clock.now().instant);publish('weather',clock.now().instant,'weather/'+clock.now().instant)
   }
  }
  let edges:number[]=[],edgeDate=''
@@ -254,6 +350,8 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
     if(r.peak)for(let i=1;i<=30;i++){times.add(kickoff-i*minute);times.add(r.end+i*minute)}
    }
    for(const e of state.edits)times.add(e.instant)
+   for(const h of admissions.state.holds){const s=find(h.session,after);if(s)times.add(s.start-30*minute)}
+   for(const p of admissions.state.present){const s=find(p.session,after);if(s)times.add(s.end+30*minute)}
    edges=[...times].sort((a,b)=>a-b);edgeDate=d.date
   }
   const instant=edges.find(t=>t>after)
@@ -266,19 +364,58 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
   validate:s=>Number.isSafeInteger(s.cursor),commit:s=>{state.cursor=s.cursor},restore:s=>{state.cursor=s.cursor}
  }))
  cleanup.push(clock.subscribe(owner,e=>{
-  if('reached' in e&&e.crossed.some(c=>c.owner===owner))publish('clock',e.reached,'clock/'+e.revision)
+  if('reached' in e&&e.crossed.some(c=>c.owner===owner)){follow(e.reached);publish('clock',e.reached,'clock/'+e.revision)}
  }))
- const refresh=()=>{invalidate();publish('provider',clock.now().instant,'provider/'+clock.revision)}
+ // Upstream changes can arrive hundreds at a time, so only work out the day again when someone holds a place or is listening.
+ function refresh(){
+  const {holds,present}=admissions.state,t=clock.now().instant
+  invalidate()
+  if(!holds.length&&!present.length&&!listeners.size&&!consumers.size())return
+  follow(t);publish('provider',t,'provider/'+clock.revision)
+ }
  if(events)cleanup.push(events.subscribe({},e=>{if('type' in e&&e.type==='revised')refresh()}))
  if(classes)cleanup.push(classes.subscribe({kinds:['changed','cancelled']},refresh))
  if(sports)cleanup.push(sports.subscribe(owner,e=>{if(['opened','final','suspended','substitution','table'].includes(e.type))refresh()}))
- function stop(){if(stopped)return;stopped=true;listeners.clear();for(const off of cleanup.reverse())off();invalidate()}
+ function stop(){
+  if(stopped)return
+  // Whoever still holds this schedule goes on reading its last valid snapshot.
+  try{last=snapshot()}catch{last=cached}
+  stopped=true;listeners.clear();consumers.clear();admissions.stop();for(const off of cleanup.reverse())off();invalidate()
+ }
+ follow(clock.now().instant,true)
+ const command=(kind:Parameters<typeof admissions.run>[0])=>{
+  function send(c:Command):ReturnType<typeof admissions.run>
+  function send(c:readonly Command[]):ReturnType<typeof admissions.batch>
+  function send(c:Command|readonly Command[]){return Array.isArray(c)?admissions.batch(kind,c):admissions.run(kind,c as Command)}
+  return send
+ }
  return {snapshot,session,slots,ledger,season,queryAt,subscribe,amend,reportReady:amend,update,stop,
-  save:()=>structuredClone({...state,cursor:clock.now().instant}),
+  save:()=>structuredClone({...state,cursor:clock.now().instant,attendance:admissions.state}),
+  reserve:command('reserve'),verifyAtDesk:command('verifyAtDesk'),cross:command('cross'),enterSession:command('enterSession'),leave:command('leave'),
+  access:(actor:string,entry:string,t=clock.now().instant)=>freeze(admissions.access(actor,entry,t)),
+  visits:admissions.visits,released:admissions.released,cues:()=>freeze(admissions.state.cues.slice()),unbound:consumers.unbound,
+  exceptions:()=>freeze(admissions.state.exceptions.map(e=>({...e}))),
+  status:()=>freeze({...admissions.pending(),serial:admissions.state.serial,holds:admissions.state.holds.length,stopped,
+   saved:input.durable?input.durable()?'durable':'session only':'unknown'}),
   ready:freeze({edition:version,grounds:keys,amenities}),
   day:(date:string)=>plan(date),
   league:(date:string)=>{plan(date);const d=clock.at(local(date,720));return freeze(terms.get(d.year+'/'+d.term+'/'+state.edits.filter(e=>e.instant<local(date,1440)).length))},
-  roster:(id:string,t?:number)=>session(id,t)?.roster??null,
+  roster(id:string,t=clock.now().instant){
+   const s=find(id,t),rows=s&&(s.roster??sheets(s))
+   return rows?freeze(rows.map(side=>side.slice())):null
+  },
+  opens,opening:(name:string,after:number)=>opens(name,after)?.at??null,
+  // The time left over on a ground once every booking is taken out.
+  free(g:string,from:number,until:number){
+   const rows:{start:number,end:number}[]=[]
+   let at=from
+   for(const r of slots(g,from,until).filter(r=>r.kind!=='drop-in')){
+    if(r.start>at)rows.push({start:at,end:r.start})
+    at=Math.max(at,r.end)
+   }
+   if(at<until)rows.push({start:at,end:until})
+   return freeze(rows)
+  },
   capacity:(id:string,t?:number)=>session(id,t)?.remaining??null,
   flow:(site:string,t:number)=>freeze(snapshot(t).sessions.filter(r=>r.site===site)),
   next(g:string,after:number,kind?:Slot['kind']){
@@ -289,9 +426,12 @@ export function createSchedule(clock:GameClock,input:Inputs={}){
    }
    return null
   },
-  bind(name:string,fn:(change:Change)=>void){
-   const next=snapshot();if(!listeners.size)previous=next
-   fn(freeze({previous:null,next,instant:next.instant,cause:'snapshot',receipt:name,flow:[]}))
-   return subscribe({},fn)
+  bind(name:string,adapter:Adapter<Change>|((change:Change)=>void)){
+   if(stopped)return ()=>{}
+   const next=snapshot();if(!listeners.size&&!consumers.size())previous=next
+   const first=freeze({previous:null,next,instant:next.instant,cause:'snapshot',receipt:name,flow:[]})
+   if(typeof adapter!=='function')return consumers.attach(name,adapter,first)
+   adapter(first)
+   return subscribe({},adapter)
   }}
 }

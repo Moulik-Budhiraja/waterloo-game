@@ -6,6 +6,7 @@ type Layer={global:Pins,local:Map<string,Pins>}
 import {outlook,waterlooSun,type Conditions,type Presentation,type Report,type Waterloo} from '../../weather.ts'
 import type {GameClock} from '../game-clock/index.ts'
 import {freeze,resolve,validate,requireValid,type Environment,type GroundAir,type Pins} from './index.ts'
+import {createReplay} from './replay.ts'
 
 type Notice={oldRevision:number,revision:number,instant:number,changed:string[]}
 function changedField(old:Environment,next:Environment,key:keyof Environment){
@@ -64,7 +65,7 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
     if(!failures.has(live.get(slot)?.owner??''))captured.set(key,value)
     return value
   }
-  function read(slot:Slot,s:Environment,p?:Point):Pins{
+  function read(slot:Slot,s:Environment,p?:Point,failed=failures):Pins{
     const entry=live.get(slot)
     if(!entry)return {}
     reading=true
@@ -85,14 +86,14 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
         presentations.set(v,freeze({gain:pair.gain,dryMist:pair.dryMist}))
       }
       return v
-    }catch{failures.add(entry.owner);return {}}
+    }catch{failed.add(entry.owner);return {}}
     finally{reading=false}
   }
   let basis:ReturnType<typeof base>,provided:Pins={},presentation:Presentation|undefined
-  function resolveAt(b:ReturnType<typeof base>,epoch:number,provider:Pins,pins:Pins){
+  function resolveAt(b:ReturnType<typeof base>,epoch:number,provider:Pins,pins:Pins,shown=presentation){
     const combined=Object.keys(pins).length?merge(provider,pins):provider
     const result=resolve(b.raw,clock.at(epoch),b.report,b.manual,b.cached,combined,
-      pins.precipitation===undefined&&pins.rateMmH===undefined?presentation:undefined,pins.sky!==undefined,pins)
+      pins.precipitation===undefined&&pins.rateMmH===undefined?shown:undefined,pins.sky!==undefined,pins)
     const {origins}=result.reading
     for(const k of Object.keys(provider))if(!Object.hasOwn(pins,k))origins[k]='provider'
     origins.altitude=origins.sun
@@ -104,6 +105,37 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
     const report=held===undefined?w?.report??null:held
     return {raw:held===undefined?raw:outlook(waterlooSun(epoch),report,w?.choice.sky),report,
       cached:held===undefined?w?.status==='cached':heldCached,manual:w?!!w.choice.sky:true}
+  }
+  // The city readers run in order, each on the fields resolved before it.
+  function gather(b:ReturnType<typeof base>,epoch:number,pins:Pins,revision:number,get:typeof produce){
+    const provider:Pins={}
+    let shown:Presentation|undefined
+    for(const slot of ['weather-system','temperature-and-comfort','sun-moon-ephemeris'] as const){
+      if(!live.has(slot)||slot==='weather-system'&&b.manual)continue
+      const prior=resolveAt(b,epoch,provider,slot==='weather-system'?{}:pins,shown)
+      const patch=get(slot,{...prior.reading,revision})
+      if(slot==='weather-system')shown=presentations.get(patch)
+      // Only the weather slot can change precipitation or its rate, so no
+      // lower layer needs clearing.
+      Object.assign(provider,patch)
+    }
+    return {provider,shown}
+  }
+  // What this service would have published at another instant, under the
+  // present report, sky choice and pins. Null where no plan reaches.
+  const walk=createReplay(epoch=>{
+    const b=base(epoch,outlook(waterlooSun(epoch),w!.report,w!.choice.sky)),pins=merged(),failed=new Set<string>()
+    const {provider,shown}=gather(b,epoch,pins,state.revision,(slot,s)=>read(slot,s,undefined,failed))
+    return shown?freezeReading({...resolveAt(b,epoch,provider,pins,shown).reading,revision:state.revision}):null
+  })
+  // The weather of a gap that was never published, oldest first. Nothing is
+  // published here either: owners integrate it, then take current() last.
+  function replay(from:number,through:number){
+    check()
+    const edges=live.get('weather-system')?.reader.edges
+    if(!w||!presentation||!edges||!(from<through))return null
+    const inputs=JSON.stringify([w.choice.sky,held===undefined?w.report:held,held===undefined?w.status:heldCached,merged(),held===undefined?version:heldVersion])
+    try{return walk(inputs,from,through,edges(from,through))}catch{return null}
   }
   function project(epoch:number,raw:Conditions){
     check()
@@ -122,15 +154,8 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
         basis=b
         provided={};presentation=undefined
         const revision=(state?.revision??0)+1
-        for(const slot of ['weather-system','temperature-and-comfort','sun-moon-ephemeris'] as const){
-          if(!live.has(slot)||slot==='weather-system'&&b.manual)continue
-          const prior=resolveAt(b,epoch,provided,slot==='weather-system'?{}:pins)
-          const patch=produce(slot,{...prior.reading,revision})
-          if(slot==='weather-system')presentation=presentations.get(patch)
-          // These slots run in order. Only the weather slot can change
-          // precipitation or its rate, so no lower layer needs clearing.
-          Object.assign(provided,patch)
-        }
+        const city=gather(b,epoch,pins,revision,produce)
+        provided=city.provider;presentation=city.shown
         const result=resolveAt(b,epoch,provided,pins)
         if(presentation||b.manual&&live.get('weather-system')?.appearance)result.conditions.simulated=true
         published=conditions=result.conditions
@@ -379,7 +404,7 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
   }
   if(w){requireValid(!w.environment);w.environment=project}
   try{refresh()}catch(e){if(w)w.environment=undefined;throw e}
-  return {current,at,skyAt,atmosphereAt,hasIceOverride,readGround,supply,probe,register,invalidate,change,save,refresh,subscribe,replacePins,clearPins:(owner:string)=>replacePins(owner,null),stop,
+  return {current,replay,at,skyAt,atmosphereAt,hasIceOverride,readGround,supply,probe,register,invalidate,change,save,refresh,subscribe,replacePins,clearPins:(owner:string)=>replacePins(owner,null),stop,
     trace(){check();return freeze({current:state,input,simulated:!!presentation,held:held!==undefined,pins:merged(),local:describe(active),failures:[...failures],consumers:[...consumers.values()]})},
     capture(global:unknown,local:unknown=[]){
       check()

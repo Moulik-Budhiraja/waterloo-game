@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto'
 import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {legacy} from './queries.mjs'
+import {adopted,fixtureRow} from '../street-prop-instancing/rows.mjs'
 import {base,packPages} from '../building-classification/pages.mjs'
 import {pack as packNavigation} from '../navigation/pack.mjs'
 const hash=b=>createHash('sha256').update(b).digest('hex')
@@ -32,10 +33,9 @@ function cut(points,[x,z,X,Z],closed){
   }
   return points
 }
-function partition(c,p,a,{placements,treeOffsets,seats,routes,segments,markings,spans,cars}){
+function partition(c,p,a,{placements,treeOffsets,seats,routes,segments,markings,spans,cars,fixtures}){
   const pages=new Map(),unplaced=[],expected=new Set()
-  function add(layer,row,value,path,reach=0){
-    const id=layer+':'+row
+  function add(layer,row,value,path,reach=0,id=layer+':'+row){
     if(expected.has(id))throw Error('Duplicate source '+id)
     expected.add(id)
     if(!path?.length){unplaced.push({id,row,value});return}
@@ -61,8 +61,12 @@ function partition(c,p,a,{placements,treeOffsets,seats,routes,segments,markings,
   }
   for(const [name,list] of Object.entries({...c,...c.streetPlan})){
     if(!Array.isArray(list)||['tiles','center'].includes(name))continue
-    list.forEach((v,n)=>add(name,n,v,name==='supplies'?c.streetPlan.cables[v[0]]:v.p??v,
+    list.forEach((v,n)=>name==='posts'&&adopted(v)||add(name,n,v,name==='supplies'?c.streetPlan.cables[v[0]]:v.p??v,
       name==='trees'?v[2]:name==='blocks'?v.h:name==='parking'?v.n*v.w+v.d:name==='props'?4:v.w??0))
+  }
+  for(const f of fixtures)if(!f.blocked){
+    const {row,value,reach}=fixtureRow(f)
+    add('posts',row,value,value.p.filter((_,i)=>i!==1),reach,f.id)
   }
   spans.forEach((v,i)=>add('streetSpan',i,v,[v.x,v.z],v.len*.5+v.line.w))
   segments.forEach((v,i)=>add('roadSegment',i,v,v.p,1.45))
@@ -180,6 +184,7 @@ export function pack(root,reverse=false){
       if(pinned)fixed.set(v.id,i)
     }
   }
+  network.streetPlan={...network.streetPlan,posts:network.streetPlan.posts.filter(p=>!adopted(p))}
   const chart=json({...network,draws,treeCount:trees.length,mapView:{rows,fixed:[...fixed]}})
   const queries=put('bin',recorded.buf)
   const owners=put('json',Buffer.from(JSON.stringify(unplaced)))
@@ -213,6 +218,9 @@ export function pack(root,reverse=false){
     const ref=put('json',Buffer.from(JSON.stringify(rows)))
     writeFileSync(join(out,'identity-'+k+'.json'),JSON.stringify({version,ref}))
   }
+  // Every source row of the two families in its original order, with the
+  // reason for each rejection. Only audits and the QA reference read this.
+  writeFileSync(join(out,'fixtures.json'),JSON.stringify({version,rows:recorded.fixtures}))
   // Explicit offline/QA enumeration. Never referenced by the startup header.
   writeFileSync(join(out,'catalogue.json'),JSON.stringify({version,families:identities,routes:recorded.routes,seats:recorded.seats}))
   for(const page of overview)writeFileSync(join(out,'view-'+page.key+'.json'),JSON.stringify({...page,version}))

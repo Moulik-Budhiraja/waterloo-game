@@ -50,6 +50,11 @@ export default {
       ctx.onCleanup(()=>{local.delete(ctx.city);adapter.dispose()})
       if('__take' in window)ctx.onCleanup(registerCapture(id,adapter))
     }
-    return {service:layer.service,update:render.commit}
+    // Every weather producer has joined by the first update.
+    let fresh=true
+    return {service:layer.service,update(){
+      if(fresh&&layer.committed()){fresh=false;layer.recall()}
+      render.commit()
+    }}
   }
 } satisfies Thing
