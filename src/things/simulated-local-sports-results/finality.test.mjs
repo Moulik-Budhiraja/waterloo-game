@@ -510,6 +510,36 @@ test('a game that was put off, stopped for good, played again and put right read
     assert.deepEqual(read(trial([game],service.now(),{save:hurt}).service,held[0][0]),held[0][1])
   }
 })
+test('a school game that is moved again and again is one game, under every day that it has had',()=>{
+  const day=86400000,{id,row,start,minute:hour}=derby,on=n=>new Date(start+n*day).toISOString().slice(0,10),t=trial([derby],start-5*day)
+  const decide=(action,x)=>assert.equal(t.amend({provider:'oua',receipt:action+t.service.now(),expected:t.service.snapshot(id).revision,id,reason:'Ice',action,...x}).status,'committed',action)
+  const check=(t,days)=>{
+    assert.deepEqual(t.service.schedule(0,Infinity).map(f=>[f.id,f.date]),[[id,on(days.at(-1))]])
+    for(const n of days)assert.equal(t.service.fixture(row+'/'+on(n)),t.service.fixture(id),on(n))
+  }
+  t.step(start-5*day);decide('move',{date:on(1),minute:hour});t.step(start-4*day);decide('move',{date:on(2),minute:hour})
+  check(t,[0,1,2]);assert.equal(t.service.team('oua/football/waterloo-warriors').next.date,on(2))
+  t.step(start+2*day);t.step(start+2*day+30*minute);decide('abandon');t.step(start+2*day+60*minute);decide('replay',{date:on(4),minute:hour})
+  const back=trial([derby],t.service.now(),{save:t.dump()})
+  for(const x of [t,back]){
+    check(x,[0,1,2,4]);x.step(start+5*day)
+    assert.deepEqual(x.engine.service.finals().map(f=>[f.id,f.phase]),[[row+'/'+on(4)+'/replay','final']])
+  }
+  assert.deepEqual(back.service.snapshot(id),t.service.snapshot(id))
+})
+test('why a game waits and what is still to come are told of the time at which it was so',()=>{
+  const t=trial([find(one),find(two)],first-1000),{service}=t,read=(s,at)=>[s.snapshot(one,at).reason,s.standings('ohl',2026,'regular',at).provisional]
+  const decide=(id,action,reason='Ice')=>assert.equal(t.amend({provider:'ohl',receipt:id+action+reason,expected:service.snapshot(id).revision,id,reason,action}).status,'committed')
+  const at=[20,40,60,80,300].map(m=>first+m*minute)
+  t.step(first-1000);t.step(at[0]);assert.deepEqual(read(service,at[0]),[null,true])
+  t.step(at[1]);decide(one,'suspend')
+  assert.deepEqual([at[0],at[1]].map(x=>read(service,x)),[[null,true],['Ice',true]])
+  // Of a stop that is over nothing is kept but that it was one, and the next has a reason of its own.
+  t.step(at[2]);decide(one,'resume');t.step(at[3]);decide(one,'suspend','Lights')
+  assert.deepEqual([at[1],at[3]].map(x=>[service.snapshot(one,x).phase,...read(service,x)]),[['suspended',null,true],['suspended','Lights',true]])
+  decide(one,'resume','Lights');t.step(at[4]);assert(service.snapshot(one).winner);decide(two,'cancel')
+  for(const s of [service,trial([find(one),find(two)],at[4],{save:t.dump()}).service])assert.deepEqual([at[0],at[4]-1,at[4]].map(x=>read(s,x)),[[null,true],[null,true],[null,false]])
+})
 test('a game that is booked again keeps its plays while older games are read',()=>{
   const day=86400000,all=edition.games.filter(g=>g.competition==='ohl'),game=all[40],older=all.slice(0,14),t=trial([...older,game],older[0].start-1000),{service}=t
   const decide=x=>t.amend({provider:'ohl',receipt:x.action,expected:service.snapshot(game.id).revision,id:game.id,reason:'Ice',...x}).status
@@ -704,8 +734,10 @@ test('the playoffs of an earlier instant are those that were known then',()=>{
   const times=[begin,all[40].start+minute,regular-1,regular,of(series[0],0),of(series[0],0)+1,...series.flatMap(s=>[last(s)-1,last(s)]),end]
   for(const at of [...new Set(times)].sort((a,b)=>a-b)){t.step(at);was.push([at,structuredClone(read(t.service,at))])}
   assert.deepEqual(was.at(-1)[1][0].playoffs,whole.service.standings('cbl',2026).playoffs)
-  const back=trial(all,end,{save:whole.dump()})
-  for(const {service} of [whole,t,back]){
+  // The first saves with playoffs did not say when a pairing was decided.
+  const save=whole.dump(),older=structuredClone(save)
+  for(const [,b] of older.results.brackets)for(const s of b.series)delete s.known
+  for(const {service} of [whole,t,...[save,older].map(save=>trial(all,end,{save}))]){
     const at=x=>{const {playoffs:p}=service.standings('cbl',2026,'regular',x);return [p.status,p.series.length,p.champion]}
     assert.deepEqual([begin,regular-1,regular].map(at),[['waiting',0,null],['waiting',0,null],['playing',2,null]])
     assert.deepEqual([last(series[3])-1,last(series[3]),end].map(at),[['playing',4,null],['decided',4,champion],['decided',4,champion]])

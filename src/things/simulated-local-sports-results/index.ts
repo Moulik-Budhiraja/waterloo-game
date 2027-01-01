@@ -142,7 +142,11 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
   /** How far the matches themselves have come, and what had been announced when this world was saved. */
   let through=saved?.through??saved?.cursor??-Infinity,plan:number|undefined,sight:string|null=null,desk:Desk|undefined
   const told=through
-  const names=(f:Fixture)=>[f.id,f.row,matchId(f),...f.aliases]
+  /** A school game also goes by its day, and every day that it has had leads to it. */
+  const names=(f:Fixture)=>{
+    const b=ledger.get(f.id)
+    return [f.id,f.row,matchId(f),...f.aliases,...[...b?.before??[],...b?.voided??[]].map(x=>matchId({...f,date:x.fixture.date}))]
+  }
   function put(f:Fixture){
     for(const id of names(f))byId.set(id,f)
     listing=undefined;cache.delete(f.id)
@@ -154,7 +158,11 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
     if(!groups.has(l))groups.set(l,new Set())
     groups.get(l)!.add(f.id)
   }
-  const revise=(f:Fixture,patch:Partial<Fixture>)=>put(freeze({...byId.get(f.id)!,...patch}))
+  function revise(f:Fixture,patch:Partial<Fixture>){
+    const old=byId.get(f.id)!
+    byId.delete(matchId(old))
+    return put(freeze({...old,...patch}))
+  }
   /** Put a start among those to come. */
   function insert(id:string,start:number){
     let i=next
@@ -318,9 +326,10 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
   }
   const timing=({status,reason,date,minute,start}:Fixture)=>({status,...(reason?{reason}:{}),date,minute,start})
   function schedule(f:Fixture,patch:Partial<Fixture>,at=cursor){
-    const b=book(f.id),was=timing(byId.get(f.id)!),next=revise(f,patch)
+    const b=book(f.id),fixture=timing(byId.get(f.id)!)
     // Of several changes at once only the first was ever seen, and an attempt that was stopped for good keeps its own.
-    if(at>Math.max(...[b.before,b.voided].map(l=>l?.at(-1)?.until??-Infinity)))b.before=[...b.before??[],{until:at,offset:b.offset,fixture:was}].slice(-20)
+    if(at>Math.max(...[b.before,b.voided].map(l=>l?.at(-1)?.until??-Infinity)))b.before=[...b.before??[],{until:at,offset:b.offset,fixture}].slice(-20)
+    const next=revise(f,patch)
     b.offset++;b.status=next.status;b.reason=next.reason;b.date=next.date;b.minute=next.minute;b.start=next.start
     dirty=true
     feed.stage({type:'schedule',fixture:f.id,revision:revisionOf(next),instant:Math.max(cursor,0),receipt:f.id+'/schedule/'+b.offset})
@@ -792,7 +801,7 @@ export function createResults(sports:SportsRules,now:()=>number,options:{
         type:event?.kind??(i?state.phase:'start'),actor:event?.actor??null,before:i?scoring(log[i-1].state):[0,0] as const,after:scoring(state),revision:i+1+offset}]
     }))
   }
-  function list(){return listing??=Object.freeze([...new Set(byId.values())].sort((a,b)=>a.start-b.start||(a.id<b.id?-1:1)))}
+  function list(){return listing??=Object.freeze([...byId].flatMap(([id,f])=>id===f.id?[f]:[]).sort((a,b)=>a.start-b.start||(a.id<b.id?-1:1)))}
 
   // ---- Tables and teams for whoever asks.
   /** `ohl`, `oua/football`, or nothing where a competition has several sports and none is named. */
