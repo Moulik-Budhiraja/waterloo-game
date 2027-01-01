@@ -10,6 +10,7 @@ import {plantViews} from './things/level-of-detail/plants.ts'
 import {shareSceneUniforms} from './scene-uniforms.ts'
 import {walkingShadow} from './walking-shadow.ts'
 import {classifiedsQA} from './things/classifieds-and-marketplace/registry.ts'
+import {mailQA} from './things/email-and-notices/registry.ts'
 import {labs as timetableLabs} from './things/grt-network-and-timetables/thing.ts'
 import {labs as grtLabs} from './things/grt-bus-fleet/thing.ts'
 import {checkoutCase} from './things/checkout-counters-and-tills/view.ts'
@@ -65,6 +66,7 @@ import {labs as behaviourLabs} from './things/animal-behaviour-framework/thing.t
 import {qaWorlds as perceptionWorlds} from './things/perception/thing.ts'
 import {parts as reachParts} from './things/reach-and-press/fit.ts'
 import {reaches,labs as reachLabs} from './things/reach-and-press/thing.ts'
+import {tables,labs as tableLabs} from './things/tabletop-minigames/thing.ts'
 import {chairBack} from './things/interaction-arbitration/geometry.ts'
 import {pointKey,choices,action as actionOffer,space} from './things/interaction-arbitration/live.ts'
 import {pickups,pickupQA} from './things/pick-up-and-hold/thing.ts'
@@ -102,6 +104,7 @@ import {catalogue} from './things/feature-modules/catalog.ts'
 import {drawGround} from './things/ground-surfaces/flight.ts'
 import {Surfaces} from './things/ground-surfaces/index.ts'
 import {groundQA} from './things/ground-surfaces/thing.ts'
+import {terrainQA} from './things/city-terrain-elevation/qa.ts'
 import {practiceTable} from './porter-practice.ts'
 import {dressStudent} from './eng-hoodie.ts'
 import {tryFrames} from './optical-frames.ts'
@@ -122,11 +125,14 @@ import {probes as bicycleProbes} from './things/bicycle-riding/thing.ts'
 import {installCycles} from './cycles.ts'
 import {neighbours} from './neighbours.ts'
 import {meadow} from './grass.ts'
+import {grassQA} from './things/lawn-grass-system/thing.ts'
 import {lake} from './things/wind-field/water.ts'
 import {mapWalls} from './things/wind-field/walls.ts'
 import {advanceWind} from './things/wind-field/motion.ts'
 import {snowQA} from './things/snowfall-rendering/thing.ts'
+import {coverQA} from './things/snow-cover-accumulation/thing.ts'
 import {windQA} from './things/wind-field/thing.ts'
+import {treeQA} from './things/tree-framework/thing.ts'
 import {rainQA} from './things/rain-rendering/thing.ts'
 import {Repairs,shop as repairShop} from './repairs.ts'
 import {prices} from './city-state.ts'
@@ -153,6 +159,8 @@ import * as T from 'three'
 import {Plan} from './layout.ts'
 import {controls as areaControls} from './things/world-streaming/qa.ts'
 import {bootstrap,sessions,startTarget} from './things/world-streaming/ground.ts'
+import {install,Unreachable,unreachable,watchLink} from './steady.ts'
+import {below} from './things/ui-framework/index.ts'
 import {Physics,Walker} from './physics.ts'
 import {Chase} from './camera.ts'
 import {Sound} from './sound.ts'
@@ -162,8 +170,8 @@ import {settingsQA} from './things/settings-menu/qa.ts'
 import {displays,fitting} from './things/settings-menu/display.ts'
 import {onMotion,reduced} from './motion.ts'
 import {Lens} from './lens.ts'
-import {drawTimer,FrameBudget,renderSettings} from './frame-budget.ts'
-import {graphicsDetail,isQuality,quality,setQuality} from './graphics-quality.ts'
+import {drawTimer,FrameBudget,Pace,renderSettings} from './frame-budget.ts'
+import {graphicsDetail,isQuality,quality,resetDetails,setDetail,setQuality,type DetailKey} from './graphics-quality.ts'
 import {hosts as exposureHosts} from './things/exposure-and-tonemapping/binding.ts'
 import {LiftPanel} from './lift.ts'
 import {Controls} from './input.ts'
@@ -188,6 +196,7 @@ import type {Campus} from './data.ts'
 import {PetWalk} from './pet-walk.ts'
 import {leadBlocksTravel} from './care.ts'
 import {clamp,wrap} from './geo.ts'
+import {versioned} from './asset-versions.ts'
 
 async function asset(path:string) {
   const r=await fetch(URL_BASE+path)
@@ -195,17 +204,39 @@ async function asset(path:string) {
   return r
 }
 const status=el('status')
+let phase:Parameters<typeof copy>[0]='shell.boot.loading',offline=false,held=0,failed=false
+function progress(next=phase){
+  phase=next
+  if(!failed)status.textContent=copy(offline?'shell.play.waiting':phase)
+}
+// Streaming holds the player at the edge of the loaded area. Say so when
+// that lasts, or when the link is down. Ordinary loads finish sooner.
+function waiting(on:boolean){
+  if(on)held||=performance.now()
+  else held=0
+  const n=el('connection')
+  n.hidden=!offline&&!(held&&performance.now()-held>1500)
+  if(n.hidden)return
+  // A hint, such as the warning that saving stopped, can be up at the same time.
+  const {x,width,height}=n.getBoundingClientRect()
+  const top=below({x,y:innerHeight*.24,width,height},['boundary','routeHint'].map(id=>el(id).getBoundingClientRect()))+'px'
+  if(n.style.top!==top)n.style.top=top
+}
 function fail(error:unknown) {
   console.error(error)
+  failed=true
   status.textContent=copy(error instanceof Error&&/WebGL/.test(error.message)?'shell.boot.graphics':'shell.boot.connection')
   el('retry').hidden=false
   el('retry').onclick=()=>location.reload()
   document.body.classList.remove('ready')
 }
 async function start(){
+  install()
+  watchLink(1500,down=>{offline=down;progress();waiting(!!held)})
   const qa=['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
   const recording=qa&&'__take' in window
   if(recording)Object.assign(window,{captureLoads:T.DefaultLoadingManager})
+  T.DefaultLoadingManager.setURLModifier(versioned)
   const waterloo=new Waterloo()
   const scene=new T.Scene()
   scene.background=new T.Color(0xc0d5e3)
@@ -229,7 +260,7 @@ async function start(){
     bootstrap(origin),
     getModels(),motorModels(),gfx.load(renderer),loadFountain(),loadLounge(),document.fonts.load('700 44px "Barlow Condensed"'),document.fonts.load('700 15px Inter')
   ])
-  status.textContent=copy('shell.boot.trees')
+  progress('shell.boot.trees')
   const data:Campus=session.campus
   data.assembly=session.local?.assembly??await asset('assembly.json').then(r=>r.json())
   const ground=session.ground
@@ -243,7 +274,9 @@ async function start(){
   clipSurfaces(renderer,lens)
   const terrain=new Terrain(data,ground,gfx)
   session.bind(terrain)
-  session.onError=terrain.onError=fail
+  session.onError=fail
+  // The next frame asks again for a tile that the network failed to deliver.
+  terrain.onError=error=>unreachable(error)?console.warn(error):fail(error)
   const initial=terrain.loadStart(origin.x,origin.z,410)
   await initial // Place the first outdoor props on the committed faces.
   const grass=await meadow(phys,gfx,mobile)
@@ -335,7 +368,7 @@ async function start(){
   function available(){
     const r=rooms.active
     if(!r||!dishDrop.ready||dishDrop.root.parent!==r.group||!p.grounded||!controls.activity?.can('use',{owner:'return',hands:2}).allowed||
-      city.otherDuty()||life.seat||pets.s.phase!=='idle'||life.returns.item!=='renison-empty'||!life.takeawayOpen())return false
+      city.otherDuty()||life.seat||leadBlocksTravel(pets.s)||life.returns.item!=='renison-empty'||!life.takeawayOpen())return false
     const [x,z]=r.toRoom([p.x,p.z])
     const [u,v]=r.world(-17.45,13.43)
     return !city.state.data.item&&life.visible(p,phys,u,r.y,v)&&Math.abs(p.y-r.y)<.15&&x<=-18.03&&Math.hypot(x+18.06,z-13.43)<.55&&Math.sin(chase.yaw-r.yaw)<-.54
@@ -402,7 +435,7 @@ async function start(){
   const learning=city.learning=new Learning(city,rooms)
   city.atTill=()=>servicePoint()?.till==='biryani'
   const recovery=new Recovery(city,()=>waterloo.value.sky==='Snow',async()=>{
-    if(!controls.activity?.can('travel',{owner:'recovery'}).allowed||travelling||city.out||detained()||city.passage?.active||cabins.pulling||cabins.exiting||city.satchels.move||pets.s.phase!=='idle'||life.product||life.seat||life.motion||city.otherDuty()||crowd.encounters.carrying!==undefined)return false
+    if(!controls.activity?.can('travel',{owner:'recovery'}).allowed||travelling||city.out||detained()||city.passage?.active||cabins.pulling||cabins.exiting||city.satchels.move||leadBlocksTravel(pets.s)||life.product||life.seat||life.motion||city.otherDuty()||crowd.encounters.carrying!==undefined)return false
     release()
     travelling=true
     sound.travel(true,{x:-908.63092,z:-118.15566})
@@ -465,12 +498,13 @@ async function start(){
     paintDesk()
     dutyButton.disabled=day.owner==='relief'
     dutyButton.style.cssText='position:fixed;left:50%;bottom:92px;transform:translateX(-50%);padding:12px;background:#ffcf36;color:#192123;border-radius:6px;z-index:4'
-    dutyButton.onclick=()=>{
+    dutyButton.onclick=e=>{
       if(!atDesk()||day.owner==='relief')return
       hud.feedback?.('desk','duty','select')
       if(day.owner==='depot'&&!requested){
         requested=true
         paintDesk()
+        if(e.detail)el('scene').focus({preventScroll:true})
         return
       }
       if(!saveSignOn(day,city.state)){
@@ -739,11 +773,21 @@ async function start(){
     lift.sync(w?.label,adjacent,w&&[w.key,w.owner,w.generation,w.revision,w.activity].join(':'),'E',w?.text)
   }
   let resolution=1,direct=false
+  // Whether the world stands still while another window has the keyboard.
+  const pace=new Pace()
+  let away=false
+  // The usual time between frames, in milliseconds.
+  let avg=16.7
   const baseRatio=()=>Math.min(Math.sqrt((mobile?1400000:3350000)/(innerWidth*innerHeight)),devicePixelRatio,mobile?1.6:1.5)
   const scaleLimit=()=>renderer.capabilities.maxTextureSize/(Math.max(innerWidth,innerHeight)*baseRatio())
   function sizeTargets(){
     const chosen=fitting(resolution,scaleLimit())
-    const {output,scale,samples,shadow}=renderSettings(budget.level,innerWidth,innerHeight,devicePixelRatio,mobile)
+    const own=graphicsDetail()
+    const view=renderSettings(budget.level,innerWidth,innerHeight,devicePixelRatio,mobile)
+    const {samples=view.samples,shadow=view.shadow}=own
+    // A chosen share is of the full picture, whatever the ladder says.
+    const {output,scale}=own.scale===undefined?view:
+      {output:renderSettings(0,innerWidth,innerHeight,devicePixelRatio,mobile).output,scale:own.scale}
     const ratio=output*chosen
     if(canvas.width!==Math.floor(innerWidth*ratio)||canvas.height!==Math.floor(innerHeight*ratio)||renderer.getPixelRatio()!==ratio)
       renderer.setDrawingBufferSize(innerWidth,innerHeight,ratio)
@@ -758,9 +802,11 @@ async function start(){
   }
   function settle(){
     // All percentage choices request a fixed scene, including 100%.
-    const {level,light,every}=graphicsDetail()
-    budget.floor=level;budget.every=every
-    crowd.mobile=rooms.mobile=mobile||light
+    const {level,people,rooms:indoors,shadowEvery,fresh}=graphicsDetail()
+    budget.floor=level;budget.every=shadowEvery;budget.fresh=!!fresh
+    crowd.reach=people
+    crowd.mobile=people?people.most<30:mobile
+    rooms.mobile=indoors?indoors==='near':mobile
     motors.invalidateReflection()
     budget.level=adaptive?new FrameBudget(innerWidth,innerHeight,devicePixelRatio,mobile,level).level:level
     resize()
@@ -799,7 +845,7 @@ async function start(){
   const districts=new Districts(plan,places)
   function placeName(describe:(text?:Reference)=>void){
     const info=pets.statusText(p)??response.statusText(p)??
-      (scenario!==null||shift?.aboard||shift?.resident.stage&&shift.resident.stage<5?shift?.titleText():undefined)??transit.titleText()
+      (scenario!==null?shift?.titleText():undefined)??transit.titleText()
     if(info){describe(info);return english(info)}
     const room=rooms.title(p,(name,level)=>describe(level>0?ref('map.location.floor',{name:literal(name),floor:literal(String(level))}):ref('map.location.lower',{name:literal(name)})))
     if(room)return room
@@ -841,6 +887,14 @@ async function start(){
   lightingScenes.set(city,atmosphere)
   exposureHosts.set(city,{lens,renderer,scene,atmosphere,instant:()=>waterloo.projection?.()??NaN,
     flight:()=>document.body.classList.contains('flying')})
+  // The paused view in Settings shows a new choice at once. Play brings its own
+  // at the next step.
+  function repose(){
+    if(!paused)return
+    grass.update(p.x,p.z)
+    woods.update(p.x,p.z,camera)
+    if(atmosphere.drops.visible){advanceWind(gfx,p.elapsed);atmosphere.view(renderer,camera)}
+  }
   displays.set(city,{canvas:renderer.domElement,coarse:mobile,scaleLimit,render,
     setScale(scale,adjust=false){
       if(scale===resolution&&adjust===adaptive)return
@@ -851,11 +905,19 @@ async function start(){
     setQuality(value){
       if(value===quality())return
       setQuality(value)
-      settle()
-      // The paused view in Settings shows the new share of rain or snow at once.
-      // Play brings its own at the next step.
-      if(paused&&atmosphere.drops.visible){advanceWind(gfx,p.elapsed);atmosphere.view(renderer,camera)}
+      settle();repose()
     },
+    setDetail(key,value){
+      const before=graphicsDetail()
+      setDetail(key,value)
+      if(graphicsDetail()===before)return
+      settle();repose()
+    },
+    resetDetails(){resetDetails();settle();repose()},
+    setLimit(rate){pace.limit=rate;budget.reset()},
+    setTraffic(share){traffic.share=share},
+    setAway(on){away=on},
+    rate:()=>1000/avg,
     setDirect(on){direct=on}})
   links.set(city,{weather:waterloo,homes,transit,qa,scenario:scenario!==null,duty:run?()=>run.s.seconds:undefined,
     refresh(){
@@ -928,7 +990,11 @@ async function start(){
       }
       return
     }
-    if(!snap&&dt>0&&!session.supported(p,Math.min(30,6+Math.max(45,p.speed)*dutyDelta(dt))))return
+    if(!snap&&dt>0){
+      const ready=session.supported(p,Math.min(30,6+Math.max(45,p.speed)*dutyDelta(dt)))
+      if(!ready||held||offline)waiting(!ready)
+      if(!ready)return
+    }
     if(snap)budget.reset()
     if(sound.service&&(snap||dt>0))sound.service.batching=true
     if(run){dt=dutyDelta(dt);p.elapsed+=dt}
@@ -1248,6 +1314,7 @@ async function start(){
     finishPose(avatar,p.elapsed)
     deskPose(avatar,life.seat?.point)
     reach?.after()
+    tables.get(life)?.draw()
     if(qa)pickupQA.get(city)?.focus()
     controls.arbitration?.present(chase.bearing,host.ready)
     if(snap||dirty||p.elapsed-lastDraw>1/30) {
@@ -1310,7 +1377,7 @@ async function start(){
     motors.reflect(renderer,scene,gfx.air,draw=>{
       prepareReflection(city,scene,lens)
       masks.capture(eye,draw,!(travelling&&deferredStreet))
-    },graphicsDetail().light?undefined:reflections,gfx.finishes)
+    },graphicsDetail().mirrored?reflections:undefined,gfx.finishes)
     deferredStreet=false
   }
   function prepareUniforms(){
@@ -1400,7 +1467,7 @@ async function start(){
     return {...point,label,text,yaw:chase.yaw,pitch:.16}
   }
   async function travel(i:number,q:Destination=places[i]) {
-    if(detained()||fleet.moving||travelling||!q)return
+    if(detained()||travelling||!q)return
     controls.reconcile?.()
     if(homes.carrying||homes.busy){toggle();city.notify(words('main.notice.set-the-books-down-before-fast-travel'));return}
     const a=controls.activity
@@ -1413,7 +1480,11 @@ async function start(){
     }
     const kind=a.read().hands?.kind
     const token=initial?undefined:a.begin('travel',{owner:'map',target:q.x+'/'+q.z,keep:kind==='satchel'||kind==='prop'?'keep':kind==='food'?'stow':undefined})
-    if(!initial&&!token)return
+    if(!initial&&!token){
+      if(paused)toggle()
+      city.notify(words(a.read().status.moving?'main.notice.travel-while-moving':'main.notice.travel-unavailable-try-again'))
+      return
+    }
     if(token&&life.product&&city.state.property&&!city.state.property.canStowFood()){
       a.cancel(token,'refused')
       if(paused)toggle()
@@ -1422,6 +1493,10 @@ async function start(){
     }
     journey=token
     const flight=new AbortController()
+    // Turn back when the network is gone for this long, and keep the player
+    // where they were. The first arrival has nowhere to turn back to.
+    let arrived=false
+    const unwatch=initial?undefined:watchLink(10000,down=>{if(down&&!arrived)flight.abort(new Unreachable('Travel'))})
     const current=()=>a===controls.activity&&journey===token&&(!token||a.read().action?.token===token)
     const unsubscribe=a.subscribe(({current})=>{
       if(token&&journey===token&&current.action?.token!==token){
@@ -1440,7 +1515,6 @@ async function start(){
     sound.travel(true,q)
     controls.clear()
     try{
-      let arrived=false
       const arrive=async()=>{if(a!==controls.activity||token&&a.read().action?.token!==token)return
         arrived=await go(q.x,q.z,q.yaw,q.pitch,i===-1,token)}
       if(document.body.classList.contains('ready')&&!reduced()&&!direct){
@@ -1452,6 +1526,7 @@ async function start(){
         let aerial:Aerial|undefined,releaseImages:(()=>void)|undefined
         let exposure:ReturnType<NonNullable<Lens['exposure']>['travel']>
         try{
+          ground.flight=flight.signal
           aerial=await Aerial.stream(camera,start,q,!!rooms.active,ground,mobile,session.aerial.bind(session),!!atmosphere.lighting,view=>{
             const sample=atmosphere.lighting?.flight()
             if(!sample||!exposure||!aerialSky(gfx))return
@@ -1536,11 +1611,17 @@ async function start(){
               return !!draw
             },flight.signal,skyQA(gfx)?.record.flight,exposure)
         }finally{
+          if(ground.flight===flight.signal)ground.flight=undefined
           releaseImages?.()
           exposure?.finish(arrived)
           destination.cancel();aerial?.dispose();if(current()||!journey)skyView.draw()
         }
-      }else await arrive()
+      }else{
+        let stop!:(e:unknown)=>void
+        const stopped=new Promise<never>((_,reject)=>{stop=reject})
+        flight.signal.addEventListener('abort',()=>stop(flight.signal.reason),{once:true})
+        await Promise.race([arrive(),stopped])
+      }
       if(!current())return
       if(!arrived){
         bridge(city)?.cancel()
@@ -1570,7 +1651,7 @@ async function start(){
         render()
       }
     }finally{
-      unsubscribe()
+      unsubscribe();unwatch?.()
       if(journey===token){
         journey=undefined
         if(token)a.finish(token)
@@ -1612,7 +1693,7 @@ async function start(){
     terminalModels=(x,z)=>{modelsAt(x,z);lampsAt(x,z)}
     if(pets.restoreGroceries())pets.save()
     bridge(city)?.ready()
-    status.textContent=copy('shell.boot.opening')
+    progress('shell.boot.opening')
     if(!run)response.restore()
     if(detained()&&!run){
       const {x,z}=account.custody!.pose
@@ -1629,7 +1710,7 @@ async function start(){
     host.rollback()
     throw error
   }
-  let last=performance.now(),avg=16.7
+  let last=performance.now()
   if(qa)Object.assign(window,{walk:{
     get quality(){return budget.level},
     checkoutCase,
@@ -1680,6 +1761,7 @@ async function start(){
     get homeDesksQA(){return deskLabs.get(life)},
     get officeFurnitureQA(){return officeLabs.get(avatar)},
     get furnitureQA(){return restLabs.get(life)},
+    get tabletopQA(){return tableLabs.get(life)?.attach({update,render})},
     get plumbingQA(){return plumbingLabs.get(life)},
     get softSeatingQA(){return seatingLabs.get(life)},
     get smartQA(){return smartCourts.get(city)},
@@ -1696,8 +1778,10 @@ async function start(){
     get iceQA(){return iceQA(city)},
     get weatherQA(){return weatherQA(city)},
     get phenologyQA(){return phenologyQA(city)},
-    get snowQA(){return snowQA(city)},
+    get snowQA(){return coverQA(city,snowQA(city))},
+    get snowCoverQA(){return coverQA(city)},
     get windQA(){return windQA(city)},
+    get treeQA(){return treeQA(city)},
     get rainQA(){return rainQA(city)},
     get comfortQA(){return comfortQA(city)},
     get relationshipProbe(){
@@ -1706,7 +1790,9 @@ async function start(){
     },
     get bicycleQA(){return bicycleProbes.get(cycles)},
     get groundQA(){return groundQA.get(ground)},
+    get terrainQA(){return terrainQA.get(ground)},
     get groundFeel(){return groundFeelQA(city)},
+    get grassQA(){return grassQA(city)},
     get moonQA(){return moonQA.get(gfx)},
     get skyQA(){return skyQA(gfx)},
     get fogQA(){return fogQA(gfx)},
@@ -1716,6 +1802,7 @@ async function start(){
     get gripQA(){return gripQA(city,render)},
     get meleeQA(){return city.melee?.qa},
     get classifiedsQA(){return classifiedsQA.get(city)},
+    get mailQA(){return mailQA.get(city)},
     get inventoryQA(){return inventoryQA(city,render)},
     get clockQA(){return clockQA(city)},
     get resultsQA(){return resultsProbes.get(city)},
@@ -1731,6 +1818,7 @@ async function start(){
     get mixQA(){return mixQA.get(sound)},
     get settingsQA(){return settingsQA(city)},
     set graphics(value:string){if(isQuality(value))displays.get(city)?.setQuality(value)},
+    detail:(key:DetailKey,value:string)=>displays.get(city)?.setDetail(key,value),
     audioQA:audioQA(sound,p,()=>rooms.active,()=>chase.yaw,go,update,render,v=>audioFixture=v,async()=>{sound.enable(false);host.stop();await host.start()}),
     get cityServices(){return cityServicesQA.get(city)},
     get groupQA(){return groupQA.get(crowd)},
@@ -1744,15 +1832,16 @@ async function start(){
   const timer=drawTimer(renderer.getContext())
   const previousEye=new T.Vector3(),previousLook=new T.Quaternion()
   function frame(now:number){
+    if(!pace.ready(now)){requestAnimationFrame(frame);return}
     const delta=now-last;last=now
     if(!document.hidden)waterloo.tick()
-    if(!paused&&!travelling&&!lift.visible&&!freeze&&!document.hidden){
+    if(!paused&&!travelling&&!lift.visible&&!freeze&&!document.hidden&&(!away||document.hasFocus())){
       if(delta>1&&delta<300)avg+=.05*(delta-avg)
       const turn=1-Math.abs(camera.quaternion.dot(previousLook))
       const moving=camera.position.distanceToSquared(previousEye)>.0001||turn>1e-6
       previousEye.copy(camera.position);previousLook.copy(camera.quaternion)
-      if(adaptive&&budget.sample(delta,moving,timer?.ms,turn>1e-5))sizeTargets()
-      update(clamp(delta*.001,.001,.084))
+      if(adaptive&&budget.sample(pace.cost(delta),moving,timer?.ms,turn>1e-5))sizeTargets()
+      update(clamp(delta*.001,.001,graphicsDetail().longest))
       const shadow=sun.shadow,auto=shadow.autoUpdate
       const endTiming=adaptive?timer?.begin(now,budget.level>=2||budget.level===1&&!moving):undefined
       if(!budget.refreshShadow(now,!!shadow.map))shadow.autoUpdate=false

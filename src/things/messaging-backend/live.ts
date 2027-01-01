@@ -1,4 +1,5 @@
 import {shiftPage,type Roster as Shift} from '../../shifts.ts'
+import {decided} from '../email-and-notices/journal.ts'
 import type {Owner} from './plans.ts'
 import type {Connections} from '../../connections.ts'
 import type {Save as Home} from '../../household.ts'
@@ -8,6 +9,7 @@ import type {PhoneNetwork} from '../phone-network-and-numbers/thing.ts'
 import type {Messaging} from './index.ts'
 import type {AnswerFacts,Topic} from './topics.ts'
 import {validFact} from './topics.ts'
+import {english,fixed} from '../localized-text-system/screen.ts'
 import {validRoster,type Roster} from './channels.ts'
 
 const unflushed=new WeakMap<Shift,string>()
@@ -50,10 +52,17 @@ export function liveSources(city:Connections,h:Home,r:Residents,phone:PhoneNetwo
     }
     if(job?.chatReservation===key)return {key,status:'booked' as const,receipt:'shifts/'+key}
   }
-  const employer:Owner={recover,result(key){
+  const till=english(fixed('shifts.wage.biryani-till'))
+  const employer:Owner={recover,result(key,{reference}){
     const job=city.state.data.employment as Booked|undefined
     if(job?.chatReservation!==key)return
-    if(job.phase==='finished'&&job.paid>0&&job.minute>=1320)return 'completed'
+    // One skip can carry the roster past the booked day. Its till wages still say who worked.
+    const worked=job.receipts.some(r=>'till/'+r.day===reference&&r.task===till&&!r.missed)
+    if(reference!=='till/'+job.day)return worked?'completed':'missed'
+    if(job.phase==='finished'){
+      if(!worked)return 'missed'
+      if(job.minute>=1320)return 'completed'
+    }
     if(job.phase==='dismissed'||job.phase==='reserve')return job.minute>=855?'missed':'cancelled'
   },reserve({key,guest,host,terms:s,instant}){
     const job=vacancy() as Booked|undefined
@@ -66,9 +75,11 @@ export function liveSources(city:Connections,h:Home,r:Residents,phone:PhoneNetwo
       const p=page()
       for(const [label,field] of p.fields)if(field.key===id){p.choices.get(label)?.();break}
     }
+    const before=job.phase
     if(job.phase==='vacancy')run('shifts.button.offer-to-cover')
     if(job.phase==='offer')run('shifts.button.accept-shift')
     if(job.phase!=='booked')return changed
+    decided(city.state.data,before)
     job.chatReservation=key
     unflushed.set(job,key)
     return recover(key)

@@ -78,11 +78,11 @@ test('the overview links the outdoor shader without changing later material comp
   const m=mesh.material,owner=m.onBeforeCompile,key=m.customProgramCacheKey
   const fog=sheet.fog=new T.FogExp2()
   sheet.add(mesh)
-  let linked,drawn,fail=false
+  let linked,drawn,target,fail=false
   const renderer={
     extensions:{has:name=>name==='KHR_parallel_shader_compile'},properties:{get:()=>({})},
-    compile(s,c){
-      assert.equal(s,sheet);assert.equal(c,camera);assert.equal(s.fog,null)
+    compile(s,c,into){
+      assert.equal(s,sheet);assert.equal(c,camera);assert.equal(s.fog,null);assert.equal(into,target)
       linked=m.customProgramCacheKey()
       if(fail)throw Error('link interrupted')
     },
@@ -90,11 +90,15 @@ test('the overview links the outdoor shader without changing later material comp
   }
   const binding=surfaces(renderer,scene,new T.Mesh(),{})
   try{
-    binding.linkFlight(sheet,camera)
+    assert.equal(binding.linkFlight(sheet,camera),false)
     assert.equal(linked,undefined)
     binding.bind(model(),camera.position)
-    binding.linkFlight(sheet,camera)
+    assert.equal(binding.linkFlight(sheet,camera),true)
     assert.notEqual(linked,key.call(m))
+    // Meshes that will join the street take its lights.
+    target=scene
+    binding.linkFlight(sheet,camera,scene)
+    target=undefined
     assert.equal(sheet.fog,fog)
     binding.worlds.add(sheet)
     renderer.renderBufferDirect(camera,sheet,mesh.geometry,m,mesh,null)

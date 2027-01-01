@@ -1,0 +1,54 @@
+[
+ {
+  "id": "hrdem-waterloo-2014",
+  "geometry": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -1644.21,
+      -2633.86
+     ],
+     [
+      2635.32,
+      -1643.84
+     ],
+     [
+      1644.16,
+      2633.63
+     ],
+     [
+      -2632,
+      1644.62
+     ],
+     [
+      -1644.21,
+      -2633.86
+     ]
+    ]
+   ]
+  },
+  "anchor": [
+   0.82,
+   0.14
+  ],
+  "properties": {
+   "key": "hrdem-waterloo-2014",
+   "city": "Waterloo",
+   "variant": "comparison-window",
+   "confidence": "observed",
+   "attributes": {
+    "flight": "hrdem-waterloo-2014",
+    "acquired": [
+     "2014-10-24",
+     "2014-11-03"
+    ],
+    "crs": "NAD83(CSRS) Canada Atlas Lambert, EPSG:3979",
+    "vertical": "CGVD2013",
+    "scale": 1,
+    "status": "compared",
+    "payload": "etag:7b3cbd4b6c51d9e434e3a3c5a6bd0c4c-2"
+   }
+  }
+ }
+]

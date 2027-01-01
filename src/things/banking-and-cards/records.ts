@@ -43,8 +43,7 @@ export function check(ok:unknown,reason='invalid'):asserts ok{if(!ok)throw Error
 export const text=(s:unknown):s is string=>typeof s==='string'&&!!s.trim()
 export const whole=(n:unknown,min=0,max=Number.MAX_SAFE_INTEGER):n is number=>Number.isSafeInteger(n)&&(n as number)>=min&&(n as number)<=max
 export const event=(t:{producer:string,serial:number})=>JSON.stringify([t.producer,t.serial])
-const toronto=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'})
-export const dateOf=(instant:number)=>toronto.format(instant)
+export {civil as dateOf} from '../game-clock/calendar.ts'
 export const following=(date:string)=>iso(Date.parse(date)/day+1)
 export const nextDay=(date:string)=>boundary(following(date),0)
 

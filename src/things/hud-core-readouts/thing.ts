@@ -75,7 +75,7 @@ export function setup(ctx:Context,clock=realtime){
       const a=activity.read()
       body.block(away||document.hidden||!!a.focus||a.action?.kind==='travel'||
         !document.body.matches('.ready.ui-ready')||document.body.matches('.paused,.flying,.ui-modal,.lifting,.duty')||
-        !!hud.hidden||!hud.isConnected||getComputedStyle(hud).visibility!=='visible'||!screen.occupied.map||
+        !!hud.hidden||!hud.isConnected||getComputedStyle(hud).visibility!=='visible'||!screen.radar||
         screen.capture==='blocking')
       view.schedule()
     }

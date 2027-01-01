@@ -55,9 +55,6 @@ export function register(stream:WorldStreaming,placements:PlacementService,heade
  const provider:Provider={id:owner,layer:owner,async stage(page,request,local){
   const acquired:PlacementHandle[]=[]
   const ctrl=new AbortController()
-  const timeout=AbortSignal.timeout(45000)
-  const cancel=()=>ctrl.abort()
-  timeout.addEventListener('abort',cancel,{once:true})
   const loading=AbortSignal.any([ctrl.signal,signal,request])
   let disposed=false,batch:Batch|undefined
   function check(){
@@ -129,7 +126,6 @@ export function register(stream:WorldStreaming,placements:PlacementService,heade
    dispose()
    throw e
   }finally{
-   timeout.removeEventListener('abort',cancel)
    remote.end()
   }
  }}

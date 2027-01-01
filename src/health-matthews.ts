@@ -184,7 +184,7 @@ function computers(r:Room,q:Furnish){
   q.pane(117.527,-50.747,0,4.659,true)
   q.tag('1034',115.048,-50.817,-half)
   q.carpet(118.489,-53.145,8.049,4.491,0x727878)
-  for(const x of [115.538,117.268,118.736,120.767])q.workstation(x,-54.719,0)
+  for(const x of [115.538,117.268,118.736,120.27])q.workstation(x,-54.719,0)
   for(const x of [115.542,116.961,118.382,121.438]){
     const z=x>120?-51.803:-51.207
     q.table(x,z,1.351,.742)
@@ -199,7 +199,8 @@ function computers(r:Room,q:Furnish){
       m.box(-.081,.786,.061,.018,.012,.071,0x86d7d1,LIGHT)
     })
   }
-  copier(r,...q.point(121.888,-54.671),boardText('city.counter.print-a-matthews-hall-map'),officeYaw)
+  // Beside the last computer, clear of the east wall.
+  copier(r,...q.point(121.43,-54.671),boardText('city.counter.print-a-matthews-hall-map'),officeYaw)
 }
 
 function boardrooms(r:Room,q:Furnish){

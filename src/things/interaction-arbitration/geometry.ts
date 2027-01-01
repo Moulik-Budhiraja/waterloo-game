@@ -1,7 +1,7 @@
 import type {Barrier,Physics} from '../../physics.ts'
 import {Grid} from '../../geo.ts'
 export type Point=Readonly<{x:number,y:number,z:number}>
-export type Space={base:Point,aim:Point,contact?:Point,path?:readonly Point[],reach:number,allowance:number,radius:number,terminal?:Barrier}
+export type Space={base:Point,aim:Point,contact?:Point,path?:readonly Point[],reach:number,allowance:number,radius:number,terminal?:Barrier|ReadonlySet<Barrier>}
 export class LocalIndex<T extends object>{
   private grid=new Grid<T>(12)
   private cells=new Map<T,number[]>()
@@ -53,7 +53,7 @@ export function intersects(p:Point,q:Point,w:Barrier){
   }
   return close(x,z,a,b,c,d)||close(u,v,a,b,c,d)||close(a,b,x,z,u,v)||close(c,d,x,z,u,v)
 }
-export function clear(phys:Physics,p:Point,q:Point,terminal?:Barrier){
+export function clear(phys:Physics,p:Point,q:Point,terminal?:Space['terminal']){
   if(!phys.walls||phys.current&&!phys.viewCast)return false
   if(phys.viewCast&&phys.viewCast(p.x,p.y,p.z,q.x,q.y,q.z)<1)return false
   const x=(p.x+q.x)/2,z=(p.z+q.z)/2,r=Math.max(Math.abs(p.x-q.x),Math.abs(p.z-q.z))/2
@@ -63,7 +63,7 @@ export function clear(phys:Physics,p:Point,q:Point,terminal?:Barrier){
       // Raked rooms use full-height movement rails along open aisles.
       // Their optical surfaces live in sight and the room camera mesh.
       if(bounds===phys.furniture&&!wall.camera&&phys.viewCast)continue
-      if(wall!==terminal&&intersects(p,q,wall))return false
+      if(wall!==terminal&&!(terminal instanceof Set&&terminal.has(wall))&&intersects(p,q,wall))return false
     }
   }
   return true

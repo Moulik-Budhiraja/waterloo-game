@@ -5,7 +5,7 @@ import type {Person} from '../../people.ts'
 import type {Context} from '../feature-modules/index.ts'
 import {links} from '../game-clock/live.ts'
 import {itemId,type Inventory} from '../inventory-and-ownership/index.ts'
-import {masks,playLayer,stopLayer,type Layer} from '../character-animation/layers.ts'
+import {masks,playLayer,smoothWeight,stopLayer,type Layer} from '../character-animation/layers.ts'
 import {families} from './families.ts'
 import {patchFrame,point,rotation,transport} from './profiles.ts'
 import {hand,type Grips,type Sweep} from './index.ts'
@@ -57,15 +57,15 @@ export function bindLegacy(ctx:Context,inventory:Inventory,grips:Grips,sweep:Swe
     if(!sample||sample.time!==time||!sample.available&&!grips.confirm(id,'carry').ok)return
     return new Matrix4().fromArray(sample.pose)
   }
-  const handlers=new Map<Person,Layer>()
+  const handlers=new Map<Person,Layer>(),carry=new Map<Person,number>()
   const loose=new Map<number,Vector3>()
-  function leash(person:Person,owner:string,time:number){
+  function leash(person:Person,owner:string,time:number,envelope?:()=>number){
     const h=person.body,previous=handlers.get(person)
     if(!h||h.controlled||!h.history.length)return
     if(previous&&!previous.ended&&previous.body===h&&previous.token===owner)return
     if(previous)stopLayer(previous,'rebind')
     const local=patchFrame(h,'L',lead.patches.L)
-    const result=playLayer(h,{kind:'held',token:owner,mask:masks.L,start:time,poseTime:()=>player.elapsed,rate:1,loop:true,clip:{duration:1},
+    const result=playLayer(h,{kind:'held',token:owner,mask:masks.L,start:time,poseTime:()=>player.elapsed,envelope,rate:1,loop:true,clip:{duration:1},
       targets:[{side:'L',socket:'palm',part:'loop',object:owner,level:'0',revision:1,local,
         frame:transport(h,lead,'L'),current:()=>transport(h,lead,'L'),sweep:(a,b,r)=>sweep(a,b,r,'hand','0')?.fraction}]})
     if(result.accepted)handlers.set(person,result.layer)
@@ -87,6 +87,7 @@ export function bindLegacy(ctx:Context,inventory:Inventory,grips:Grips,sweep:Swe
     for(const [key,c] of cases)if(c.actor==='player')grips.cancel(key,'response')
     if(pets?.s.phase==='walking'){
       pets.s.end=dropEnd(avatar).toArray()
+      pets.dropped=player.elapsed
       pets.leave()
       city.activity?.sync('pets',{hands:null})
     }
@@ -102,9 +103,9 @@ export function bindLegacy(ctx:Context,inventory:Inventory,grips:Grips,sweep:Swe
     if(station)delete station.carriedPose
     delete people.dogs.end
     for(const layer of handlers.values())stopLayer(layer,'unload')
-    handlers.clear();loose.clear()
+    handlers.clear();carry.clear();loose.clear()
   })
-  function update(){
+  function update(dt:number){
     for(const [id,c] of cases)if(c.time!==player.elapsed)grips.cancel(id,'transfer')
     if(holder&&(!holder.group.visible||homes?.busy||homes?.recovery))grips.cancel(stack,'transfer')
     const used=new Set<Person>()
@@ -120,11 +121,18 @@ export function bindLegacy(ctx:Context,inventory:Inventory,grips:Grips,sweep:Swe
     }
     if(pets){
       const s=pets.s,handler=s.pets[s.index].handler
-      const person=handler==='player'&&s.phase==='walking'?avatar:
-        handler==='Mina'&&pets.owner.group.visible?pets.owner:undefined
-      if(person&&!s.reach&&!s.release&&!s.fit){
+      const holder=handler==='player'&&s.phase==='walking'?avatar:handler==='Mina'?pets.owner:undefined
+      for(const person of [avatar,pets.owner]){
+        if(!person.group.visible)continue
+        // Ease between the gait and the carry on both sides of an exchange.
+        // A new body, as after travel, starts from the gait.
+        const on=person===holder&&!s.reach&&!s.fit
+        const from=handlers.get(person)?.body===person.body?carry.get(person)??0:0
+        const weight=Math.min(1,Math.max(0,from+(on?dt:-dt)/.4))
+        carry.set(person,weight)
+        if(!weight)continue
         used.add(person)
-        leash(person,itemId('oak','lead/'+s.index,1),person===avatar?player.elapsed:s.time)
+        leash(person,itemId('oak','lead/'+s.index,1),person===avatar?player.elapsed:s.time,()=>smoothWeight(carry.get(person)??0))
       }
     }
     for(const [person,layer] of handlers)if(!used.has(person)||layer.ended){

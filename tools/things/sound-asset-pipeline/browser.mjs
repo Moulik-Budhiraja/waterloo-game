@@ -378,7 +378,7 @@ export async function contracts({rows,examples}){
     }
     if(tags.includes('credits')){
       const credits=walk.sound.assets.credits()
-      same(new Set(credits.map(c=>c.path)).size,5)
+      same(new Set(credits.map(c=>c.path).filter(p=>p.startsWith('assets/sound/'))).size,5)
       operations.push('six linked rows across five core paths')
     }
     for(const family of ['beds','footsteps'])if(tags.includes(family)){

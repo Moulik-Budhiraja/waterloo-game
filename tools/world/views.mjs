@@ -46,6 +46,9 @@ async function render(out,list,root){
     page.on('pageerror',err=>errors.push(err.message))
     page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())})
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+    // Loading lays down the weather of past days. Choose the sky before it, or
+    // a winter capture shows the snow of a random forecast.
+    await page.addInitScript(()=>{localStorage['waterloo.atmosphere.v1']??='{"sky":"Clear"}'})
     await page.goto(url,{timeout:90000})
     await page.waitForFunction(()=>window.walk&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0')
     await page.evaluate(()=>{walk.freeze();walk.waterloo.set({sky:'Clear',minute:780})})

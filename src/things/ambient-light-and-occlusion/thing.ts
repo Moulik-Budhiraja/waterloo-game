@@ -1,3 +1,4 @@
+import {graphicsDetail} from '../../graphics-quality.ts'
 /// <reference lib="es2024.arraybuffer" />
 import {fieldDoors,leaves} from './doors.ts'
 import {geometryKey} from './geometry-key.ts'
@@ -322,7 +323,8 @@ export default {
           // During a staged jump do not suppress fallback shadows until
           // the destination actually has a compatible contact map.
           if(cache&&p.x>=cache.x&&p.x<cache.x+span&&p.z>=cache.z&&p.z<cache.z+span){
-            if(!sheet)segments=(contacts??=contactWriter())(cache,people,vehicles,paws,renderer)
+            const touching=graphicsDetail().contacts
+            if(!sheet)segments=touching?(contacts??=contactWriter())(cache,people,vehicles,paws,renderer):[]
             u.ambientMap.value=cache.map
             u.ambientOrigin.value.set(cache.x,cache.z)
             u.ambientSky.value.fromArray(sample.skyRGB);u.ambientGround.value.fromArray(sample.groundRGB)
@@ -331,7 +333,7 @@ export default {
             u.probeSnow.value=Math.min(1,sample.snowDepthM/.05)
             u.probeSun.value.fromArray(sample.activeDirection)
             u.probeBeam.value.fromArray(sample.D?sample.sunRGB:sample.moonRGB)
-            u.ambientMode.value=(mode==='no-contact'||sheet)?2:1
+            u.ambientMode.value=(mode==='no-contact'||sheet||!touching)?2:1
             u.ambientDebug.value=debug
             lens.localContacts=true
             for(const plane of planes.keys())plane.colorWrite=false

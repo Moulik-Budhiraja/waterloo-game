@@ -1,3 +1,4 @@
+import {graphicsDetail} from '../../graphics-quality.ts'
 import * as T from 'three'
 import {contact,edges,type Lens} from '../../lens.ts'
 import {glarePass} from './glare.ts'
@@ -123,7 +124,7 @@ export function graphicsPass(renderer:T.WebGLRenderer,lens:Lens){
     uniforms.glareImage.value=null
     uniforms.baseImage.value=input.texture??lens.screen.texture
     uniforms.zBuffer.value=lens.screen.depthTexture
-    uniforms.occlusion.value=lens.localContacts||input.texture?0:lens.grade.uniforms.occlusion.value
+    uniforms.occlusion.value=lens.localContacts||input.texture||!graphicsDetail().contacts?0:lens.grade.uniforms.occlusion.value
     uniforms.sceneScale.value=input.scale??1
     uniforms.manual.value=!!input.manual
     uniforms.bloomEnabled.value=input.bloom!==false

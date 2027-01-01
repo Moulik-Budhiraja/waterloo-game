@@ -3,14 +3,18 @@
 import {tmpdir} from 'node:os'
 import {parseArgs} from 'node:util'
 import {cases} from './things/performance-budget/cases.mjs'
-import {qualities} from '../src/graphics-quality.ts'
+import {details,qualities} from '../src/graphics-quality.ts'
 import {withPlayer} from './things/performance-budget/session.mjs'
 
-const {values:{retina,touch,orbit,tour,night,route,quality='full','min-seconds':seconds}}=parseArgs({options:{
+const {values:{retina,touch,orbit,tour,night,route,quality='full',detail,'min-seconds':seconds}}=parseArgs({options:{
   retina:{type:'boolean'},touch:{type:'boolean'},orbit:{type:'boolean'},tour:{type:'boolean'},
-  night:{type:'boolean'},route:{type:'string'},quality:{type:'string'},'min-seconds':{type:'string'}
+  night:{type:'boolean'},route:{type:'string'},quality:{type:'string'},detail:{type:'string'},'min-seconds':{type:'string'}
 }})
 if(!qualities.includes(quality))throw Error('Choose a quality from '+qualities.join(', '))
+// Single choices from Settings over that quality, such as pace=smooth,rooms=near.
+const own=(detail?.split(',')??[]).map(pair=>pair.split('='))
+for(const [key,value] of own)if(!Object.hasOwn(details,key)||!Object.hasOwn(details[key],value))
+  throw Error('Unknown detail '+key+'='+value)
 if(retina&&touch)throw Error('Choose one display layout')
 if(orbit&&tour)throw Error('Choose one camera route')
 // Slow frames cap simulated movement. A longer tour can complete a full
@@ -44,6 +48,7 @@ async function sample(c){
  const gpu=debug?gl.getParameter(debug.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)
  walk.freeze()
  walk.graphics=c.quality
+ for(const [key,value] of c.own)walk.detail(key,value)
  // Seed the wall clock through /conditions, then let schedules advance
  // normally. Setting a fixture minute suppresses all clock ticks.
  const clock=walk.clockQA.live()
@@ -133,7 +138,7 @@ async function sample(c){
 }
 
 await withPlayer(tmpdir(),async(browser,url)=>{
- console.log('Live gameplay diagnostic',browser.version(),{width,height,deviceScaleFactor,touch:!!touch,quality})
+ console.log('Live gameplay diagnostic',browser.version(),{width,height,deviceScaleFactor,touch:!!touch,quality,detail})
  for(const c of routes){
    const ctx=await browser.newContext({viewport:{width,height},deviceScaleFactor,isMobile:!!touch,hasTouch:!!touch,timezoneId:'America/Toronto',locale:'en-CA'})
    let timer
@@ -154,7 +159,7 @@ await withPlayer(tmpdir(),async(browser,url)=>{
        if(!document.querySelector('#retry').hidden)throw Error(document.querySelector('#status').textContent)
        return window.walk&&getComputedStyle(document.querySelector('#loading')).opacity==='0'
      },null,{timeout:90000})
-     const {gpu,rows,distance,angle,clockMs}=await Promise.race([page.evaluate(sample,{...c,quality,orbit:!!orbit}),new Promise((_,reject)=>{
+     const {gpu,rows,distance,angle,clockMs}=await Promise.race([page.evaluate(sample,{...c,quality,own,orbit:!!orbit}),new Promise((_,reject)=>{
        timer=setTimeout(()=>reject(Error('Gameplay sample stalled')),90000+(c.duration??0))
      })])
      if(errors.length)throw errors[0]

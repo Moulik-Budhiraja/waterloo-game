@@ -1,9 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
+import {createRequire} from 'node:module'
 import {cpSync,mkdirSync,mkdtempSync,realpathSync,rmSync,symlinkSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
+
+const require=createRequire(import.meta.url)
+function native(){
+ try{
+  createRequire(require.resolve('typescript-native/package.json')).resolve(`@typescript/typescript-${process.platform}-${process.arch}/package.json`)
+  return true
+ }catch{return false}
+}
 
 test('both compilers reject a type error and a stale install falls back to 5.9',t=>{
  const root=realpathSync(mkdtempSync(join(tmpdir(),'type-check-')))
@@ -29,5 +38,6 @@ test('both compilers reject a type error and a stale install falls back to 5.9',
  writeFileSync(join(root,'a.ts'),'export const n:number=1\n')
  for(const args of checks)assert.equal(run(...args).status,0)
  assert.match(run(...checks[2]).stderr,/TypeScript 7 is not installed/)
- assert.equal(run(script).stderr,'')
+ // Releases run these tests with borrowed packages, which can lack TypeScript 7 too.
+ assert.match(run(script).stderr,native()?/^$/:/TypeScript 7 is not installed/)
 })
