@@ -1176,6 +1176,38 @@ const cases={
       await t.page.evaluate(()=>{delete document.hasFocus});assert(await gone()>0)
     })
   },
+  // Play after a change: the readouts stay without the small map, and Space keeps
+  // its meaning for the mouse and for the keyboard.
+  async play(visit){
+    const strip=t=>t.page.evaluate(async()=>{
+      const loss=walk.city.damage.contact('player','environment','counter').loss
+      await new Promise(r=>setTimeout(r,500))
+      const n=document.querySelector('.body-strip'),b=n?.getBoundingClientRect()
+      return {loss,map:getComputedStyle(document.querySelector('#map')).visibility,
+        shown:n&&getComputedStyle(n).visibility==='visible'?[b.x,b.y].map(Math.round):null}
+    })
+    for(const at of [{width:1280,height:720},{width:390,height:844,touch:true}])await visit(at,async t=>{
+      const name='play-'+at.width
+      await t.page.evaluate(()=>walk.freeze(false))
+      const on=await strip(t);await t.shot(name+'-map')
+      await t.open('display');await t.click('#settings-settings-menu-show-map')
+      if(t.touch){await t.click('#settings-back');await t.click('#resume')}else{await t.press('Escape');await t.press('Escape')}
+      const off=await strip(t);await t.shot(name+'-no-map')
+      log[name]={on,off}
+      assert(on.loss>0&&off.loss>0);assert.deepEqual([on.map,off.map],['visible','hidden'])
+      assert(on.shown);assert.deepEqual(off.shown,on.shown,'The readouts keep their place')
+      if(t.touch)return
+      const focus=()=>t.page.evaluate(()=>document.activeElement.id)
+      await t.click('#phone');assert((await t.read()).phone)
+      await t.click('#phonePanel>button');assert.equal(await focus(),'scene')
+      const rise=t.page.evaluate(async()=>{const from=walk.p.y,end=performance.now()+700;let top=from;while(performance.now()<end){await new Promise(requestAnimationFrame);top=Math.max(top,walk.p.y)}return top-from})
+      await t.page.keyboard.press('Space',{delay:60})
+      log.rise=await rise;assert(log.rise>.2,'Rose '+log.rise);assert(!(await t.read()).phone)
+      for(let i=0;i<9&&await focus()!=='phone';i++)await t.press('Tab')
+      await t.page.keyboard.press('Space',{delay:60});await t.frame();assert((await t.read()).phone)
+      await t.press('Escape');assert.equal(await focus(),'phone')
+    })
+  },
   // Beyond the numbered checks: other devices, storage lines, late owners and enlarged text.
   async extra(visit){
     await visit({},async t=>{

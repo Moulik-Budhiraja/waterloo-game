@@ -7,6 +7,7 @@ import type {SaveState} from '../save-state/service.ts'
 import type {GameClock} from '../game-clock/index.ts'
 import {links} from '../game-clock/live.ts'
 import {accepts,createResidents,type Residents} from './index.ts'
+import {forgetDoors} from '../perception/accounts.ts'
 import {balances,working} from '../../household.ts'
 
 const id='resident-model'
@@ -61,7 +62,8 @@ export default {
       const {status}=store.snapshot(id,'status')
       if(status!=='durable')console.warn(id,status)
     }
-    const service=createResidents(now(),homes.town,ctx.saved as ReturnType<Residents['save']>,checkpoint,homes.s)
+    const saved=ctx.saved as ReturnType<Residents['save']>|undefined
+    const service=createResidents(now(),homes.town,saved&&forgetDoors(saved),checkpoint,homes.s)
     const session=sessions.get(ctx.plan)
     if(session)service.loadIdentity=async id=>{
       if(!service.get(id)){

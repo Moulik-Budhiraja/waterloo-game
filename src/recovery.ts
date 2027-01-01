@@ -4,6 +4,7 @@ import {fixed} from './things/localized-text-system/screen.ts'
 import type {Connections} from './connections.ts'
 import type {ActionPoint,Activity} from './actions.ts'
 import {firstName} from './city-state.ts'
+import {calendarBook} from './things/game-clock/calendar.ts'
 import {establishedAttendance} from './shifts.ts'
 
 type Cause='Fall'|'Slip'|'Injury'
@@ -12,13 +13,16 @@ export type Episode={
   slot?:number,ticket?:number,seen?:boolean,home?:boolean,helper?:number
 }
 const time=(m:number)=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0')
+const campus=calendarBook()
 export function closing(day:number){
   const d=new Date(day*86400000),w=d.getUTCDay()
   if(!w||w===6)return 0
   if(day===Date.UTC(2026,11,21)/86400000)return 705
-  // UW Campus Wellness exceptions and the 2026-27 winter closure.
+  // Statutory holidays and the other days on which UW closes its offices.
+  if(campus.record(day).closed)return 0
+  // UW's published winter closures, then Campus Wellness exceptions.
   const stamp=d.toISOString().slice(0,10)
-  if(stamp>='2026-12-24'&&stamp<='2027-01-03'||stamp==='2027-02-15')return 0
+  if(stamp>='2026-12-24'&&stamp<='2027-01-03'||stamp>='2027-12-24'&&stamp<='2028-01-03')return 0
   if(stamp>='2026-12-22'&&stamp<='2026-12-23'||stamp>='2027-01-04'&&stamp<='2027-01-08'||
     stamp>='2027-02-16'&&stamp<='2027-02-19')return 990
   return w===2||w===3?1170:990
@@ -142,7 +146,8 @@ export class Recovery{
   }
   private syncAppointment(h:Episode,now:number){
     if(now>h.latest){h.latest=now;this.city.state.save()}
-    if(h.slot!==undefined&&h.latest>h.slot+10&&!h.seen){
+    // An older save can hold a booking for a day on which the clinic is closed.
+    if(h.slot!==undefined&&!h.seen&&(h.latest>h.slot+10||!closing(Math.floor(h.slot/1440)))){
       delete h.slot;delete h.ticket;this.city.state.save()
       this.city.notify(words('recovery.notice.appointment-missed-rebook-from-recovery'))
     }

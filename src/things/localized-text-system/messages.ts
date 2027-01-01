@@ -1,3 +1,4 @@
+import {emailMessages} from '../email-and-notices/messages.ts'
 import {laserMessages} from '../laser-cutting-and-cnc/messages.ts'
 import {bodyMessages} from '../hud-core-readouts/messages.ts'
 import {touchMessages} from '../touch-hud-layout/messages.ts'
@@ -9,6 +10,7 @@ import {materialMessages} from '../crafting-materials/messages.ts'
 import {sportsMessages} from '../sports-rules/messages.ts'
 import {traitMessages} from '../personality-traits/messages.ts'
 import {moodMessages} from '../moods-and-emotions/messages.ts'
+import {gameMessages} from '../tabletop-minigames/messages.ts'
 import type {Profile} from './formats.ts'
 
 export type Channel='interface'|'speech'|'sound'|'display'|'help'
@@ -102,6 +104,8 @@ export const messages=[
   ...traitMessages,
   ...moodMessages,
   ...sportsMessages,
+  ...gameMessages,
+  ...emailMessages,
   message('crafting-system.printer.quote','Printer material, inserts, cost and supports',
     {name:'literal',grams:'count',price:'cents',polymer:['pla','petg','reclaimed'],inserts:['with','without'],support:['one','none']},
     printerQuote('reclaimed',' + 20 g inserts','no supports'),printerQuote('recyclé',' + inserts 20 g','sans support')),
@@ -636,6 +640,7 @@ export const messages=[
   message("shifts.response.shift-complete-count-3-on-time","shifts · response",{"count":"count"}," · Shift complete · {count}/3 on time",null),
   message("shifts.response.task-earned-amount","shifts · response",{"task":"literal","amount":"cents"},"{task} · Earned {amount}",null),
   message("shifts.response.the-lead-covered-your-30-minute-unpaid-break","shifts · response",{},"The lead covered your 30-minute unpaid break.",null),
+  message("shifts.response.earned-amount-before-break","shifts · response",{"amount":"cents"},"Earned {amount}. The lead covered your 30-minute unpaid break.","Salaire versé : {amount}. Votre pause non payée de 30 minutes a été couverte."),
   message("shifts.response.dismissed","shifts · response · dismissed",{},"Two missed shifts. Your job ended. Reapply in a week.",null),
   message("shifts.response.value-biryani-please","shifts · response",{"value":"literal"},"{value} biryani, please.",null),
   message("shifts.response.we-need-someone-through-closing-handoff","shifts · response",{},"We need someone through closing handoff.",null),
@@ -1013,6 +1018,8 @@ export const messages=[
   message("connections.history.cancelled-job","connections · history",{},"Cancelled job","Travail annulé"),
   message("connections.notice.retrieve-backpack-for-take","connections · notice",{},"Pick up your backpack to take food without paying.","Ramassez votre sac à dos pour prendre de la nourriture sans payer."),
   message("connections.notice.retrieve-backpack-for-keys","connections · notice",{},"Pick up your backpack to use the car keys.","Ramassez votre sac à dos pour utiliser les clés de la voiture."),
+  message("connections.notice.backpack-full-for-keys","connections · notice",{},"Your backpack is full. Make room for the car keys.","Votre sac à dos est plein. Faites de la place pour les clés de la voiture."),
+  message("connections.notice.backpack-full-for-order","connections · notice",{},"Your backpack is full. Make room for the order.","Votre sac à dos est plein. Faites de la place pour la commande."),
   message("connections.notice.car-access-costs-12","connections · notice",{},"Car access costs $12",null),
   message("connections.notice.delivery-payment-failed","connections · notice",{},"Payment failed. Try the delivery again.","Le paiement a échoué. Réessayez la livraison."),
   message("connections.notice.dropped-satchel","connections · notice",{},"Dropped satchel",null),
@@ -1030,6 +1037,8 @@ export const messages=[
   message("connections.notice.step-closer-and-check-your-order","connections · notice",{},"Step closer and check your order.",null),
   message("connections.notice.step-closer-to-hand-over-the-order","connections · notice",{},"Step closer to hand over the order.",null),
   message("connections.notice.throw-failed","connections · notice",{},"Couldn’t throw. Try again from another spot.","Lancer impossible. Réessayez depuis un autre endroit."),
+  message("connections.notice.save-conflict","Saving stopped",{},"Progress isn’t being saved. This game is open in another tab. Reload to continue.","La partie n’est plus sauvegardée. Elle est ouverte dans un autre onglet. Rechargez la page pour continuer."),
+  message("connections.notice.save-failed","Saving stopped",{},"Progress isn’t being saved. Keep this tab open and check browser storage.","La partie n’est plus sauvegardée. Gardez cet onglet ouvert et vérifiez le stockage du navigateur."),
   message("connections.notice.stop-where-there-is-room-by-a-door","connections · notice",{},"Stop where there is room by a door",null),
   message("connections.notice.your-bag-is-full-open-your-phone","connections · notice",{},"Your bag is full. Open your phone.","Votre sac est plein. Ouvrez le téléphone."),
   message("connections.page.calling-customer","connections · page",{},"Calling customer","Appel au client"),
@@ -1780,6 +1789,7 @@ export const messages=[
   message('cycle.status.first','Cycle feedback',{},'Let Maya off first','Laissez d’abord descendre Maya'),
   message('cycle.status.rental','Cycle feedback',{},'Rental unavailable','Location indisponible'),
   message('cycle.status.rental-debt','Rental refused',{debt:'cents'},'Rental unavailable: {debt} outstanding','Location indisponible : solde dû de {debt}'),
+  message('cycle.status.debt-paid','Rental debt paid',{debt:'cents'},'Paid the {debt} you owed. You can rent again.','Solde de {debt} réglé. Vous pouvez louer de nouveau.'),
   message('cycle.status.returned-short','Rental returned with a balance',{paid:'cents',debt:'cents'},'Returned: paid {paid}, {debt} outstanding','Retour : montant payé {paid}, solde dû {debt}'),
   message('cycle.status.declined','Cycle feedback',{},'Sale declined','Vente refusée'),
   message('cycle.status.grip','Cycle feedback',{},'Move beside the right grip','Placez-vous à côté de la poignée droite'),

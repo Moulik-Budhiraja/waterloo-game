@@ -7,15 +7,21 @@ const base='https://www.openstreetmap.org/',verified='2026-12-19'
 const fire='https://www.waterloo.ca/fire-and-emergency-services/contact-waterloo-fire-rescue/'
 const municipal='https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/'
 const days=['Su','Mo','Tu','We','Th','Fr','Sa']
+const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
 const metres=p=>project(p,'EPSG:4326').map(n=>n/100)
 const minute=s=>Number(s.split(':')[0])*60+Number(s.split(':')[1])
-export function parse(raw){
+export const parse=raw=>posted(raw)?.week
+// The ordinary week, with any public holiday hours and dates closed every year.
+export function posted(raw){
  if(!raw)return
- const week=days.map(()=>[])
- if(raw==='24/7')return days.map(()=>[[0,1440]])
+ const week=days.map(()=>[]),yearly=[]
+ let holiday
+ if(raw==='24/7')return {week:days.map(()=>[[0,1440]])}
  for(const part of raw.replace(/,\s*(?=[A-Z][a-z]+ [0-9])/g,(s,i)=>/\d$/.test(raw.slice(0,i))?';':s).split(';')){
   const segment=part.trim().replaceAll(', ',',')
-  if(/^PH |^[A-Z][a-z]{2} /.test(segment))continue
+  const date=/^([A-Z][a-z]{2}) (\d\d) off$/.exec(segment),month=months.indexOf(date?.[1])+1
+  if(month)yearly.push(String(month).padStart(2,'0')+'-'+date[2])
+  if(/^[A-Z][a-z]{2} /.test(segment))continue
   const match=/^(?:([A-Za-z,-]+) )?(off|\d\d?:\d\d-\d\d?:\d\d(?:,\d\d?:\d\d-\d\d?:\d\d)*)$/.exec(segment)
   if(!match)return
   const ranges=match[2]==='off'?[]:match[2].split(',').map(pair=>{
@@ -24,13 +30,16 @@ export function parse(raw){
   })
   if(ranges.some(([a,b])=>a>=1440||b>2880))return
   for(const span of (match[1]??'Su-Sa').split(',')){
-   if(span==='PH')continue
+   if(span==='PH'){holiday=ranges;continue}
    const [first,last=first]=span.split('-').map(s=>days.indexOf(s))
    if(first<0||last<0)return
    for(let i=first;;i=(i+1)%7){week[i]=ranges;if(i===last)break}
   }
  }
- return week.some(x=>x.length)?week:undefined
+ if(!week.some(x=>x.length))return
+ // Holiday hours that match every ordinary day say nothing new.
+ if(week.every(x=>JSON.stringify(x)===JSON.stringify(holiday)))holiday=undefined
+ return {week,...holiday&&{holiday},...yearly.length&&{yearly}}
 }
 function policy(r){
  const t=r.tags,a=t.amenity,n=r.name
@@ -58,9 +67,9 @@ function policy(r){
 const analogues={bar:'way/150154104',nightclub:'node/5565232331',restaurant:'node/778321957',clinic:'node/4035501238',worship:'way/268198265',theatre:'way/458503468',library:'way/43251385',shop:'way/165512577'}
 function hours(r,category,raw){
  const observed=r.tags.opening_hours
- const parsed=category!=='response'&&parse(observed)
- const week=parsed||parse(raw)||days.map(()=>[])
- return {week,exceptions:{},url:parsed?base+r.sources[0]:category==='response'?fire:analogues[category]?base+analogues[category]:base+r.host,
+ const parsed=category!=='response'&&posted(observed)
+ const plan=parsed||posted(raw)||{week:days.map(()=>[])}
+ return {...plan,exceptions:{},url:parsed?base+r.sources[0]:category==='response'?fire:analogues[category]?base+analogues[category]:base+r.host,
   notice:parsed?observed:'Inferred '+category+' service from site use and wishlist. '+raw+(observed?' (unparsed '+observed+')':'')}
 }
 export function ledger(){return JSON.parse(fs.readFileSync(new URL('./city.json',import.meta.url)))}
