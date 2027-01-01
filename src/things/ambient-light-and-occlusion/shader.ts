@@ -148,7 +148,11 @@ export function materialBinding(m:T.Material&{finishBinding?:unknown},values:Uni
     s.fragmentShader=sampling+s.fragmentShader.replace('#include <lights_fragment_begin>',`
       #include <lights_fragment_begin>
       vec3 aoPoint=${point};
+#ifdef AMBIENT_FACE
+      vec3 aoFace=AMBIENT_FACE;
+#else
       vec3 aoFace=normalize(cross(dFdx(aoPoint),dFdy(aoPoint)));
+#endif
       vec3 aoNormal=inverseTransformDirection(normal,viewMatrix);
       vec4 aoWeights; vec3 aoLocal; float aoFactor;
       ${m.transparent||tracked.get(m)?.kind==='rooms'?'aoLocal=vec3(0.);aoWeights=vec4(0.);aoFactor=1.;':'irradiance+=ambientChange(aoPoint,aoFace,aoNormal,aoWeights,aoLocal,aoFactor);'}`)
