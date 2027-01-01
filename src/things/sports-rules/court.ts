@@ -62,7 +62,9 @@ export function open(ctx:Pick<Context,'physics'>,eye:{x:number,y:number,z:number
 }
 /** One match drawn on a court: bodies for its players, the ball, and the events their play makes. */
 export function createCourt(ctx:Context,residents:Residents,match:Match,players:readonly Player[],dice:number,from?:Pick<Field,'bodies'|'ball'>,
-  desk?:Desk,judges:readonly Judge[]=[],blow:()=>void=()=>{}){
+  desk?:Desk,judges:readonly Judge[]=[],blow:()=>void=()=>{},
+  /** Whether everybody is waiting for the player to come back, with the ball dead. */
+  waits:()=>boolean=()=>false){
   const first=match.snapshot(),{place,id:key}=first,c=Math.cos(place.yaw),s=Math.sin(place.yaw),{people:crowd,physics,ground}=ctx
   const out=(u:number,v:number)=>[place.x+u*c+v*s,place.z-u*s+v*c] as const
   const into=(x:number,z:number)=>({u:(x-place.x)*c-(z-place.z)*s,v:(x-place.x)*s+(z-place.z)*c})
@@ -94,7 +96,7 @@ export function createCourt(ctx:Context,residents:Residents,match:Match,players:
     return {id:o.id,pace:o.pace??65,scale:crowd.appearance(shirt,n).scale}
   })
   const field=createField({seed:dice,entries,from,officials,benches:organised,begun:organised&&first.instant>1000,script,
-    rim:Math.abs(place.length-basketball.length)<.01?basketOffset:place.length/2-1.566,worth:first.rules==='basketball-pickup'?[1,2]:[2,3],rules:()=>state,
+    rim:Math.abs(place.length-basketball.length)<.01?basketOffset:place.length/2-1.566,worth:first.rules==='basketball-pickup'?[1,2]:[2,3],rules:()=>state.phase==='dead'&&waits()?{...state,phase:'break'}:state,
     emit(kind:Kind,actor,data?:Data,target?:string){
       const status=match.event({source,serial:serial+1,instant:match.snapshot().instant,kind,actor,...(target?{target}:{}),...(data?{data}:{})})
       if(status==='committed'||status==='late'||status==='invalid')serial++
@@ -343,10 +345,10 @@ export function regulars(workers:readonly Worker[],residents:Residents,day:numbe
 }
 
 // Metres and seconds. Players may be there when the player loads in beside the court, but never appear beside them later.
-const begins=130,ends=160,unseen=60,settling=15,rest=90,stale=3*3600000,hours=[9,21],beside=2.5
+const begins=130,ends=160,unseen=60,settling=15,rest=90,stale=3*3600000,leap=10*60000,hours=[9,21],beside=2.5
 const chat={reply:.6,after:3,ready:5}
 export type Say=(line:{kind:'next'|'ahead'|'straight'|'picked'|'missed'|'dropped'|'out'|'left'|'called'|'refused'|'fouled'|'flagrant'|'captains'|'heard'|'technical'|'ejected'|
-  'waiting'|'staying'|'benched'|'on'|'onto'|'seat'|'skipped'|'period'|'unskipped'|'rated',name?:string,count?:number})=>void
+  'waiting'|'staying'|'benched'|'on'|'onto'|'seat'|'skipped'|'period'|'unskipped'|'rated'|'night'|'weather'|'hurt'|'home',name?:string,count?:number})=>void
 /** What the player could do on the court now. The provider in thing.ts offers it. */
 export type Choice={verb:'call'|'quit'|'pass'|'shoot'|'check'|'foul'|'argue'|'off'|'stay'|'skip'|'rate',target?:string,at?:{x:number,y:number,z:number},points?:number}
 /** A match somebody else runs on the court, with prompts of its own. */
@@ -404,6 +406,10 @@ export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,resid
   let court:Court|undefined,players:readonly Player[]=[],matchId='',wait=0,age=0,held=false,asking=''
   /** Between games: who plays next once they are picked, and how long the player has to come. */
   let settled='',sides:Sides|null=null,call=0,out=0,reply:null|{t:number,straight:boolean}=null
+  /** Why no new game can start now, what the player has heard about it, and whether they know that they are picked. */
+  let shut:'night'|'weather'|null=null,told:'night'|'weather'|null=null,asked=false
+  /** Seconds that a game from before a reload still waits for the player. */
+  let back=0,then=now()
   let last:{x:number,z:number}|undefined
   /** A match with officials, drawn by whoever runs it. */
   let visiting:Visit|undefined
@@ -445,21 +451,34 @@ export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,resid
     }
     return found
   }
-  const line=()=>court&&!over(court.state.phase)?court.match.snapshot().line:undefined
+  const line=()=>{const s=court?.match.snapshot();return s&&!over(s.phase)?s.line:undefined}
   const playing=()=>{const l=line();return !!l&&(l.a.active.includes(player)||l.b.active.includes(player))}
+  const short=()=>{const l=line();return !!l&&court!.state.phase==='dead'&&(l.a.active.length<3||l.b.active.length<3)}
   /** Where the player is: metres outside the lines, and metres inside them. */
   function edge(){
     const p=ctx.player,c=Math.cos(place.yaw),s=Math.sin(place.yaw),dx=p.x-place.x,dz=p.z-place.z
     const level=Math.abs(p.y-ctx.ground.at(place.x,place.z))<1.5
     return {out:level?distance({...place,world,y:0},p.x,p.z):Infinity,in:Math.min(place.length/2-Math.abs(dx*c-dz*s),place.width/2-Math.abs(dx*s+dz*c))}
   }
+  const onCourt=()=>edge().in>=0&&edge().out===0
+  /** Everybody has long given up on this game. No one is sent on for them, and the queue stays as it is. */
+  function expire(match:Match){
+    const {line}=match.snapshot(),on=[...line.a.active,...line.b.active],{groups}=book
+    book.groups=[];book.streak=null
+    while(!over(match.snapshot().phase))match.leave(match.snapshot().line.a.active[0]??match.snapshot().line.b.active[0],'left')
+    book.groups=[...groups,on.filter(p=>p!==player)].filter(g=>g.length);engine.keep()
+    if(on.includes(player))say({kind:'home'})
+  }
+  /** A game that was still on when the court was last here. */
+  const unfinished=({x,y,z}:Place)=>service.near(world,x,y,z,1).find(m=>m.snapshot().id.startsWith(prefix)&&!over(m.snapshot().phase))
+  /** The player's own game goes on after a reload, late or in rain too, as it would have without one. */
+  const owed=()=>{const l=unfinished(spot())?.snapshot().line;return !!l&&(l.a.active.includes(player)||l.b.active.includes(player))}
   function start(minute:number,from?:Field){
     const place=spot()
     if(!Number.isFinite(place.y))return
-    const kept=service.near(world,place.x,place.y,place.z,1).find(m=>m.snapshot().id.startsWith(prefix)&&!over(m.snapshot().phase))
+    const kept=unfinished(place)
     let match=kept??null
-    // Everybody has long gone home. No one is sent on for them.
-    if(kept&&now()-kept.snapshot().start>stale){book.groups=[];while(!over(kept.snapshot().phase))kept.leave(kept.snapshot().line.a.active[0]??kept.snapshot().line.b.active[0],'left');return}
+    if(kept&&now()-kept.snapshot().start>stale){expire(kept);return}
     const member=(id:string,side:Side,waits=false):Player=>({id,side,waits,name:known?.list?.find(w=>w.id===id)?.name??residents.get(id)?.name})
     const bystanders=()=>queue.people().filter(id=>id!==player).map((id,i)=>member(id,i%2?'b':'a',true))
     if(kept){
@@ -500,11 +519,22 @@ export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,resid
       match=service.match(matchId)
     }
     if(!match)return
-    court?.stop();sides=null;call=0;out=0
-    court=createCourt(ctx,residents,match,players,seed(match.snapshot().id),from,engine,[],()=>{queue.respect(-2);say({kind:'flagrant'})})
+    court?.stop();sides=null;call=0;out=0;back=0
+    const team=players.filter(p=>!p.waits&&p.side===players.find(o=>o.id===player&&!o.waits)?.side)
+    // The page was loaded again during their game, and they are somewhere else now. The others wait for them.
+    if(kept&&team.length&&!onCourt())back=limits.back
+    court=createCourt(ctx,residents,match,players,seed(match.snapshot().id),from,engine,[],()=>{queue.respect(-2);say({kind:'flagrant'})},()=>back>0)
+    if(back){const mate=team.find(p=>p.id!==player);if(mate)say({kind:'picked',name:nameOf(mate.id),count:back})}
   }
   const called=()=>!!sides&&[...sides.a,...sides.b].includes(player)
   const needsReservation=()=>!queue.has(player)&&(queue.retained(player)||call>0&&called())
+  /** In the queue, picked, or staying on after a win. */
+  const waiting=()=>queue.has(player)||called()||queue.retained(player)
+  /** Somebody picked goes back to the front of the queue, and the next person plays. */
+  function miss(){
+    sides=queue.miss(sides!)
+    if(!sides)call=0
+  }
   /** The end of a game: the winners stay or not, and the player's respect. */
   function finish(){
     const s=court!.match.snapshot()
@@ -523,34 +553,34 @@ export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,resid
       book.groups.unshift([player]);engine.keep()
     }
     queue.releaseWinners()
-    court!.stop();court=undefined;wait=delay;sides=null;call=0
+    court!.stop();court=undefined;wait=delay;sides=null;call=0;back=0
   }
   function between(dt:number,hour:number){
     finish()
     if(!sides&&queue.has(player))wait=Math.min(wait,chat.after)
     wait-=dt
     if(wait>0)return
-    const open=hour>=hours[0]&&hour<hours[1]&&dry()
-    if(!open){
+    if(shut){
       if(away()>unseen*1.8)unload(rest)
-      else wait=rest
+      // Sides that are picked already play when they can, and the player is called again then.
+      else{wait=waiting()?chat.after:rest;asked=false}
       return
     }
     if(!sides){
-      sides=queue.pick()
+      sides=queue.pick();asked=false
       if(!sides){wait=rest;return}
-      if(called()){
-        call=limits.call
-        const team=sides.a.includes(player)?sides.a:sides.b,captain=team.find(p=>p!==player)!
-        court!.greet(captain);say({kind:'picked',name:nameOf(captain)})
-      }
     }
-    if(called()&&!(edge().in>=0&&edge().out===0)){
+    if(called()&&!asked){
+      asked=true;call=limits.call
+      const team=sides.a.includes(player)?sides.a:sides.b,captain=team.find(p=>p!==player)!
+      court!.greet(captain);say({kind:'picked',name:nameOf(captain)})
+    }
+    if(called()&&!onCourt()){
       call-=dt
       if(call>0)return
-      sides=queue.miss(sides)
+      miss()
       say({kind:'missed'})
-      if(!sides){call=0;wait=chat.after;return}
+      if(!sides){wait=chat.after;return}
     }
     start(hour*60,court!.field)
     if(sides)wait=chat.ready
@@ -559,28 +589,48 @@ export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,resid
   function presence(dt:number){
     const p=ctx.player,{travelling,down}=status(),jumped=!!last&&Math.hypot(p.x-last.x,p.z-last.z)>30
     last={x:p.x,z:p.z}
-    if(queue.tick(dt,away(),!!sides&&called())){
+    // Nobody misses a turn while there are no games.
+    if(queue.tick(shut?0:dt,away(),!!sides&&called())){
       if(sides&&called()){
-        sides=queue.miss(sides);queue.leave(player)
-        if(!sides){call=0;wait=rest}
+        miss();queue.leave(player)
+        if(!sides)wait=rest
       }
       say({kind:'dropped'})
     }
-    if(!playing()){out=0;return}
-    if(down){court!.match.leave(player,'hurt');return}
+    if(!playing()){out=back=0;return}
+    if(down){
+      const on=replace('hurt')
+      if(on!==null)say(on?{kind:'hurt',name:nameOf(on)}:{kind:'out'})
+      return
+    }
+    if(back>0){
+      if(onCourt())back=0
+      else if((back-=dt)<=0){
+        // As after any call, somebody goes on for them and they are next. Without anybody the place stays open.
+        if(!queue.people().some(p=>p!==player)||replace('away')===null)back=limits.back
+        else{book.groups.unshift([player]);engine.keep();say({kind:'missed'})}
+      }
+      out=0
+      return
+    }
     if(edge().out<=limits.out){out=0;return}
     out+=dt
     if(out<limits.leaving&&!travelling&&!jumped)return
-    const before=line()!,side=before.a.active.includes(player)?'a':'b',i=before[side].active.indexOf(player)
-    if(court!.match.leave(player,'left')!=='committed')return
+    const on=replace('left')
+    if(on===null)return
     queue.respect(-1);out=0
-    const on=line()?.[side].active[i]
     say(on?{kind:'left',name:nameOf(on)}:{kind:'out'})
+  }
+  /** The player is out of the live game. Gives whoever took the place, if anybody did, and null when nothing changed. */
+  function replace(reason:string){
+    const before=line()!,side=before.a.active.includes(player)?'a':'b',i=before[side].active.indexOf(player)
+    if(court!.match.leave(player,reason)!=='committed')return null
+    back=0
+    return line()?.[side].active[i]
   }
   /** A side that is short is filled at a dead ball: the player if they stand on the court, else a resident. */
   function fill(){
-    const l=line()
-    if(!l||court!.state.phase!=='dead'||l.a.active.length>=3&&l.b.active.length>=3)return
+    if(!short())return
     const first=queue.people().find(p=>p!==player||edge().out===0)
     if(!first)return
     queue.leave(first)
@@ -600,24 +650,32 @@ export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,resid
     /** What E does here, most useful first. */
     choices(facing:{x:number,z:number}):Choice[]{
       if(visiting)return visiting.choices(facing)
-      if(!court||held)return []
-      const by=playing()?court.offender():null
-      if(by){
+      if(held)return []
+      const by=court&&playing()?court.offender():null
+      if(court&&by){
         // Beside whoever did it. With the ball in hand it takes a look at them.
         const at=above(court,by,1.3)
         if(angle(at,facing)<(court.field.bodies.find(b=>b.self)?.held?.4:1.2))return [{verb:'foul',target:by.id,at}]
       }
-      if(playing()&&court.field.bodies.some(b=>b.self))return ballChoices(ctx,court,facing)
+      if(court&&playing()&&court.field.bodies.some(b=>b.self))return ballChoices(ctx,court,facing)
       const e=edge()
-      if(e.out>beside||e.in>beside||called()||queue.retained(player))return []
+      if(e.out>beside||e.in>beside)return []
       const dx=place.x-ctx.player.x,dz=place.z-ctx.player.z
       if((dx*facing.x+dz*facing.z)/(Math.hypot(dx,dz)||1)<.2)return []
-      if(queue.has(player))return [{verb:'quit'}]
+      // Without a game to come, somebody who is picked or stays on may give that up too.
+      if(queue.has(player)||shut&&waiting())return [{verb:'quit'}]
+      if(!court||waiting()||shut&&!short())return []
       if(!over(court.state.phase)&&court.match.snapshot().out.includes(player))return []
       return [{verb:'call'}]
     },
     act(c:Choice):boolean{
       if(visiting)return visiting.act(c)
+      if(c.verb==='quit'){
+        if(sides&&called())miss()
+        if(!queue.leave(player))return false
+        reply=null;say({kind:'out'})
+        return true
+      }
       if(!court)return false
       if(c.verb==='foul'){
         const answer=court.match.call(player,c.target!,'foul')
@@ -627,11 +685,6 @@ export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,resid
       }
       if(c.verb==='pass'||c.verb==='check')return court.field.use(c.target)
       if(c.verb==='shoot')return court.field.use()
-      if(c.verb==='quit'){
-        if(!queue.leave(player))return false
-        reply=null;say({kind:'out'})
-        return true
-      }
       const answer=over(court.state.phase)?queue.join(player)?'queued':'duplicate':court.match.join(player)
       if(answer!=='queued'&&answer!=='committed')return false
       reply={t:chat.reply,straight:answer==='committed'}
@@ -639,9 +692,26 @@ export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,resid
     },
     update(dt:number,hour:number){
       age+=dt
+      const t=now(),jump=t-then>dt*1000+leap
+      then=t
       if(held)return
+      shut=hour<hours[0]||hour>=hours[1]?'night':dry()?null:'weather'
+      if(court&&line()&&t-court.match.snapshot().start>stale)expire(court.match)
+      if(jump){
+        // Time has gone by at once. Without a game to play people went home, and others may be here by now.
+        age=0
+        if(!court)wait=0
+        else if(!line()&&(shut||t-court.match.snapshot().start>stale))unload(0)
+      }
       presence(dt)
       const d=away()
+      if(!shut)told=null
+      // A game that has begun goes on in the rain, which may stop before it ends. At night it is the last.
+      else if(told!==shut&&d<=begins&&waiting()&&(shut==='night'||!line())){
+        told=shut
+        if(!reply?.straight)reply=null
+        say({kind:shut})
+      }
       if(court){
         if(reply&&(reply.t-=dt)<=1e-9){
           // Whoever stands nearest among those waiting answers, or anybody when nobody waits.
@@ -658,7 +728,7 @@ export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,resid
         between(dt,hour)
         return
       }
-      if(d>begins||hour<hours[0]||hour>=hours[1]||!dry()||age>settling&&d<unseen)return
+      if(d>begins||age>settling&&d<unseen||shut&&!owed())return
       wait-=dt
       if(wait>0)return
       if(known?.day!==today())summon()

@@ -83,9 +83,9 @@ export default {
     const say:Say=({kind,name='',count=0})=>{
       const who={name:literal(name,'en-CA')}
       ctx.city.notify(kind==='rated'?ref('sports-rules.court.rated',{count}):kind==='waiting'||kind==='staying'||kind==='onto'||kind==='seat'||kind==='skipped'||kind==='period'||kind==='unskipped'?ref(`sports-rules.court.${kind}`):
-        kind==='ahead'?ref('sports-rules.court.ahead',{...who,count}):kind==='picked'?ref('sports-rules.court.picked',{...who,seconds:limits.call}):
+        kind==='ahead'?ref('sports-rules.court.ahead',{...who,count}):kind==='picked'?ref('sports-rules.court.picked',{...who,seconds:count||limits.call}):
         kind==='ejected'?ref('sports-rules.court.ejected',{seconds:bounds.leave/1000}):
-        kind==='missed'||kind==='dropped'||kind==='out'||kind==='flagrant'||kind==='captains'||kind==='heard'||kind==='technical'?ref(`sports-rules.court.${kind}`):ref(`sports-rules.court.${kind}`,who))
+        kind==='missed'||kind==='dropped'||kind==='out'||kind==='night'||kind==='weather'||kind==='home'||kind==='flagrant'||kind==='captains'||kind==='heard'||kind==='technical'?ref(`sports-rules.court.${kind}`):ref(`sports-rules.court.${kind}`,who))
     }
     const status=()=>{const s=activity.read();return {travelling:!!s.support,down:!!s.status.down||s.restraint!=='free'}}
     const park=parkGame(ctx,engine,residents,()=>clock.now().instant,()=>{const e=air.current();return e.precipitation==='none'&&!e.storm},say,

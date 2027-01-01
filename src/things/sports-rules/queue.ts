@@ -7,7 +7,7 @@ export type Book={groups:string[][]
   /** Seconds the player has been far away while in the queue. */
   away:number}
 export type Sides={a:string[],b:string[]}
-export const me='player',size=3,least=2,limits={wins:3,call:60,far:40,away:300,out:15,leaving:10} as const
+export const me='player',size=3,least=2,limits={wins:3,call:60,back:120,far:40,away:300,out:15,leaving:10} as const
 const start=5
 export const fresh=():Book=>({groups:[],streak:null,respect:start,away:0})
 const words=(v:unknown,most:number)=>Array.isArray(v)&&v.length>0&&v.length<=most&&v.every(p=>typeof p==='string'&&p.length>0&&p.length<=120)
@@ -62,7 +62,8 @@ export function createQueue(book:Book,skill:(id:string)=>number,able:(id:string)
       return true
     },
     leave(id:string){
-      if(!book.groups.some(g=>g.includes(id)))return false
+      if(!retained(id)&&!book.groups.some(g=>g.includes(id)))return false
+      staying=staying.filter(p=>p!==id)
       remove(id);changed()
       return true
     },

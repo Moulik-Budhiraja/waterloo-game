@@ -9,19 +9,22 @@ import {leagueGame} from './game.ts'
 const c=Math.cos(basketball.yaw),s=Math.sin(basketball.yaw)
 const at=(u,v)=>({x:basketball.x+u*c+v*s,z:basketball.z-u*s+v*c})
 /** The park game on flat empty ground, with 60 townspeople and no drawing. */
-async function world(saved){
+async function world(saved,where=[0,95]){
   const people=Array.from({length:60},(_,i)=>({id:'p'+(1000+i),name:'Resident '+i,household:'h'+i,age:20+i%25,shift:null}))
   const player={x:0,y:0,z:0,heading:0},said=[],state={travelling:false,down:false}
+  // The clock stands still until a test moves it, as it does when the time is pinned.
+  const air={now:Date.parse('2026-06-16T12:00:00-04:00'),hour:12,dry:true}
   const residents={get:id=>people.find(p=>p.id===id),alias(){},loadIdentity:async id=>people.find(p=>p.id===id)}
   const ctx={player,scene:new T.Scene(),signal:{aborted:false},ground:{at:()=>0},avatar:{body:{controlled:true}},
     city:{workers:people},physics:{move:(x,z,y,dx,dz)=>[x+dx,z+dz],blocked:()=>false},
     people:{uniforms:new Map(),guidance:new Map(),encounters:{active:new Map()},outfit:()=>({}),appearance:()=>({scale:1}),hold:null}}
-  const engine=createRules({now:()=>Date.parse('2026-06-16T12:00:00-04:00'),saved})
-  const park=parkGame(ctx,engine,residents,()=>Date.parse('2026-06-16T12:00:00-04:00'),()=>true,e=>said.push(e),()=>state)
+  const engine=createRules({now:()=>air.now,saved})
+  const park=parkGame(ctx,engine,residents,()=>air.now,()=>air.dry,e=>said.push(e),()=>state)
   ctx.residents=residents
-  const w={ctx,engine,park,said,state,player,
+  const w={ctx,engine,park,said,state,player,air,
+    skip(hours){air.now+=hours*3600000;air.hour=(air.hour+hours)%24},
     go(u,v){Object.assign(player,at(u,v))},
-    step(seconds,each){for(let i=0;i<Math.round(seconds*20);i++){engine.update(.05);park.update(.05,12);if(each?.())return i*.05}return seconds},
+    step(seconds,each){for(let i=0;i<Math.round(seconds*20);i++){engine.update(.05);park.update(.05,air.hour);if(each?.())return i*.05}return seconds},
     snap:()=>park.court.match.snapshot(),
     /** Forward is towards the middle of the court. */
     choices(u=0,v=0){const to=at(u,v),dx=to.x-player.x,dz=to.z-player.z,d=Math.hypot(dx,dz)||1;return park.choices({x:dx/d,z:dz/d})},
@@ -34,8 +37,9 @@ async function world(saved){
       })
       return w.snap()
     }}
-  w.go(0,95)
+  w.go(...where)
   w.step(1);await new Promise(r=>setTimeout(r,20));w.step(6)
+  if(where[1]!==95)return w
   assert(park.court,'a game is on');assert.equal(park.court.field.bodies.length,8)
   return w
 }
@@ -215,6 +219,117 @@ test('acceptance 13: in the park the player calls a foul with E for three second
   assert.deepEqual(w.choices(),[{verb:'quit'}])
   assert.ok(w.park.act(w.choices()[0]))
   assert.equal(w.park.queue.has('player'),false)
+})
+/** The player calls next at the sideline, and the game before theirs ends. */
+async function after(winner){
+  const w=await world()
+  w.go(0,8.5);w.step(1);assert(w.park.act({verb:'call'}));w.step(1);w.win(winner)
+  return w
+}
+/** In a live game, on the court. */
+async function inGame(){
+  const w=await after('a')
+  w.step(3.2);w.go(3,0);w.step(40,()=>w.park.court.state.phase==='live');assert(w.park.playing())
+  return w
+}
+/** The player comes near, and the town's pages load. */
+async function arrive(w,v){w.go(0,v);w.step(1);await new Promise(r=>setTimeout(r,20));w.step(6);return w}
+const count=(w,kind)=>w.said.filter(e=>e.kind===kind).length
+test('nobody is offered a game that cannot follow, and the court is open again after the rain or in the morning',async()=>{
+  for(const [shut,open] of [[a=>{a.dry=false},a=>{a.dry=true}],[a=>{a.hour=21},a=>{a.hour=9}],[a=>{a.hour=3},a=>{a.hour=12}]])for(const ended of [false,true]){
+    const w=await world();w.go(0,8.5);w.step(1)
+    if(ended){w.win('a');w.step(.1)}
+    assert.deepEqual(w.choices(),[{verb:'call'}]);const n=w.said.length
+    shut(w.air);w.step(1);assert.deepEqual(w.choices(),[]);assert.equal(w.said.length,n,'somebody who asked for nothing hears nothing')
+    open(w.air);w.step(.1);assert.deepEqual(w.choices(),[{verb:'call'}])
+  }
+})
+test('a picked player hears why there is no game, may leave, and is called for a whole minute again after the rain',async()=>{
+  for(const [why,shut] of [['weather',a=>{a.dry=false}],['night',a=>{a.hour=21}]]){
+    const w=await after('b');w.step(3.2)
+    assert.equal(w.said.at(-1).kind,'picked');w.step(40)
+    shut(w.air);w.step(.1);assert.deepEqual(w.said.at(-1),{kind:why})
+    const {id}=w.snap();w.go(3,0);w.step(120)
+    assert.equal(w.snap().id,id,'no game starts');assert.equal(count(w,why),1,'told once');assert.equal(count(w,'missed'),0)
+    w.go(0,8.5);w.step(.1);assert.deepEqual(w.choices(),[{verb:'quit'}])
+    Object.assign(w.air,{dry:true,hour:12});w.step(3.2)
+    assert.equal(count(w,'picked'),2);assert.deepEqual(w.choices(),[])
+    w.step(50);assert.equal(count(w,'missed'),0,'the minute starts again')
+    w.go(3,0);w.step(40,()=>w.park.playing());assert(w.park.playing());assert.notEqual(w.snap().id,id)
+  }
+  const w=await after('b');w.step(3.2);w.air.dry=false;w.step(.1)
+  assert(w.park.act(w.choices()[0]));assert.equal(w.said.at(-1).kind,'out');assert(!w.park.queue.has('player')&&!w.park.sides?.a.concat(w.park.sides.b).includes('player'))
+  w.step(1);assert.deepEqual(w.choices(),[])
+  const {id}=w.snap();w.air.dry=true;w.step(100,()=>w.snap().id!==id);assert.equal(w.snap().phase,'dead','the others play without them');assert(!w.park.playing())
+})
+test('somebody waiting hears it when the last game of the day cannot be theirs, and after a game in rain',async()=>{
+  const night=await world();night.go(0,8.5);night.step(1);night.park.act({verb:'call'});night.step(1)
+  night.air.hour=21;night.step(.1);assert.equal(night.said.at(-1).kind,'night');assert(night.park.court.state.phase!=='final')
+  assert.deepEqual(night.choices(),[{verb:'quit'}])
+  const rain=await world();rain.go(0,8.5);rain.step(1);rain.park.act({verb:'call'});rain.step(1)
+  rain.air.dry=false;rain.step(30);assert.equal(count(rain,'weather'),0,'the game goes on, and the rain may stop')
+  rain.win('a');rain.step(.1);assert.equal(rain.said.at(-1).kind,'weather')
+  // Shelter further off for an hour does not cost the turn.
+  rain.go(0,95);rain.step(900);assert(rain.park.queue.has('player'));assert.equal(count(rain,'dropped'),0)
+  rain.go(0,8.5);rain.air.dry=true;rain.step(3.2);assert.equal(rain.said.at(-1).kind,'picked')
+  // The winners keep the court, and somebody of theirs may go home too.
+  const won=await inGame();won.win(won.snap().line.a.active.includes('player')?'a':'b');won.air.dry=false;won.step(.1)
+  assert(won.park.queue.retained('player'));assert.equal(won.said.at(-1).kind,'weather')
+  won.go(0,8.5);assert.deepEqual(won.choices(),[{verb:'quit'}]);assert(won.park.act({verb:'quit'}))
+  assert(!won.park.queue.retained('player')&&!won.park.queue.has('player'));won.step(1);assert.deepEqual(won.choices(),[])
+})
+test('a place can be given up beside an empty court, and waits there until the morning',async()=>{
+  const w=await after('b');w.step(3.2);w.air.hour=21;w.step(.1);w.go(0,120);w.step(4);assert.equal(w.park.court,undefined)
+  w.go(0,8.5);w.step(1);assert.deepEqual(w.choices(),[{verb:'quit'}])
+  w.skip(12.5);w.step(1);await new Promise(r=>setTimeout(r,20));w.step(6)
+  assert(w.park.court,'people are there again after a night of waiting');assert.equal(w.park.queue.ahead('player'),0)
+  assert(w.park.act({verb:'quit'}));assert.deepEqual(w.choices(),[{verb:'call'}])
+})
+test('a reload during a game costs nothing, and the others wait two minutes for the player',async()=>{
+  const w=await inGame(),{id,score}=w.snap(),{respect}=w.park.queue.book,saved=JSON.parse(JSON.stringify(w.engine.save()))
+  const back=await world(saved,[0,600]);back.step(20);assert.equal(back.park.court,undefined);assert.deepEqual(back.said,[])
+  await arrive(back,120);assert.equal(back.snap().id,id)
+  assert.deepEqual([back.said.length,back.said[0].kind,back.said[0].count],[1,'picked',120])
+  back.step(100);assert(back.park.playing());assert.equal(back.snap().phase,'dead');assert.deepEqual(back.snap().score,score)
+  back.go(3,0);back.step(40,()=>back.park.court.state.phase==='live');assert(back.park.playing());assert.equal(back.park.court.state.phase,'live')
+  assert.equal(back.park.queue.book.respect,respect);assert.equal(back.said.length,1)
+  // The rule for walking out holds again from here.
+  back.go(0,23.5);back.step(10.2);assert(!back.park.playing());assert.equal(back.park.queue.book.respect,respect-1)
+  // Somebody who does not come is next, as after any call.
+  const late=await world(saved,[0,600]);await arrive(late,100);const t=late.step(200,()=>!late.park.playing())
+  assert(t>110&&t<120,String(t));assert.deepEqual(late.said.map(e=>e.kind),['picked','missed'])
+  assert.equal(late.park.queue.ahead('player'),0);assert.equal(late.park.queue.book.respect,respect);assert.equal(late.snap().id,id)
+  late.step(60,()=>late.park.court.state.phase==='live');assert.equal(late.park.court.state.phase,'live','play goes on')
+  // Their own game is there in rain and after closing time too, and one from hours ago is over.
+  const wet=await world(saved,[0,600]);wet.air.dry=false;await arrive(wet,120);assert.equal(wet.snap().id,id)
+  const old=await world(saved,[0,600]);old.skip(4);await arrive(old,120)
+  assert.deepEqual(old.said.map(e=>e.kind),['home']);assert.equal(old.park.queue.book.respect,respect);assert(!old.park.playing())
+})
+test('a knocked down player hears who took the place',async()=>{
+  const w=await inGame(),side=w.snap().line.a.active.includes('player')?'a':'b',i=w.snap().line[side].active.indexOf('player'),n=w.said.length
+  w.state.down=true;w.step(3)
+  const on=w.ctx.residents.get(w.snap().line[side].active[i]).name.split(' ')[0]
+  assert.deepEqual(w.said.slice(n),[{kind:'hurt',name:on}])
+  // Without anybody to go on, they are simply out.
+  const alone=await inGame();alone.park.queue.book.groups=[];const m=alone.said.length
+  alone.state.down=true;alone.step(.1);assert.deepEqual(alone.said.slice(m),[{kind:'out'}])
+})
+test('a game left standing for hours is over, whether the time was waited out, skipped or played through',async()=>{
+  for(const [how,pass] of [['one wait',w=>w.skip(15)],['many waits',w=>{for(let i=0;i<15;i++){w.skip(1);w.step(.5)}}],
+    ['a fast clock',w=>{for(let i=0;i<900;i++){w.skip(1/60);w.step(.05)}}]]){
+    const w=await world(),{id}=w.snap(),{respect}=w.park.queue.book
+    w.go(0,8.5);w.step(1);w.park.act({verb:'call'});w.step(1)
+    pass(w);w.step(1);assert.equal(w.air.hour.toFixed(2)%24,3)
+    assert.notEqual(w.engine.service.match(id)?.snapshot().phase,'live',how);assert.notEqual(w.engine.service.match(id)?.snapshot().phase,'dead',how)
+    assert(!w.park.court||['final','abandoned'].includes(w.snap().phase),how)
+    assert(w.park.queue.has('player')||w.park.sides?.a.concat(w.park.sides.b).includes('player'),how+': the place is still theirs')
+    assert.equal(w.said.at(-1).kind,'night',how);assert.deepEqual(w.choices(),[{verb:'quit'}],how);assert.equal(w.park.queue.book.respect,respect,how)
+  }
+  const late=await world();late.go(0,8.5);late.skip(15);late.step(1);assert.equal(late.park.court,undefined,'nobody stands there at three in the morning')
+  const noon=await world(),{id}=noon.snap();noon.go(0,8.5);noon.skip(2.9);noon.step(1);assert.equal(noon.snap().id,id,'up to three hours it is the same game')
+  noon.skip(.2);noon.step(1);await new Promise(r=>setTimeout(r,20));noon.step(1);assert.notEqual(noon.snap().id,id);assert.equal(noon.snap().phase,'dead','and after that another one is on')
+  const mine=await inGame(),{respect}=mine.park.queue.book;mine.skip(5);mine.step(1)
+  assert.equal(mine.said.at(-1).kind,'home');assert(!mine.park.playing());assert.equal(mine.park.queue.book.respect,respect)
 })
 test('a league game planned for next week does not keep the pickup players off the court',async()=>{
   const w=await world(),{place}=w.snap();w.go(0,400);w.step(1);assert.equal(w.park.court,undefined)
