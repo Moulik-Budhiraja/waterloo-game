@@ -48,8 +48,10 @@ export async function verify(signature,data){
 
 export function authorize(state,proof,now=Date.now()){
  const roster=state.roster
- const actor=roster?.keys.find(k=>k.key===proof.key)?.id
- if(!actor||roster.until<=now||Math.abs(proof.time-now)>90000)
+ // Check the list before the key, so the reply is the same for every key.
+ if(!(roster?.until>now))throw Object.assign(Error('The board’s collaborator list has expired, so it cannot check any key. Retry after the host refreshes the list'),{status:403})
+ const actor=roster.keys.find(k=>k.key===proof.key)?.id
+ if(!actor||Math.abs(proof.time-now)>90000)
   throw Object.assign(Error('A current GitHub repository collaborator key is required'),{status:403})
  const seen=state.used??={}
  for(const [n,end] of Object.entries(seen))if(end<now)delete seen[n]
