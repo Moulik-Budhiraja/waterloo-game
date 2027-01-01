@@ -79,10 +79,10 @@ export function install(ctx:Context,link:Link,seed:number){
   flush()
   recovering=false
   const service=createClock(saved?seed:adopt(seed,c.state.data,h),{saved,checkpoint(record){
-    const {learning,employment,supply,picnic,health,cash,history,people,lester}=c.state.data
+    const {learning,employment,supply,picnic,health,cash,history,people,lester,notices}=c.state.data
     if(!homes.ownsSave())return conflict()
     const id=record.transaction
-    journal=JSON.parse(JSON.stringify({id,priorHome:homes.savedHome,city:{clockTransaction:id,learning,employment,supply,picnic,health,cash,history,people,lester},
+    journal=JSON.parse(JSON.stringify({id,priorHome:homes.savedHome,city:{clockTransaction:id,learning,employment,supply,picnic,health,cash,history,people,lester,notices},
       home:{...h,clockTransaction:id}})) as Journal
     ctx.checkpoint()
     return !journal&&!needsHouseholdReload.has(c)

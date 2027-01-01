@@ -10,6 +10,7 @@ import {plantViews} from './things/level-of-detail/plants.ts'
 import {shareSceneUniforms} from './scene-uniforms.ts'
 import {walkingShadow} from './walking-shadow.ts'
 import {classifiedsQA} from './things/classifieds-and-marketplace/registry.ts'
+import {mailQA} from './things/email-and-notices/registry.ts'
 import {labs as timetableLabs} from './things/grt-network-and-timetables/thing.ts'
 import {labs as grtLabs} from './things/grt-bus-fleet/thing.ts'
 import {checkoutCase} from './things/checkout-counters-and-tills/view.ts'
@@ -1748,6 +1749,7 @@ async function start(){
     get gripQA(){return gripQA(city,render)},
     get meleeQA(){return city.melee?.qa},
     get classifiedsQA(){return classifiedsQA.get(city)},
+    get mailQA(){return mailQA.get(city)},
     get inventoryQA(){return inventoryQA(city,render)},
     get clockQA(){return clockQA(city)},
     get resultsQA(){return resultsProbes.get(city)},
