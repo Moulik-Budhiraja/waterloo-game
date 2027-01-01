@@ -192,8 +192,10 @@ test('a rejected tile costs only itself, and idle workers are released',async t=
 })
 
 test('weak devices keep a core for the game',()=>{
-  assert.deepEqual([1,2,4,16].map(cores=>crewSize(false,cores)),[0,1,3,3])
+  assert.deepEqual([1,2,4,16].map(cores=>crewSize(false,cores)),[0,1,2,3])
   assert.equal(crewSize(true,8),2)
+  // A single worker must not take over the loading screen's own work.
+  assert.deepEqual([1,2].map(size=>new TileWorkers(size).boots),[false,true])
 })
 
 test('a failed worker leaves the tile and its contacts to this thread',async t=>{

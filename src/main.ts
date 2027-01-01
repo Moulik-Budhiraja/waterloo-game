@@ -237,7 +237,7 @@ async function start(){
   data.assembly=session.local?.assembly??await asset('assembly.json').then(r=>r.json())
   const ground=session.ground
   ground.surfaces=new Surfaces(data,ground)
-  ground.surfaces.workers=tileWorkers
+  if(tileWorkers?.boots)ground.surfaces.workers=tileWorkers
   tileWorkers?.prepare(setupOf(data,ground.queries.buffer as ArrayBuffer))
   await ground.surfaces.connect(session.world,data.date)
   const plan=new Plan(data,ground)
@@ -251,6 +251,7 @@ async function start(){
   session.onError=terrain.onError=fail
   const initial=terrain.loadStart(origin.x,origin.z,410)
   await initial // Place the first outdoor props on the committed faces.
+  ground.surfaces.workers=tileWorkers
   const grass=await meadow(phys,gfx,mobile)
   terrain.group.add(grass.mesh)
   const arch=new Architecture(plan,gfx,mobile),woods=new Woods(plan,gfx,!!session.local)

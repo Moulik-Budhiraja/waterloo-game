@@ -10,11 +10,12 @@ type Reply={ready:true}|{id:number,tile?:PackedTile,error?:string}
 type Job={id:number,request:TileRequest,wanted:()=>boolean,resolve:(tile?:PackedTile)=>void,sent?:boolean,done?:boolean,tile?:PackedTile}
 type Member={worker:Worker,ready:boolean,job?:Job,quiet:number}
 
-// Leave a core for the game. Every worker warms up its own copy of the
+// Most processors report two threads for each core, and the game and its
+// GPU driver need one core. Every worker also warms up its own copy of the
 // compiler and holds 60 to 90 MB while it runs, so a fourth one costs more
 // than it saves. Touch devices have less memory to lend.
 export function crewSize(mobile:boolean,cores=navigator.hardwareConcurrency||2){
- return Math.min(mobile?2:3,cores-1)
+ return Math.min(mobile?2:3,cores>>1)
 }
 
 // Compile survey tiles on other threads. Every request settles, in the
@@ -28,7 +29,7 @@ export class TileWorkers{
  private faults=0
  private rest=0
  private timer?:ReturnType<typeof setInterval>
- private size:number
+ readonly size:number
  private launch:()=>Worker
  constructor(size:number,launch=()=>new Worker(script!,{type:'module'})){this.size=size;this.launch=launch}
  static start(mobile:boolean){
@@ -36,9 +37,12 @@ export class TileWorkers{
   if(!script||typeof Worker==='undefined'||size<1)return
   const workers=new TileWorkers(size)
   // Fetch and compile the script while the city itself downloads.
-  workers.guard(()=>{while(workers.crew.length<size)workers.hire()})
+  if(workers.boots)workers.guard(()=>{while(workers.crew.length<size)workers.hire()})
   return workers
  }
+ // One worker is no faster than this thread, which has nothing else to do
+ // behind the loading screen. Alone, it only serves travel and walking.
+ get boots(){return this.size>1}
  stats(){return {workers:this.crew.length,waiting:this.line.length,faults:this.faults}}
  prepare(setup:Setup){
   this.setup=setup
