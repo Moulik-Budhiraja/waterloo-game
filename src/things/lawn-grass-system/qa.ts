@@ -81,11 +81,12 @@ export function controls(lawn:Lawn){
     freezeActors:(on=true)=>walk().freeze(on),
     pose:(x:number,z:number,yaw:number,pitch:number)=>walk().go(x,z,yaw,pitch),
     async settled(){await loader.settled;await turf.api.grassReady([...ctx.ground.surfaces!.tiles.keys()]);lawn.update(ctx.player.elapsed)},
-    // Replace the whole lawn by one plot, or give null to put it back.
+    // Replace the whole lawn by one plot, or give null to put it back. A plot
+    // follows the calendar, whatever the lawns in play do.
     patch(next:Patch|null,draw:Force={}){
       live()
-      if(!next){patch=undefined;force={};Object.assign(inputs,usual);lawn.reset();return null}
-      const season=next.season??usual.season()
+      if(!next){release();patch=undefined;force={};Object.assign(inputs,usual);lawn.reset();return null}
+      const season=next.season??lawn.living()
       const t=grown(next.control,season)
       patch=next;force=draw
       const {api}=turf
@@ -113,7 +114,7 @@ export function controls(lawn:Lawn){
       return !edges.some(e=>crosses(x-ux*r,z-uz*r,x+ux*r,z+uz*r,e))
     },
     forceDraw(mode:'full'|'automatic'|'constrained'){inputs.mode=mode;return mode},
-    season(next?:Season){inputs.season=next?()=>next:usual.season},
+    season(next?:Season|'calendar'){inputs.season=next==='calendar'?lawn.living:next?()=>next:usual.season},
     wind(next?:number[]){inputs.wind=next?(_p,out)=>{for(let i=0;i<out.length;i+=2){out[i]=next[0];out[i+1]=next[1]}}:usual.wind},
     climate(values:Record<string,unknown>){
       const t=env.trace()

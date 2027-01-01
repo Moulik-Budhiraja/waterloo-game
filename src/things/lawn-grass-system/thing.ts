@@ -17,7 +17,7 @@ import type {WorldStreaming} from '../world-streaming/index.ts'
 import {base} from './base.ts'
 import {batch,load,url,type Art} from './blades.ts'
 import {service as turfService} from './index.ts'
-import {id,tall} from './profiles.ts'
+import {id,inPlay,tall} from './profiles.ts'
 import {seed,slots} from './roots.ts'
 import {plant,reader} from './surface.ts'
 import {residents,type Source} from './window.ts'
@@ -42,9 +42,10 @@ export function install(ctx:Context,outline:Ring){
     physics.outdoor.blocked(x,y+.1,z,r,.18)
   const site:Source={bounds:limits,height:(x,z)=>ctx.ground.at(x,z),
     plant:(i,j)=>plant(stem,i,j,cells.block(i,j),occupied)}
+  const living=()=>{const {V,S}=calendar.ground('turf');return {vigour:V,stress:S}}
   // The probe can replace any input. Play never does.
   const inputs={source:site,wind:(points:Float32Array,out:Float32Array)=>wind.batch(points,out) as unknown,
-    season:()=>{const {V,S}=calendar.ground('turf');return {vigour:V,stress:S}},mode:'automatic',qualified:()=>true}
+    season:()=>inPlay(living()),mode:'automatic',qualified:()=>true}
   const turf=turfService({ground,run,bounds:limits,season:()=>inputs.season(),
     cover(x,y,z){const s=layer.sample({x,y,z});return {snowDepthM:s?.snowDepthM??0,wetness:s?.wetness??0}}})
   let mesh:ReturnType<typeof batch>|undefined,unbind:(()=>void)|undefined
@@ -144,7 +145,7 @@ export function install(ctx:Context,outline:Ring){
     bury(elapsed)
     turf.settle()
   }
-  return {ctx,run,area,outline,ground,env,calendar,layer,turf,store,substrate,loader,start,inputs,site,reset,update,stem,cells,occupied,
+  return {ctx,run,area,outline,ground,env,calendar,living,layer,turf,store,substrate,loader,start,inputs,site,reset,update,stem,cells,occupied,
     get mesh(){return mesh},
     stats(){
       return {...loader.stats(),...store.stats(),...turf.stats(),blades:drawn,triangles:3*drawn,squares:mesh?.geometry.instanceCount??0,

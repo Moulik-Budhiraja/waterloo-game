@@ -10,7 +10,7 @@ import {Surfaces} from '../ground-surfaces/index.ts'
 import {Atlas} from '../ground-surfaces/atlas.ts'
 import {hash} from '../material-library/catalog.ts'
 import {generations} from '../weeds-and-volunteer-plants/loader.ts'
-import {checked,coverage,exposed,fallback,linear,grown,profiles,smooth,tall,volume} from './profiles.ts'
+import {checked,coverage,exposed,fallback,inPlay,linear,grown,neighbour,profiles,seasonalLawns,smooth,stand,tall,volume} from './profiles.ts'
 import {cell,draws,first,seed} from './roots.ts'
 import {crosses,join,plant,reader,rooted} from './surface.ts'
 import {capacity,pack,residents} from './window.ts'
@@ -49,6 +49,16 @@ test('season, cut and bare ground scale the lawn as specified',()=>{
  assert.deepEqual([8,10,12].map(volume),[1,.5,0])
  for(const bad of [{height:301},{height:-1},{density:193},{density:NaN},{cut:-1},{bare:1.1},{colour:'red'},{profile:'moss'}])
   assert.throws(()=>checked({profile:'lawn',...bad}),RangeError)
+})
+test('the lawn in play stays in its July state until every lawn can change',()=>{
+ const winter={vigour:0,stress:0},drought={vigour:1,stress:1}
+ assert.equal(seasonalLawns,false)
+ for(const season of [winter,drought,healthy]){
+  const t=grown(stand(),inPlay(season))
+  assert.deepEqual([t.height,t.density],[80,160]);assert.deepEqual(t.colour,linear(neighbour))
+  // The switch hands the same seasons through untouched, in the stated colour.
+  assert.deepEqual(inPlay(season,true),season);assert.deepEqual(grown(stand(true),season),grown({profile:'lawn'},season))
+ }
 })
 test('without a calendar the noon ramps and an ordinary fortnight stand in',()=>{
  const noon=(m,d,h=16)=>Date.UTC(2026,m-1,d,h)

@@ -92,6 +92,9 @@ const trials={
    check(water+' mm of water',near(s.height,height)&&near(s.blades,count)&&near(s.drawn,count,.05)&&near(s.tall,height,.1),
     {stress:s.season.stress,height:s.tall,blades:s.drawn})
   }
+  // The last take left 5 mm of water, so the calendar calls for straw.
+  const held=await page.evaluate(()=>{const q=walk.grassQA;q.patch(null);walk.render();return {plot:q.patch({control:{profile:'lawn'},x:-704.5,z:-696.5}).stress,...(q.patch(null),q.sample())}})
+  check('until milestone 3 the lawn in play ignores the dry spell',held.plot===1&&july(held),{height:held.height,blades:held.blades})
   const wind=await page.evaluate(async()=>{
    await capture.prepare({'seasonal-phenology':{march:0,september:0,liquidMm:20}},17)
    const q=walk.grassQA
@@ -122,28 +125,32 @@ const trials={
     return {cover,height:Math.max(...blades.map(b=>b.height))*1000,roots:JSON.stringify(blades.map(b=>b.root))}
    })
    q.patch(null)
-   return {height:s.height,colour:s.colour,rows}
+   return {height:s.height,colour:s.colour,rows,play:q.sample()}
   })
   check('dormant height',near(dormant.height,48)&&all(dormant.colour,linear8('8c805f'),1e-6),{height:dormant.height})
   check('snow leaves 0, 0, 24 and 48 mm',all(dormant.rows.map(r=>r.height),[0,0,24,48],.05)&&
    dormant.rows.every(r=>r.roots===dormant.rows[0].roots),dormant.rows.map(r=>r.height))
-  // The same covers through the weather, on the real lawn.
-  const melt=[]
-  for(const cover of [1,.56,.32,.08]){
-   const r=await snow.page.evaluate(({cover,v})=>{
-    const q=walk.grassQA
-    q.climate({snowDepthM:.05*cover});walk.update(0,true);walk.render()
-    const c=walk.chase.camera.clone()
-    c.position.fromArray(v.at);c.rotation.set(-v.angles[1],v.angles[0],0,'YXZ')
-    const {colour}=q.sample(),ids=JSON.stringify(q.rootList(-706,-697))
-    return {cover:walk.gfx.air.snowpack.value,colour,ids,...q.compare([{at:c.position.toArray(),rotation:c.quaternion.toArray()}],['full']).rows[0]}
-   },{cover,v:views[2]})
-   melt.push(r)
-   await snow.shots('melt-'+cover,['macro'])
+  check('until milestone 3 the lawn in play ignores the winter',july(dormant.play),{height:dormant.play.height,blades:dormant.play.blades})
+  // The same covers through the weather, on the real lawn, as milestone 3
+  // will have it and as it is played now.
+  for(const [name,season,colour] of [['dormant','calendar','8c805f'],['in play',undefined,'5f7939']]){
+   const melt=[]
+   for(const cover of [1,.56,.32,.08]){
+    const r=await snow.page.evaluate(({cover,v,season})=>{
+     const q=walk.grassQA
+     q.season(season);q.climate({snowDepthM:.05*cover});walk.update(0,true);walk.render()
+     const c=walk.chase.camera.clone()
+     c.position.fromArray(v.at);c.rotation.set(-v.angles[1],v.angles[0],0,'YXZ')
+     const {colour}=q.sample(),ids=JSON.stringify(q.rootList(-706,-697))
+     return {cover:walk.gfx.air.snowpack.value,colour,ids,...q.compare([{at:c.position.toArray(),rotation:c.quaternion.toArray()}],['full']).rows[0]}
+    },{cover,season,v:views[2]})
+    melt.push(r)
+    await snow.shots(name.replace(' ','-')+'-melt-'+cover,['macro'])
+   }
+   check(name+': covered blades leave nothing and thin snow shows them',melt.every((r,i)=>near(r.cover,[1,.56,.32,.08][i]))&&
+    !melt[0].pixels&&!melt[1].pixels&&melt[2].pixels>100&&melt[3].pixels>melt[2].pixels&&melt[3].pixels<300000,melt.map(r=>r.pixels))
+   check(name+': melting changes neither colour nor roots',melt.every(r=>all(r.colour,linear8(colour),1e-6)&&r.ids===melt[0].ids))
   }
-  check('covered blades leave nothing and thin snow shows them',melt.every((r,i)=>near(r.cover,[1,.56,.32,.08][i]))&&
-   !melt[0].pixels&&!melt[1].pixels&&melt[2].pixels>100&&melt[3].pixels>melt[2].pixels&&melt[3].pixels<300000,melt.map(r=>r.pixels))
-  check('melting changes neither colour nor roots',melt.every(r=>all(r.colour,linear8('8c805f'),1e-6)&&r.ids===melt[0].ids))
  },
  async 3({open}){
   const {page}=await open(summer,'Clear')
@@ -220,8 +227,12 @@ const trials={
    {answer:fallback.answer,clumps:fallback.clumps,reported:cold.errors.filter(e=>e.includes('lawn-grass-system')).length})
  },
  async 9({open}){
-  for(const [name,when,sky] of [['lawn',summer,'Clear'],['winter',winter,'Snow']]){
-   const {page,cameras}=await open(when,sky)
+  // Winter runs as milestone 3 will have it, then as it is played now.
+  let take
+  for(const [name,when,sky,season] of [['lawn',summer,'Clear'],['winter',winter,'Snow','calendar'],['winter-in-play',winter,'Snow']]){
+   if(take?.when!==when){await take?.page.close();take={when,...await open(when,sky)}}
+   const {page,cameras}=take
+   await page.evaluate(season=>walk.grassQA.season(season),season)
    const path=Array.from({length:121},(_,i)=>i/120)
    const found=await page.evaluate(({close,wide,path})=>{
     const a=walk.chase.camera.clone(),b=a.clone(),c=a.clone(),q=walk.grassQA
@@ -242,7 +253,6 @@ const trials={
     check(name+': fewer squares in automatic wherever the window holds turf',turf.length>20&&idle.length>0&&turf.every(r=>r.automatic<r.full),
      {poses:turf.length,drawingNone:idle.length,wide:[wide.full,wide.automatic]})
    }
-   await page.close()
   }
  },
  async 10({open}){
@@ -287,6 +297,7 @@ const trials={
   check('nothing is left after disposal',!gone.owners&&!gone.pending&&!gone.waiting&&!gone.subscribers&&!gone.blocks&&!gone.finished&&!gone.live&&!gone.probe,gone)
  }
 }
+const july=s=>near(s.height,80)&&near(s.blades,160)&&all(s.colour,linear8('5f7939'),1e-6)
 function linear8(hex){return [0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>((v+.055)/1.055)**2.4)}
 
 await withViewBuild(out,async root=>{

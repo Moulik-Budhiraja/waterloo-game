@@ -1,6 +1,6 @@
 import type {Rect} from '../../geo.ts'
 import type {Surfaces} from '../ground-surfaces/index.ts'
-import {checked,exposed,grown,type Control,type Season,type Turf} from './profiles.ts'
+import {checked,exposed,grown,seasonalLawns,stand,type Control,type Season,type Turf} from './profiles.ts'
 
 export {id,profiles,grown,exposed,volume,coverage,fallback} from './profiles.ts'
 export type {Profile,Control,Turf} from './profiles.ts'
@@ -28,10 +28,10 @@ export function service({ground,run,bounds,season,cover}:Host){
   const notice=():Notice=>({ids:[run],bounds:[...bounds],revision,ready})
   function announce(){for(const fn of [...changes])try{fn(notice())}catch(e){console.error(e)}}
   function control():Control{
-    const c:Control={profile:'lawn'}
-    for(const {control:{cut,bare,...stand}} of [...layers.values()].sort((a,b)=>a.serial-b.serial)){
-      if(stand.profile){delete c.height;delete c.density;delete c.colour}
-      Object.assign(c,stand)
+    const c=stand()
+    for(const {control:{cut,bare,...rest}} of [...layers.values()].sort((a,b)=>a.serial-b.serial)){
+      if(rest.profile){delete c.height;delete c.density;delete c.colour}
+      Object.assign(c,rest)
       if(cut!==undefined)c.cut=Math.min(c.cut??300,cut)
       if(bare!==undefined)c.bare=Math.max(c.bare??0,bare)
     }
@@ -60,7 +60,7 @@ export function service({ground,run,bounds,season,cover}:Host){
       return {available:true as const,hit,run,patch:run+'/'+Math.floor(x)+'/'+Math.floor(z),revision,profile:t.profile,
         rest:t.height/1000,present:t.height/1000*share,density:t.density,bare:t.bare,colour:t.colour,moisture:wetness,snow:snowDepthM,
         vigour:t.vigour,stress:t.stress,compression:0,direction:[0,0],confidence:'inferred' as const,
-        provenance:{profile:layers.size?[...layers.keys()]:['unclassified turf'],outline:'ground-surfaces',season:'seasonal-phenology'}}
+        provenance:{profile:layers.size?[...layers.keys()]:['unclassified turf'],outline:'ground-surfaces',season:seasonalLawns?'seasonal-phenology':'July all year'}}
     },
     region(box:Rect,level='ground'){
       live();rect(box)

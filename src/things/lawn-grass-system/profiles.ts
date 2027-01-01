@@ -14,6 +14,19 @@ export type Season={vigour:number,stress:number}
 export type Turf={profile:Profile,height:number,density:number,colour:number[],cut:number,bare:number,
   vigour:number,stress:number,shares:number[]}
 
+// The one switch for dormant and dry turf in play. It is off because only one
+// lawn is bound so far: brown among green neighbours and around a green pitch,
+// it looks like a broken patch and not like winter. Milestone 3 turns it on,
+// when every lawn changes together. Snow and wind never depend on it, and the
+// trials check both settings.
+export const seasonalLawns=false
+const july:Season={vigour:1,stress:0}
+export const inPlay=(season:Season,on:boolean=seasonalLawns):Season=>on?season:july
+// Until then the bound lawn also wears the average colour of the painted
+// lawns beside it, lawn.webp under its own broad mottling.
+export const neighbour='5f7939'
+export const stand=(on:boolean=seasonalLawns):Control=>on?{profile:'lawn'}:{profile:'lawn',colour:neighbour}
+
 export const smooth=(u:number)=>{const t=Math.min(1,Math.max(0,u));return t*t*(3-2*t)}
 export function linear(hex:string){
   if(!/^[0-9a-f]{6}$/i.test(hex))throw RangeError('Invalid turf colour '+hex)
