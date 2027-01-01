@@ -10,12 +10,14 @@ import {compare} from '../../../tools/things/character-animation/cast.mjs'
 import {playLayer,masks,owns} from './layers.ts'
 import {sampleBody,subscribeBody} from './rig.ts'
 
-test('a human skin cannot pass as an animal, a prop or the age-four passenger',()=>{
+test('a human skin cannot pass as an animal, a prop, an art study or the age-four passenger',()=>{
   const adult=readFileSync('public/assets/student.glb')
   const replace=path=>skinInventory(file=>file==='public/assets/things/'+path?adult:readFileSync(file))
   assert.throws(()=>replace('dog-breeds/companion/companion-l0.glb'),/companion-l0/)
   assert.throws(()=>replace('animal-rigs-and-locomotion/deck.glb'),/compatibility source/)
   assert.throws(()=>replace('group-walking-and-formations/child.glb'),/child.glb/)
+  assert.throws(()=>replace('art-reference-set/person.glb'),/art-reference-set\/person.glb/)
+  assert.deepEqual(skinInventory().studies,['person-reduced','person'].map(n=>'assets/things/art-reference-set/'+n+'.glb'))
 })
 
 test('all registered human skins keep their bones, drop controls on reuse and restore identity',async()=>{

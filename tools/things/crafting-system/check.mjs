@@ -8,7 +8,7 @@ import {chromium} from 'playwright-core'
 import {draw} from '../../../src/things/capture-harness/browser.mjs'
 import {catalogSource} from '../feature-modules/catalog.mjs'
 import {load} from '../../world/wishlist.mjs'
-import {pack} from '../world-streaming/pack.mjs'
+import {pack,isPacked} from '../world-streaming/pack.mjs'
 
 const milestone=process.argv[2]
 assert(['1','2','3'].includes(milestone))
@@ -69,7 +69,7 @@ async function visit(name,options,run){
       const u=new URL(route.request().url()),name=u.pathname.slice(1)
       assert.equal(u.hostname,'127.0.0.1')
       if(!name)return route.fulfill({path:'index.html',contentType:'text/html'})
-      if(name.startsWith('assets/things/world-streaming/'))return route.fulfill({path:join(out,name)})
+      if(isPacked(name))return route.fulfill({path:join(out,name)})
       if(name==='core.js')return route.fulfill({path:'node_modules/three/build/three.core.js',contentType:'text/javascript'})
       if(name==='conditions')return route.fulfill({json:{clock,report:null}})
       if(name==='main.css'||name==='main.js')return route.fulfill({body:files[name],contentType:name.endsWith('css')?'text/css':'text/javascript'})
