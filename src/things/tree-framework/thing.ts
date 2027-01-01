@@ -1,8 +1,11 @@
 import * as T from 'three'
 import type {Thing} from '../feature-modules/index.ts'
 import type {WorldStreaming} from '../world-streaming/index.ts'
+import {prepareReflection} from '../ambient-light-and-occlusion/view.ts'
 import {registerCapture} from '../capture-harness/thing.ts'
+import {hosts} from '../exposure-and-tonemapping/binding.ts'
 import {graphics} from '../material-library/bridge.ts'
+import {linkFlight} from '../sky-and-atmosphere/thing.ts'
 import {partsFor,shapesFor,socketsFor,costFor} from '../asset-pipeline/index.ts'
 import {forests} from '../surface-weather-layer/render.ts'
 import {spread,trunkRadius} from '../../canopy.ts'
@@ -11,11 +14,14 @@ import type {Instance} from '../../trees.ts'
 import {catalogue,habits,validateGraph,type Profile,type Site} from './growth.ts'
 import {grow,loadTemplate,surfaces,warm,type Template} from './render.ts'
 
-// The survey trees that grow from a species record so far. The others keep the
-// shared specimens of src/trees.ts.
+// The survey trees that can grow from a species record so far. They wait for a
+// crown that holds up beside the trees around them, so for now they only grow on
+// a local page that asks for ?trees. Every tree in play keeps its shared specimen
+// of src/trees.ts.
 const sites=[{row:3784,x:-728.98,z:-692.6,name:'upright-a'},{row:11742,x:1074,z:-643.57,name:'upright-b'}]
 type Options={kind?:number,variant?:number,dbh?:number|readonly number[],profile?:string}
 type Live={tree:Instance,profile:Profile,template:Template,grown:ReturnType<typeof grow>}
+const local=()=>['localhost','127.0.0.1'].includes(location.hostname)?new URLSearchParams(location.search):undefined
 const labs=new WeakMap<object,unknown>()
 export const treeQA=(city:object)=>labs.get(city)
 const model=(kind:number,variant:number)=>habits[kind].key+'-'+'ab'[variant]
@@ -25,16 +31,17 @@ export default {
   setup(ctx){
     const woods=forests.get(ctx.city),stream=ctx.get<WorldStreaming|undefined>('world-streaming')
     if(!woods||!stream)return {}
-    const {plan,ground,physics}=ctx,species=catalogue(),surface=surfaces(woods)
-    const templates=new Map<string,Promise<Template>>(),live=new Map<number,Live>(),ready=new Map<number,[Template,T.Material]>()
-    async function template(name:string){
-      let value=templates.get(name)
-      if(!value){
-        templates.set(name,value=loadTemplate(name,ctx.signal))
-        // The next page that needs the tree asks for it again.
-        value.catch(()=>templates.delete(name))
-      }
-      return value
+    const {plan,ground,physics}=ctx,species=catalogue()
+    if(!local()?.has('trees'))return {service:{registerSpecies:species.registerSpecies,tree:()=>undefined}}
+    const surface=surfaces(woods)
+    const templates=new Map<string,Template>(),live=new Map<number,Live>(),ready=new Map<number,[Template,T.Material]>()
+    const loading=new Map<number,Promise<void>>()
+    // A download belongs to the page that asked for it. If the page leaves before
+    // the answer comes, the next one asks again.
+    async function template(name:string,signal:AbortSignal){
+      const t=templates.get(name)??await loadTemplate(name,signal)
+      templates.set(name,t)
+      return t
     }
     const standing=(row:number)=>{const s=sites.find(s=>s.row===row)!;return woods.grid.at(s.x,s.z)?.find(t=>t.row===row)}
     const bound=(row:number)=>{const t=live.get(row);return t&&t.tree.near?.own===t.grown.own?t:undefined}
@@ -65,9 +72,16 @@ export default {
     }
     woods.adopt=adopt
     const renderer=graphics.get(ctx.gfx)?.renderer
-    async function prepare(name:string,profile:Profile){
-      const [t,leaves]=await Promise.all([template(name),surface.leaves(profile)])
-      if(renderer)await warm(renderer,t,profile,surface.bark(),leaves,ctx.camera,ctx.scene)
+    // The same light and air as a frame of the street.
+    function link(sheet:T.Scene){
+      const host=hosts.get(ctx.city)
+      if(host)prepareReflection(ctx.city,sheet,host.lens)
+      return !!linkFlight(ctx.gfx)?.(sheet,ctx.camera,ctx.scene)
+    }
+    async function prepare(name:string,profile:Profile,signal:AbortSignal){
+      const [t,leaves]=await Promise.all([template(name,signal),surface.leaves(profile)])
+      signal.throwIfAborted()
+      if(renderer)await warm(renderer,t,profile,surface.bark(),leaves,ctx.camera,ctx.scene,link,signal)
       return [t,leaves] as [Template,T.Material]
     }
     const revert=(row:number)=>{
@@ -81,25 +95,33 @@ export default {
       for(const {row} of sites)revert(row)
       surface.dispose()
     })
-    ctx.onCleanup(stream.register({id:'tree-framework',layer:'props',async stage(page,signal){
+    ctx.onCleanup(stream.register({id:'tree-framework',layer:'props',stage(page){
       const own=page.namespace?[]:sites.filter(s=>stream.key(s.x,s.z)===page.key)
-      await Promise.all(own.map(async ({row,name})=>{
-        try{ready.set(row,await prepare(name,species.resolve(habits.findIndex(h=>name.startsWith(h.key)))))}
-        catch(error){
-          signal.throwIfAborted();ctx.signal.throwIfAborted()
-          // A failed download leaves the earlier mesh standing. It never holds up the walk.
-          console.error(error)
+      const grown=new Map<number,[Template,T.Material]>(),left=new AbortController(),{signal}=left
+      let shown=false
+      function show(){
+        if(!shown)return
+        for(const [row,entry] of grown){
+          ready.set(row,entry)
+          const e=standing(row),mesh=e&&!bound(row)&&adopt(e)
+          if(mesh)woods.bind(e!,mesh)
         }
-      }))
-      const drop=()=>{for(const {row} of own){ready.delete(row);revert(row)}}
-      return {
-        publish(){
-          for(const {row} of own){
-            const e=standing(row),grown=e&&!bound(row)&&adopt(e)
-            if(grown)woods.bind(e!,grown)
-          }
-        },rollback:drop,dispose:drop,snapshot:()=>own.filter(s=>bound(s.row)).map(s=>s.row)
       }
+      // A page never waits for its trees. The earlier mesh stands until the new
+      // one can be drawn, and stays if the download fails.
+      for(const {row,name} of own)loading.set(row,
+        prepare(name,species.resolve(habits.findIndex(h=>name.startsWith(h.key))),signal).then(entry=>{
+          if(signal.aborted)return
+          grown.set(row,entry);show()
+        }).catch(error=>{if(!signal.aborted)console.error(error)}))
+      // Another load of this page may have shown its trees since. Leave those alone.
+      function drop(){
+        left.abort()
+        if(!shown)return
+        shown=false
+        for(const {row} of own){ready.delete(row);revert(row)}
+      }
+      return {publish(){shown=true;show()},rollback:drop,dispose:drop,snapshot:()=>own.filter(s=>bound(s.row)).map(s=>s.row)}
     }}))
     function measured(row:number){
       const t=bound(row)
@@ -109,12 +131,12 @@ export default {
         height:size.h,dbh:size.dbh,inferred:size.inferred,lookup:size.lookup,ring:size.ring,foot:s.foot,crown:[s.X,s.Z] as const,base:size.base})
     }
     const service={registerSpecies:species.registerSpecies,tree:measured}
-    if(['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')){
+    if(local()?.has('qa')){
       // Replace one tree at the same root, without touching any other.
       async function replace(row:number,{kind,variant,dbh,profile:key}:Options){
         const e=standing(row)
         if(!e)throw Error('Inactive tree '+row)
-        const profile=species.resolve(kind??e.type,key),[t,leaves]=await prepare(model(profile.kind,variant??e.variant),profile)
+        const profile=species.resolve(kind??e.type,key),[t,leaves]=await prepare(model(profile.kind,variant??e.variant),profile,ctx.signal)
         if(standing(row)!==e)throw new DOMException('Retired','AbortError')
         woods!.bind(e,make(e,profile,t,leaves,dbh))
       }
@@ -154,10 +176,13 @@ export default {
           const {grown:{own}}=bound(row)!
           return [own.wood,own.leaf].map(g=>Array.from(g.getAttribute('position').array,(v,i)=>v*own.scale.getComponent(i%3)))
         },
+        // Trees arrive after the place they stand in.
+        settled:()=>Promise.all(loading.values()),
         prepare(params:unknown,seed:number){fixture=params as typeof fixture;return {params,seed}},
         async ready(name:string){
           if(name!=='ready')throw Error('Unknown tree readiness '+name)
           if(!fixture)return
+          await loading.get(fixture.row)
           if(!bound(fixture.row))throw Error('Tree '+fixture.row+' has not grown')
           if(fixture.dbh!==undefined||fixture.kind!==undefined||fixture.profile)await replace(fixture.row,fixture)
         },

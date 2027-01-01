@@ -1,6 +1,7 @@
 // node tools/things/tree-framework/check.mjs OUT [private staged view root]
 // Acceptance checks 1 and 2 of design/specs/tree-framework.md in the running
 // game, with the earlier mesh of each tree at the same poses and its frame cost.
+// The page asks for the trees, because the game does not show them yet.
 import {withViewBuild,withStagedViews} from '../../build.mjs'
 import {select} from '../capture-harness/schema.mjs'
 import {prime,settle,boundary,draw} from '../../../src/things/capture-harness/browser.mjs'
@@ -62,7 +63,7 @@ async function check(browser,url,site){
   await page.addInitScript(()=>{window.elapsedNow=performance.now.bind(performance)})
   await page.addInitScript(prime,c)
   await page.addInitScript({content:'window.__draw='+draw})
-  await page.goto(url+'?qa',{timeout:120000})
+  await page.goto(url+'?qa&trees',{timeout:120000})
   // The capture clock stands still, so keep time here.
   for(const limit=Date.now()+180000;!await page.evaluate(()=>{
     if(!document.querySelector('#retry').hidden)throw Error(document.querySelector('#status').textContent)
@@ -135,7 +136,7 @@ async function check(browser,url,site){
     assert.ok(worst<.03,'A blade is stretched by '+worst)
     assert.deepEqual(t.parts,['stem','sprays'])
     assert.equal(t.sockets.length,t.name.startsWith('tiered')?33:13)
-    assert.equal(t.sprigs,t.name.startsWith('tiered')?768:1152)
+    assert.equal(t.sprigs,t.name.startsWith('tiered')?768:2304)
     ;(log.seconds??=[]).push({s,name:t.name,height:t.height,dbh:t.dbh,inferred:t.inferred,rings:t.rings,base:t.base,crown:t.crown,foot:t.foot,
       colliders:t.colliders,blade:[length,width],reach,stretch:worst,cost:t.cost,texture:t.texture,yaw:t.yaw})
     return t
@@ -247,7 +248,7 @@ async function check(browser,url,site){
     const visits=[]
     for(const pose of [sites[0].pose,sites[1].pose,sites[0].pose,sites[1].pose])visits.push(await page.evaluate(async pose=>{
       if(!await walk.go(...pose))throw Error('No way there')
-      await __take.drain()
+      await __take.drain();await walk.treeQA.settled()
       return {trees:walk.treeQA.observe().map(t=>t.row),stands:walk.woods.layers[0].filter(a=>a.own).length,meshes:walk.woods.group.children.length}
     },pose))
     log.visits=visits
@@ -262,23 +263,26 @@ async function check(browser,url,site){
   await page.evaluate(()=>{__take.close();capture.dispose()})
   await page.close()
 }
-// Without its model, the earlier tree keeps standing and the walk goes on.
-async function missing(browser,url){
+// Without its model, or while the model is still on the way, the earlier tree
+// keeps standing and the walk goes on.
+async function without(browser,url,answer){
   const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1})
   try{
-    await page.route('**/things/tree-framework/**',r=>r.abort())
-    await page.goto(url+'?qa',{timeout:120000})
+    await page.route('**/things/tree-framework/**',answer)
+    await page.goto(url+'?qa&trees',{timeout:120000})
     await page.waitForFunction(()=>window.walk&&document.body.classList.contains('ready'),null,{timeout:180000})
     const state=await page.evaluate(async pose=>{
       // A step of the game would replace this journey with its own.
       walk.freeze()
-      const arrived=await walk.go(...pose)
+      const late=new Promise(next=>setTimeout(()=>next('late'),40000)),start=performance.now()
+      const arrived=await Promise.race([walk.go(...pose),late]),ms=performance.now()-start
       walk.woods.update(walk.p.x,walk.p.z,walk.chase.camera)
-      return {arrived,grown:walk.treeQA.observe().length,
+      return {ms,arrived,grown:walk.treeQA.observe().length,
         drawn:walk.woods.layers.flat().some(({bark})=>Array.from({length:bark.count},(_,i)=>bark.instanceMatrix.array.slice(16*i+12,16*i+15)).some(p=>Math.hypot(p[0]+728.98,p[2]+692.6)<.01))}
     },sites[0].pose)
-    assert.deepEqual(state,{arrived:true,grown:0,drawn:true})
-    report.missing=state
+    const {ms,...rest}=state
+    assert.deepEqual(rest,{arrived:true,grown:0,drawn:true})
+    return Math.round(ms)
   }finally{await page.close()}
 }
 const run=()=>withViewBuild(out,async root=>{
@@ -288,7 +292,8 @@ const run=()=>withViewBuild(out,async root=>{
     const [line]=await once(server.stdout,'data'),url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]
     browser=await chromium.launch({channel:'chrome',headless:true,timeout:90000,
       args:['--mute-audio','--enable-gpu','--disable-accelerated-2d-canvas','--disable-gpu-rasterization','--use-angle=metal']})
-    for(const [name,job] of [...sites.map(s=>[s.name,()=>check(browser,url,s)]),['missing',()=>missing(browser,url)]]){
+    for(const [name,job] of [...sites.map(s=>[s.name,()=>check(browser,url,s)]),
+      ['missing',async()=>{report.missing=await without(browser,url,r=>r.abort())}],['stalled',async()=>{report.stalled=await without(browser,url,()=>{})}]]){
       const n=failures.length
       await step(name,job)
       if(failures.length===n)console.log('ok',name)

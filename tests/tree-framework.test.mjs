@@ -9,9 +9,13 @@ import {spread,trunkRadius} from '../src/canopy.ts'
 import {distSq} from '../src/geo.ts'
 import {shapesFor,socketsFor,partsFor} from '../src/things/asset-pipeline/index.ts'
 import {cells,sheet,CUT,SIDE} from '../src/things/tree-framework/blades.ts'
-import {catalogue,dimensions,habits,skeleton,sprig,validateGraph,CLUSTERS,SPRIGS} from '../src/things/tree-framework/growth.ts'
+import {catalogue,dimensions,habits,skeleton,sprig,validateGraph,PARTS,SPRIGS} from '../src/things/tree-framework/growth.ts'
 import {grow,loadTemplate,names,surfaces} from '../src/things/tree-framework/render.ts'
 import {snapshot} from '../src/things/ambient-light-and-occlusion/scene.ts'
+import {forests} from '../src/things/surface-weather-layer/render.ts'
+import {WorldStreaming,key} from '../src/things/world-streaming/index.ts'
+import {bind} from '../src/things/wind-field/motion.ts'
+import feature from '../src/things/tree-framework/thing.ts'
 
 const near=(a,b,by=.001)=>assert.ok(Math.abs(a-b)<=by,a+' is not '+b)
 const species=catalogue(),signal=new AbortController().signal
@@ -89,7 +93,7 @@ test('Six exported trees keep the same limbs, sockets and parts at all three lev
     // The stem, three laterals on each arm with two shoots each, and the roots.
     const limbs=new Set(l0.stem.axis),wood=growth.axes.filter(a=>a[1]>=0).length
     assert.equal(limbs.size,growth.axes.length)
-    const clusters=new Set(Array.from(l0.sprays.axis,(a,i)=>a+'/'+Math.floor(l0.sprays.arc[i]/CLUSTERS)))
+    const clusters=new Set(Array.from(l0.sprays.axis,(a,i)=>a+'/'+Math.floor(l0.sprays.arc[i]/PARTS)))
     assert.equal(clusters.size,kind===2?768:288)
     assert.ok(wood>=1+arms)
     const d=dimensions(species.resolve(kind),undefined,growth.height),points=rest(l0.stem)
@@ -298,4 +302,126 @@ test('A tree can take its own mesh and give it back without moving its neighbour
   assert.deepEqual(found[0].at,old.at);assert.equal(found[0].colour,old.colour)
   assert.deepEqual(others(),before)
   assert.equal(woods.group.children.length,meshes)
+})
+
+// Leaf prints come from a worker in the game.
+globalThis.Worker=class{
+  postMessage(blade){queueMicrotask(()=>this.onmessage({data:sheet(blade).levels}))}
+  terminate(){}
+}
+// The real area loader, forest and feature. Only the network is a stand-in.
+function game(t,search='?trees'){
+  const gfx=new Graphics(),city={},stream=new WorldStreaming('v'),cleanup=[],log={asked:0,answer:Promise.resolve()}
+  gfx.textures.canopy=new T.Texture()
+  const woods=new Woods(plan,gfx,true),quit=new AbortController()
+  const fake=t.mock.method(globalThis,'fetch',async(url,{signal}={})=>{
+    if(url.endsWith('.glb')){
+      log.asked++
+      await Promise.race([log.answer,new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason)))])
+    }
+    if(url.includes('/tree-framework/'))return new Response(readFileSync('public'+url))
+    const k=url.split('/').pop().replace('.json','')
+    return new Response(JSON.stringify({schema:1,key:k,version:'v',bounds:[0,0,1,1],covered:true,ground:{bytes:1},land:{bytes:1}}))
+  })
+  globalThis.location={hostname:'localhost',search}
+  stream.register({id:'rows',layer:'props',stage(page){
+    let remove=[]
+    const drop=()=>{for(const f of remove.splice(0))f()}
+    return {publish(){remove=[3784,11742].filter(i=>key(plan.data.trees[i][0],plan.data.trees[i][1])===page.key).map(i=>woods.attach(plan.data.trees[i],i,i))},
+      rollback:drop,dispose:drop,snapshot:()=>[]}
+  }})
+  forests.set(city,woods)
+  feature.setup({city,plan,physics:phys,gfx,ground:{finished:(x,z)=>plan.terrain.at(x,z)},camera:new T.PerspectiveCamera(),scene:new T.Scene(),
+    signal:quit.signal,onCleanup:f=>cleanup.push(f),get:()=>stream})
+  const own=()=>woods.grid.at(1074,-643.57)?.find(t=>t.row===11742).near?.own
+  t.after(()=>{stream.stop();for(const f of cleanup.reverse())f();fake.mock.restore()})
+  return {stream,log,own,
+    async arrives(ticket){
+      let timer
+      const late=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('The area waits for its tree')),8000)})
+      try{await Promise.race([ticket.commit(),late])}finally{clearTimeout(timer)}
+    },
+    async grows(){for(let i=0;i<200&&!own();i++)await new Promise(next=>setTimeout(next,10));return !!own()}}
+}
+const beside={x:1072,z:-638},away={x:-727,z:-620}
+
+test('The trees in play keep their earlier mesh until a page asks for the new ones',async t=>{
+  const {stream,log,own,arrives}=game(t,'?qa')
+  await arrives(stream.prepare(beside,'move'))
+  await new Promise(next=>setTimeout(next,50))
+  assert.equal(own(),undefined);assert.equal(log.asked,0)
+})
+
+test('An area opens while its tree is still on the way, and a later visit asks for the tree again',async t=>{
+  const {stream,log,own,arrives,grows}=game(t)
+  let answer
+  log.answer=new Promise(next=>{answer=next})
+  await arrives(stream.prepare(beside,'move'))
+  assert.equal(own(),undefined,'The earlier tree stands until the new one is here')
+  answer()
+  assert.ok(await grows(),'The tree never changed')
+  // This time the answer never comes.
+  const second=game(t)
+  second.log.answer=new Promise(()=>{})
+  await second.arrives(second.stream.prepare(beside,'move'))
+  assert.equal(second.own(),undefined)
+  await second.arrives(second.stream.prepare(away,'move'))
+  const {asked}=second.log
+  second.log.answer=Promise.resolve()
+  await second.arrives(second.stream.prepare(beside,'move'))
+  assert.ok(await second.grows(),'The tree never changed after a second visit')
+  assert.ok(second.log.asked>asked)
+})
+
+test('A cancelled area load leaves the trees of the next load alone',async t=>{
+  const {stream,log,arrives,grows,own}=game(t)
+  let answer
+  log.answer=new Promise(next=>{answer=next})
+  const first=stream.prepare(beside,'move')
+  first.commit().catch(()=>{})
+  for(let i=0;i<200&&!log.asked;i++)await new Promise(next=>setTimeout(next,10))
+  // The player crosses into the next area, which still holds the tree.
+  const second=arrives(stream.prepare({x:1072,z:-450},'move'))
+  await new Promise(next=>setTimeout(next,50))
+  answer()
+  await second
+  assert.ok(await grows(),'The cancelled load took the tree away')
+  const mesh=own()
+  first.cancel()
+  await new Promise(next=>setTimeout(next,50))
+  assert.equal(own(),mesh)
+})
+
+test('Grown leaves keep one program, cast their own shadow and leave the wind with their tree',async t=>{
+  const gfx=new Graphics()
+  gfx.textures.canopy=new T.Texture()
+  const e=row(11742),trees=[[e.x+4,e.z,8,1],[e.x,e.z,e.h,1,e.sx,e.sz,e.angle]]
+  const woods=new Woods({data:{trees},nearEntrance:()=>false,terrain:{at:()=>2}},gfx),scene=new T.Scene().add(woods.group)
+  const field={current:()=>({sky:[0,0],city:[0,0]}),placement(){},batch:(points,out)=>out.fill(1)}
+  let wind=bind(gfx,field,()=>1)
+  t.after(()=>wind.release())
+  const readers=wind.resources().bindings,surface=surfaces(woods),p=species.resolve(1),leaves=await surface.leaves(p)
+  assert.equal(wind.resources().bindings,readers+1)
+  // The program checked before the tree is shown must be the one in play.
+  gfx.finishes.update({pack:{arrays:[new T.Texture(),new T.Texture()]}})
+  gfx.surfaceStage.set({report:assert.fail})
+  const program=leaves.customProgramCacheKey()
+  assert.match(program,/surface/)
+  const {own}=grow(levels.get('upright-b')[0],p,surface.bark(),leaves,{height:e.h}),tree=woods.grid.at(e.x,e.z).find(t=>t.x===e.x)
+  const camera=new T.PerspectiveCamera()
+  camera.position.set(e.x,4,e.z+12);camera.updateMatrixWorld()
+  woods.bind(tree,own);woods.update(e.x,e.z+12,camera)
+  gfx.surfaceStage.discover(scene,undefined,gfx.textures.canopy)
+  assert.equal(leaves.customProgramCacheKey(),program)
+  wind.update(0)
+  for(const {crown} of woods.layers[0])if(crown.castShadow&&crown.count){
+    const map=crown===tree.near.crown?leaves.map:gfx.textures.canopy
+    assert.ok(crown.customDepthMaterial.map===map&&crown.customDistanceMaterial.map===map,'A crown casts the shadow of other leaves')
+  }
+  woods.bind(tree)
+  surface.dispose()
+  assert.equal(wind.resources().bindings,readers,'The wind still holds the leaf texture')
+  wind.release()
+  wind=bind(gfx,field,()=>1)
+  assert.equal(wind.resources().bindings,readers)
 })

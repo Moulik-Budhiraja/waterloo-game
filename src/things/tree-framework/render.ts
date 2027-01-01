@@ -184,31 +184,38 @@ export function grow(t:Template,p:Profile,bark:T.Material,leaves:T.Material,size
 }
 export type Grown=ReturnType<typeof grow>
 
-// Link both programs before a tree is first seen. Lens draws the scene into a
-// linear target, and a canvas has other programs.
-export async function warm(renderer:T.WebGLRenderer,t:Template,p:Profile,bark:T.Material,leaves:T.Material,camera:T.Camera,scene:T.Scene){
+// Link both programs before a tree is first seen. A frame adds its own light and
+// air to each surface, so the game links them as it would draw them. Until it
+// draws the street, wait, but not for ever.
+export async function warm(renderer:T.WebGLRenderer,t:Template,p:Profile,bark:T.Material,leaves:T.MeshLambertMaterial,camera:T.Camera,scene:T.Scene,
+  link:(sheet:T.Scene)=>boolean,signal:AbortSignal){
   const program=(m:T.Material)=>(renderer.properties.get(m) as {currentProgram?:{program:WebGLProgram,isReady():boolean}}).currentProgram
+  const frame=()=>new Promise(next=>requestAnimationFrame(next))
   // A tree that cannot be drawn must not take the place of one that can.
   function linked(){
     const gl=renderer.getContext()
     for(const m of [bark,leaves])if(!gl.isContextLost()&&!gl.getProgramParameter(program(m)!.program,gl.LINK_STATUS))throw Error('The surface of '+t.name+' does not link')
   }
   if([bark,leaves].every(program))return linked()
-  const {own}=grow(t,p,bark,leaves,{height:t.growth.height}),group=new T.Group()
+  const {own}=grow(t,p,bark,leaves,{height:t.growth.height}),sheet=new T.Scene()
   const wood=new T.InstancedMesh(own.wood,bark,1),leaf=new T.InstancedMesh(own.leaf,leaves,1)
   leaf.setColorAt(0,own.col)
-  for(const mesh of [wood,leaf]){mesh.castShadow=mesh.receiveShadow=true;group.add(mesh)}
-  const target=new T.WebGLRenderTarget(1,1),before=renderer.getRenderTarget()
+  for(const mesh of [wood,leaf]){mesh.castShadow=mesh.receiveShadow=true;sheet.add(mesh)}
+  const target=new T.WebGLRenderTarget(1,1)
+  // Lens draws the scene into a linear target, and a canvas has other programs.
+  function linear<R>(run:()=>R){
+    const before=renderer.getRenderTarget()
+    try{renderer.setRenderTarget(target);return run()}finally{renderer.setRenderTarget(before)}
+  }
   try{
-    renderer.setRenderTarget(target)
-    const waiting=renderer.compile(group,camera,scene)
-    renderer.setRenderTarget(before)
-    for(;;){
-      for(const m of waiting)if(program(m)?.isReady()!==false)waiting.delete(m)
-      if(!waiting.size)break
-      await new Promise(next=>requestAnimationFrame(next))
+    for(let i=0;!linear(()=>link(sheet));i++){
+      if(i===600||!renderer.extensions.has('KHR_parallel_shader_compile')){linear(()=>renderer.compile(sheet,camera,scene));break}
+      await frame()
+      signal.throwIfAborted()
     }
+    while([bark,leaves].some(m=>program(m)?.isReady()===false))await frame()
     linked()
+    renderer.initTexture(leaves.map!)
   }finally{
     target.dispose()
     for(const mesh of [wood,leaf]){mesh.geometry.dispose();mesh.dispose()}

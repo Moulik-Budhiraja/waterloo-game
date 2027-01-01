@@ -223,6 +223,8 @@ export class Woods {
         coat(s,r)
       }
       gfx.finishes?.track(leaves,'leaves')
+      // Weather would otherwise change the program of these leaves at first sight.
+      gfx.surfaceStage?.track(leaves,'leaves')
       return leaves
     }
     // Every stem, root and branch uses bark. Leave the unrelated building

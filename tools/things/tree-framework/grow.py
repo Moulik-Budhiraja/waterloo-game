@@ -31,10 +31,10 @@ def graph(a):
         for s in range(whorl):
             heading = radians(137.5*i+90*s+23*b)
             arm = grow(0, t, heading)
-            for u, turn in ((.4, -38), (.65, 38), (.9, 0)):
+            for u, turn in ((.4, -60), (.65, 60), (.9, 0)):
                 side = heading+radians(turn)
                 lateral = grow(arm, u, side)
-                for v, twist in ((.6, -25), (.9, 25)):
+                for v, twist in ((.6, -35), (.9, 35)):
                     shoots.append(grow(lateral, v, side+radians(twist)))
     for i in range(5): grow(0, -1, 2*pi*(i+.5*chance(i, b, 7))/5+.6*b)
     return axes, shoots
@@ -80,11 +80,12 @@ class Tree:
             p, span = add(self.sway(y), d, radius), .75*reach
             rise, bend = .25*(h-base)/self.a['rows'], self.a['bend']*span
         else:
-            radius, along, pitch = up['r']*(1-.8*t), heading(up, t), self.a['pitch'][depth-2]+self.a['stray']*(2*chance(len(self.limbs), depth, 9)-1)
+            n, radius, along = len(self.limbs), up['r']*(1-.8*t), heading(up, t)
+            pitch = self.a['pitch'][depth-2]+self.a['stray']*(.35+.65*chance(n, depth, 9))*(1 if n%2 else -1)
             aim = unit((d[0], pitch, d[2]))
             side = add(aim, along, -dot(aim, along))
             if sqrt(dot(side, side)) <= .15: side = cross(cross(along, (0,1,0)), along)
-            p, span = add(point(up, t), unit(side), .8*radius), (.25 if depth == 2 else .1)*reach
+            p, span = add(point(up, t), unit(side), .8*radius), self.a['limb'][depth-2]*reach
             rise, bend = pitch*span, .05*span
         q = add(p, d, span)
         q = (q[0], min(h, p[1]+rise), q[2])
@@ -121,47 +122,64 @@ class Tree:
             out = unit(add(v, axis, -1))
             v, n = add(axis, out, .96*thick), unit(add(n, out, 4))
         return v, n
+    def mass(self, n):
+        arm, R, h, base = self.limbs[n], self.R, self.h, self.base
+        x, y, z = point(arm, .9)
+        wide = (.43+.15*chance(n, 1, 12))*R*min(1, .5+.9*arm['reach']/R)
+        tall = (.72+.2*chance(n, 2, 12))*wide
+        k = min(1, (1.04-wide/R)/(hypot(x/R, z/R) or 1))
+        return (x*k, clamp(y+.25*tall, base+.9*tall, h-tall), z*k), wide, tall
     def sprig(self, i, slot):
-        limb, needle = self.limbs[i], self.a['blade']['form'] == 'needle'
-        cluster, part, sizes = slot//4, slot%4, self.a['sprigs']
+        rnd, needle = lambda k: chance(i, slot, k), self.a['blade']['form'] == 'needle'
+        cluster, part, sizes = slot//8, slot%8, self.a['sprigs']
+        shoot, inner = self.limbs[i], not needle and part > 4
+        lateral = self.limbs[shoot['parent']]
+        limb = shoot if not inner else lateral if part < 7 else self.limbs[lateral['parent']]
         full = 1.6 if needle else 19.5*self.a['blade']['length']
-        least, most = (2, 2.6) if needle else (.9, 1.5)
-        room = (least+(most-least)*chance(i, slot, 6))*limb['spray']
+        least, most = (2.8, 3.8) if needle else (1.15, 2.3)
+        room = (least+(most-least)*rnd(6))*limb['spray']
         w = next((v for v in sizes if v*full <= room+1e-9), sizes[-1])*full
-        long, t = sqrt(2)*w, (cluster+1)/4
+        long, t = sqrt(2)*w, (cluster+1)/4 if not inner else .15+.8*rnd(9) if part < 7 else .1+.7*rnd(9)
         aim = heading(limb, t)
         side = unit(cross(aim, (0,1,0)))
         other = cross(side, aim)
-        roll = cluster*pi/2+(chance(i, slot, 0)-.5)*.5
+        roll = 2*pi*rnd(0) if inner else cluster*pi/2+(rnd(0)-.5)*.5
         S = add(mul(side, cos(roll)), other, sin(roll))
         face = cross(aim, S)
-        fan = (0 if needle else (part-1.5)*.93)+(chance(i, slot, 1)-.5)*.5
+        fan = (0 if needle else 1.1 if inner else (part-2)*.8)+(rnd(1)-.5)*.5
         vein = add((cos(fan)*aim[0], cos(fan)*aim[1]-(0 if needle else .12), cos(fan)*aim[2]), S, sin(fan))
-        vein = unit(add(vein, face, (chance(i, slot, 2)-.5)*(.2 if needle else .9)))
+        vein = unit(add(vein, face, (rnd(2)-.5)*(.2 if needle else .9)))
         across = unit(cross(face, vein))
-        out, fold = cross(vein, across), .16+.14*chance(i, slot, 5)
+        out, fold = cross(vein, across), .16+.14*rnd(5)
         half = sqrt(.5-fold*fold)*w
         root = add(point(limb, t), vein, (-.5 if needle else -.06)*long)
         middle = add(add(root, vein, .5*long), out, -fold*w)
         corner = [root, add(middle, across, -half), add(root, vein, long), add(middle, across, half)]
         R, h, base = self.R, self.h, self.base
-        # No two sprigs stop at one height, and the top of the crown is rounded.
-        low, tip = base+.08*(h-base)*chance(i, slot, 7), .08*chance(i, slot, 8)
-        for _ in range(3):
-            over, at = 1, root
+        # No two sprigs stop at one height, and the leaves of each arm form one mass.
+        low, tip, loose = base+(.08 if needle else .1)*(h-base)*rnd(7), (.08 if needle else .04)*rnd(8), 1+.4*rnd(10)**3
+        at, wide, tall = ((0, 0, 0), 1, 1) if needle else self.mass(lateral['parent'])
+        for _ in range(4):
+            if not needle and part < 7:
+                gaps = [add(v, at, -1) for v in corner]
+                far = max(gaps, key=lambda o: hypot(o[0]/wide, o[1]/tall, o[2]/wide))
+                k = hypot(far[0]/wide, far[1]/tall, far[2]/wide)
+                if k > loose: corner = [add(v, far, loose/k-1) for v in corner]
+            over, edge = 1, corner[0]
             for v in corner:
                 e = hypot(v[0]/R, v[2]/R)
-                if e > over: over, at = e, v
+                if e > over: over, edge = e, v
             lift = max(0, *(low-v[1] for v in corner))
             drop = max(0, *(v[1]-h+(h-base)*(tip+.2*min(1, (v[0]*v[0]+v[2]*v[2])/R/R)) for v in corner))
-            if over == 1 and not lift and not drop: break
-            shift = (at[0]*(1/over-1), -drop if drop else lift, at[2]*(1/over-1))
-            corner = [add(v, shift, 1.0005) for v in corner]
+            if over > 1 or lift or drop:
+                shift = (edge[0]*(1/over-1), -drop if drop else lift, edge[2]*(1/over-1))
+                corner = [add(v, shift, 1.0005) for v in corner]
         rest = []
         for v in corner:
             e = max(1, hypot(v[0]/R, v[2]/R))
             v = (v[0]/e, v[1], v[2]/e)
             swell = unit((v[0]/R, 1.1*(v[1]-base)/(h-base)-.25, v[2]/R))
+            if not needle: swell = unit(add(swell, unit(add(v, at, -1)), 1.1))
             # A millimetre grid keeps the file small. Posing restores the exact corner.
             rest.append((tuple(round(x*1024)/1024 for x in v), unit(add(swell, out, -.45 if dot(out, swell) < 0 else .45))))
         return rest
@@ -205,9 +223,9 @@ def levels(a):
             # Keep every cluster near. Farther off, one sprig stands for a cluster.
             for i in tree.shoots:
                 for j in range(4):
-                    for c in range(4) if not level and not needle else [1]:
+                    for c in range(8) if not level and not needle else [1]:
                         if level and needle and j%2: continue
-                        leaves.sheet(tree.sprig(i, 4*j+c), i, 4*j+c)
+                        leaves.sheet(tree.sprig(i, 8*j+c), i, 8*j+c)
         else:
             def plane(mesh, angle, low, high, w, slot):
                 d, n = (cos(angle), 0, sin(angle)), (-sin(angle), 0, cos(angle))
