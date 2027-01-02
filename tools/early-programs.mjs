@@ -48,12 +48,18 @@ export const version=page=>page.match(/main\.js\?v=(\w+)/)[1]
 // A clear day links nearly everything that a night, rain or snow does, and the
 // reduced graphics qualities only leave programs out. A touch screen differs.
 const report={source:'CYKF',time:Date.parse('2026-10-06T13:00:00-04:00'),celsius:19,cloud:0,code:0,wind:9,rate:0,direction:230}
+// A new save draws its own weather at random, and the glare on glass is missing
+// under rain or full cloud. This seed's first day is sunny with some cloud, and
+// cool enough for steam from the stacks.
+export const seed=17
 const screens=[
   {viewport:{width:1280,height:720}},
   {viewport:{width:844,height:390},isMobile:true,hasTouch:true}
 ]
 
-function observe(report){
+function observe({report,seed}){
+  const random=crypto.getRandomValues.bind(crypto)
+  crypto.getRandomValues=a=>a instanceof Uint32Array&&a.length===1?a.fill(seed):random(a)
   const fetch=window.fetch
   window.fetch=(url,options)=>String(url).endsWith('/conditions')?
     Promise.resolve(Response.json({clock:report.time,stale:false,report})):fetch(url,options)
@@ -87,7 +93,7 @@ export async function record(root){
       const context=await browser.newContext({...screen,locale:'en-CA',timezoneId:'America/Toronto'})
       const page=await context.newPage()
       page.setDefaultTimeout(240000)
-      await page.addInitScript(observe,report)
+      await page.addInitScript(observe,{report,seed})
       await page.goto(url)
       await page.waitForFunction(()=>{
         if(!document.querySelector('#retry').hidden)throw Error(document.querySelector('#status').textContent)
