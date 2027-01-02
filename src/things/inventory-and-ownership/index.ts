@@ -409,7 +409,7 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
     subscribe(filter:Filter,fn:(event:Event)=>void){live();const sub={filter,fn};listeners.add(sub);return ()=>{listeners.delete(sub)}},
     marked(m:string){live();return marks.has(m)},
     audit(){live();return {count:units.size+defaults.size,marks:marks.size,sequence:events.length,subscriptions:listeners.size}},
-    pause(value:boolean){live();paused=value},
+    pause(value:boolean){live();paused=value},get paused(){return paused},
     bindUse(provider:string,use:(unit:string)=>void){
       ready();check(valid(provider)&&!uses.has(provider))
       uses.set(provider,use)

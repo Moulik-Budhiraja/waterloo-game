@@ -84,6 +84,21 @@ test('confirmed failure survives remount, clears on the next start and does not 
   restored.c.cancel(restored.c.machines()[0].id)
   assert.equal(restored.inventory.contents(restored.unit).length,1)
 })
+test('a print waits while the inventory cannot be read, and goes on when it can',async t=>{
+  const s=await station(t)
+  s.start(20);s.advance(15)
+  const saved=s.save(),{remaining}=s.read()
+  // The record is there, but this game gets an empty inventory and pauses it on the first frame.
+  const blind=await station(t,{craft:saved.craft,print:saved.print})
+  blind.inventory.pause(true);blind.advance(.1);blind.advance(60)
+  assert.deepEqual(blind.save().craft,saved.craft)
+  assert.deepEqual(blind.trace,[])
+  const back=await station(t,{...blind.save(),inventory:saved.inventory})
+  assert.equal(back.read().remaining,remaining)
+  back.advance(60)
+  assert.equal(back.read().state,'full')
+  assert.equal(back.inventory.contents(back.unit)[0].def.kind,'cable-clip')
+})
 test('leave, cut power, reload, hold an original roll at clearance, collect and use once',async t=>{
   const s=await station(t)
   s.start(20);s.advance(1);s.player.x+=4;s.advance(4.6)
