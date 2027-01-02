@@ -95,6 +95,7 @@ import {impactLabs} from './things/material-impact-sounds/qa.ts'
 import {breakageLabs} from './things/breakage-and-debris/lab.ts'
 import {courts,finishPose,finishResidents,resetTravel} from './things/character-animation/thing.ts'
 import {graphics as materialGraphics} from './things/material-library/bridge.ts'
+import {startMaterials} from './things/material-library/startup.ts'
 import {gesture,reconcile} from './things/player-activity-state/live.ts'
 import type {Snapshot} from './things/player-activity-state/index.ts'
 import {probes as socialProbes} from './things/relationships/thing.ts'
@@ -262,6 +263,8 @@ async function start(){
   ])
   progress('shell.boot.trees')
   const data:Campus=session.campus
+  // Building the world keeps the main thread busy and the network idle.
+  const finishes=startMaterials(renderer)
   data.assembly=session.local?.assembly??await asset('assembly.json').then(r=>r.json())
   const ground=session.ground
   ground.surfaces=new Surfaces(data,ground)
@@ -1695,6 +1698,7 @@ async function start(){
     bridge(city)?.ready()
     progress('shell.boot.opening')
     if(!run)response.restore()
+    await finishes()
     if(detained()&&!run){
       const {x,z}=account.custody!.pose
       await go(x,z,1.25)

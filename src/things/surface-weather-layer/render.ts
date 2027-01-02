@@ -129,8 +129,12 @@ export function display(ctx:Context,env:EnvironmentState,layer:ReturnType<typeof
     moving.update(f,ice)
   }
   function sync(){
-    if(!mounted||!enabled)return
+    if(!enabled)return
+    // Take the same place in every shader's hooks even while the finishes
+    // load. Ambient light edits the text this layer adds, so it has to run
+    // after it whenever the textures arrive.
     stage.discover(ctx.scene,world?.grass,ctx.gfx.textures.canopy)
+    if(!mounted)return
     const {x,z}=ctx.player
     const key=Math.floor(x/6)+'/'+Math.floor(z/6)
     if(anchor!==key||dirty){
