@@ -49,9 +49,7 @@ export function eligible(p:Residents,id:string,r:Session,travel:number,staff=fal
 }
 export function offers(p:Residents,r:Session,world:number,options:Record<string,Candidate>,staff:Set<string>,routes:Record<string,{origin:string,minutes:number}>,
   taste?:(id:string)=>number|undefined){
-  const snapshot=p.snapshot()
-  const people=snapshot.people.filter(x=>x!==undefined)
-  const known=new Map(snapshot.households.flatMap(h=>h&&h.home!=null?[[h.id,h.unit] as const]:[]))
+  const {people,homes:known}=p.roster()
   const affiliated=new Set(p.members(r.series)),homes=new Map<string,string[]>()
   const guests:Guest[]=[]
   for(const person of people){

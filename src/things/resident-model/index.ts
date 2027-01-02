@@ -764,6 +764,13 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
     at:(place:string|number,role?:string)=>freeze([...people.values()].filter(p=>(families.get(p.household)?.home===place||p.workplace===place)&&(!role||p.role===role)).map(p=>p.id).sort()),
     facts:(id:string,provider:string)=>copy(Object.entries(state.rows[id]?.values??{}).filter(([k])=>{const [type,p]=JSON.parse(k);return type==='fact'&&p===provider}).sort()),
     known:(from:string,to:string)=>relationship(from,to)?.met?copy({id:to,name:people.get(to)?.name}):undefined,
+    // Everyone in ID order, and the home of each household that has one here.
+    // These are the same frozen records that get returns, so nothing is copied.
+    roster(){
+      const homes=new Map<string,string>()
+      for(const h of families.values())if(h.home!=null)homes.set(h.id,key('home',h.id))
+      return {people:[...people.keys()].sort().map(id=>get(id)!),homes}
+    },
     snapshot:()=>copy({people:[...people.keys()].sort().map(get),households:[...families.keys()].sort().map(household),
       items:[...items.keys()].sort().map(item),edges:[...new Map([...ties,...Object.entries(state.edges)])].sort(),bindings:bindings.size}),
     save,

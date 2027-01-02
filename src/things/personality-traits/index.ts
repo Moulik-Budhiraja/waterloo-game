@@ -220,8 +220,9 @@ const zero=sums(none)
 type Entry={revision:number,age:number,base:Subject['personality'],set:readonly string[],sums:Modifiers}
 
 export function personalities(r:Pick<Residents,'get'|'commit'|'serial'|'subscribe'>,saved?:unknown,checkpoint=()=>{}){
-  let told=readTold(saved),stopped=false,active=true,cursor=0
+  let told=readTold(saved),stopped=false,active=true
   const cache=new Map<string,Entry>(),forced=new Map<string,Entry>()
+  let visits=cache.keys()
   const listeners=new Set<(personId:string)=>void>()
   // People whose set was found to differ from the one read before.
   const pending=new Set<string>()
@@ -236,8 +237,10 @@ export function personalities(r:Pick<Residents,'get'|'commit'|'serial'|'subscrib
     const set=Object.freeze(effective({id,age,personality:base},p.values))
     const entry={revision,age,base,set,sums:sums(set)}
     if(old&&String(old.set)!==String(set))pending.add(id)
+    // Event invitations read the whole town in order, so a cache with less room
+    // would drop everyone just before their next read. The registry already
+    // keeps all of these people.
     cache.delete(id);cache.set(id,entry)
-    if(cache.size>500)cache.delete(cache.keys().next().value!)
     return entry
   }
   function emit(id:string){
@@ -322,8 +325,11 @@ export function personalities(r:Pick<Residents,'get'|'commit'|'serial'|'subscrib
   return {service,
     /** Birthdays carry no event, so visit two known people each frame. */
     update(){
-      const ids=[...cache.keys()]
-      for(let n=0;n<Math.min(2,ids.length);n++)read(ids[cursor++%ids.length])
+      for(let n=Math.min(2,cache.size);n>0;n--){
+        let next=visits.next()
+        if(next.done)next=(visits=cache.keys()).next()
+        read(next.value!)
+      }
       for(const id of [...pending]){pending.delete(id);emit(id)}
     },
     save:()=>({version:1,told:structuredClone(told)}),

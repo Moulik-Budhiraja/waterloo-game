@@ -101,7 +101,7 @@ export default {
   }}
   bindings.set(ctx.city,binding)
   ctx.onCleanup(()=>bindings.delete(ctx.city))
-  return {service,save:():Save=>({version:1,cursor:clock.now().instant,transaction:clock.save().transaction,
+  return {service,save:():Save=>({version:1,cursor:clock.now().instant,transaction:clock.transaction,
    sites:sites.map(s=>s.c.save())}),teardown(){for(const s of sites)s.c.stop()}}
  }
 } satisfies Thing

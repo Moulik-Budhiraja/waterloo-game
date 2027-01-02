@@ -36,6 +36,8 @@ export function resolve(date:string,minute:number,second=0,millisecond=0,east?:n
 }
 // Service windows share Toronto labels. Cache the resolved instant,
 // never the caller's mutable list of fold candidates.
+// A long wait asks each schedule in turn for the same run of dates, so a
+// cache shorter than the run would drop every date just before its next use.
 const boundaries=new Map<string,Map<number,number>>()
 export function boundary(date:string,minute:number){
   let times=boundaries.get(date)
@@ -45,7 +47,7 @@ export function boundary(date:string,minute:number){
   // Toronto's missing hour ends at 03:00.
   const instant=matches[0]??resolve(date,180)[0]
   if(!times){
-    if(boundaries.size===8)boundaries.delete(boundaries.keys().next().value!)
+    if(boundaries.size===512)boundaries.delete(boundaries.keys().next().value!)
     boundaries.set(date,times=new Map())
   }
   times.set(minute,instant)
