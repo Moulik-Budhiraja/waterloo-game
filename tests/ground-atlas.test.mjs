@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import {isDeepStrictEqual} from 'node:util'
 import {inRing} from '../src/geo.ts'
+import {Ground} from '../src/height.ts'
+import {Terrain} from '../src/terrain.ts'
 import {Atlas,turf} from '../src/things/ground-surfaces/atlas.ts'
+import {Surfaces} from '../src/things/ground-surfaces/index.ts'
 
 function encode(parts){
- const view=new DataView(new ArrayBuffer(2048))
+ const view=new DataView(new ArrayBuffer(4096))
  let at=0
  function int(n){view.setInt32(at,n,true);at+=4}
  int(0x33444e47);int(-256);int(0);int(parts.length)
@@ -73,15 +77,59 @@ test('repeated scans of long outlines retain edge ties, holes and crowded crossi
  }
 })
 
-test('mesh builds discard edge grids and recover both diagonals, with reversed repeats removed',async()=>{
+test('mesh builds discard edge grids and recover both diagonals, with reversed repeats removed',()=>{
  const a=[-8,0],b=[-2,6],c=[-8,6],d=[-2,0]
  const parts=[[a,b,d],[b,a,c],[c,d,a]].map((ring,rank)=>({id:'road',rank,code:5,ring}))
- const page=new Atlas('-1_0',encode(parts)),first=page.edges
- assert.equal(page.edges,first)
+ const page=new Atlas('-1_0',encode(parts)),first=page.edges()
  assert.deepEqual(first.at(-5,3),[[a,b],[c,d]])
- await Promise.resolve()
- assert.notEqual(page.edges,first)
- assert.deepEqual(page.edges.cells,first.cells)
+ const second=page.edges()
+ assert.notEqual(second,first)
+ assert.deepEqual(second.cells,first.cells)
+})
+
+// Two surveys of one tile. Every road edge cuts the grid diagonally, so the
+// edges of one survey under the parts of the other give a different mesh.
+function street(shift){
+ const road=Array.from({length:20},(_,i)=>{
+  const x=-250+i*12+shift
+  return {id:'road-'+i,code:5,rank:i+1,ring:[[x,3],[x+7.3,3],[x+17.3,251],[x+10,251]]}
+ })
+ return new Atlas('-1_0',encode(road))
+}
+function survey(page){
+ const surfaces=new Surfaces(),ground=new Ground(new Int16Array(257*257).buffer)
+ surfaces.pages.set('-1_0',page)
+ return {surfaces,build:()=>Terrain.build(ground,-256,0,surfaces),shape:()=>new Terrain({tiles:[]},ground,{}).shape(-256,0,surfaces)}
+}
+const arrays=g=>[...Object.entries(g.attributes).map(([k,a])=>[k,a.array]),['index',g.index.array]]
+// A failed deepEqual would print a diff of several hundred thousand numbers.
+const same=(a,b)=>isDeepStrictEqual(arrays(a),arrays(b))
+// An index decodes every ring of its page, so count the first ring.
+function indexing(t,page){
+ const rings=t.mock.getter(Object.getPrototypeOf(page.parts[0]),'ring')
+ return ()=>rings.mock.calls.filter(c=>c.this===page.parts[0]).length
+}
+
+test('a tile paused between slices indexes its survey page once',async t=>{
+ const page=street(0),tile=survey(page),reference=tile.shape(),indexed=indexing(t,page)
+ let pauses=0,step
+ for(const steps=tile.build();!(step=steps.next()).done;pauses++)await new Promise(setImmediate)
+ assert.ok(pauses>40)
+ assert.equal(indexed(),1)
+ assert.ok(same(step.value,reference))
+})
+
+test('a page replaced while its tile is paused never lends its edges to the older parts',async t=>{
+ const old=street(0),next=street(5),tile=survey(old),before=tile.shape(),after=survey(next).shape()
+ assert.ok(!same(before,after))
+ const first=indexing(t,old),steps=tile.build()
+ let step
+ do{step=steps.next();await new Promise(setImmediate)}while(!first()&&!step.done)
+ assert.equal(step.done,false)
+ tile.surfaces.pages.set('-1_0',next)
+ while(!(step=steps.next()).done)await new Promise(setImmediate)
+ assert.ok(same(step.value,before))
+ assert.ok(same(tile.shape(),after))
 })
 
 test('malformed rings are rejected when loading, even if the mesh is never built',()=>{

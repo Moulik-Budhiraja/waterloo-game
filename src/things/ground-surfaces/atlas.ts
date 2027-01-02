@@ -128,7 +128,6 @@ export class Atlas {
  splits?:Splits
  private x:number
  private z:number
- private cuts?:Grid<Edge>
  constructor(key:string,buffer:ArrayBuffer,splits?:Splits){
   this.splits=splits
   // A caller can reuse or transfer its input after the page is decoded.
@@ -164,10 +163,10 @@ export class Atlas {
   // Discard spare capacity left by incremental bucket construction.
   for(const [k,parts] of this.regions.cells)this.regions.cells.set(k,parts.slice())
  }
- // Only the synchronous mesh compiler traverses these lists. Reuse them
- // for the whole build, then release them even when compilation throws.
- get edges(){
-  if(this.cuts)return this.cuts
+ // Only the mesh compiler traverses these lists, and a streamed tile can
+ // take it dozens of frames. Each compile indexes the page once and holds
+ // the result, so the lists go when it finishes, throws or is abandoned.
+ edges(){
   const edges=new Grid<Edge>(2),seen=new Map<number,Edge>(),{x,z}=this
   for(const part of this.parts)for(const ring of [part.ring,...part.holes]){
    const m=ring.length
@@ -199,8 +198,6 @@ export class Atlas {
   edges.cells.forEach((list,key,cells)=>{
    if(list.length>1)cells.set(key,list.slice())
   })
-  this.cuts=edges
-  queueMicrotask(()=>{this.cuts=undefined})
   return edges
  }
  resolve(x:number,z:number):Part{
