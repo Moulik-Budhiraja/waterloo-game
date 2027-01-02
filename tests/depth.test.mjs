@@ -3,6 +3,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {depthBatch} from '../src/things/level-of-detail/depth.ts'
+import {eyePlanes} from '../src/things/level-of-detail/ground.ts'
+import {staticRanges} from '../src/things/level-of-detail/static.ts'
 import {fixturesOnly,roomFinishes} from '../src/fixture-surfaces.ts'
 import {coverage,occlusion,panels,replayDepth,rigidContents,roomShell} from '../src/things/level-of-detail/occlusion.ts'
 
@@ -104,6 +106,78 @@ test('dense shells seed only the current opaque list and restore the source pose
   inside.geometry=triangleList(4000)
   assert.deepEqual(prime(),[])
   assert.equal(source.material,material)
+})
+
+test('a wall with a shorter eye range still seeds depth, from exactly the triangles its colour pass draws',()=>{
+  const {scene,camera,source,building,proxy,renderer,g,material}=fixture(4000,true)
+  const before=source.onBeforeRender,after=source.onAfterRender,seeded=[]
+  // The pass only runs beside a plain wall.
+  building.add(new T.Mesh(triangleList(),material))
+  const part={levels:[{level:0,triangles:4000,proof:()=>true}]}
+  const ranges=staticRanges(source,material,camera,part)
+  assert.notEqual(source.onBeforeRender,before)
+  renderer.renderLists={get:()=>({opaque:[{object:source,material,geometry:g,group:null}]})}
+  renderer.renderBufferDirect=(_c,_s,geometry,m,o)=>{
+    assert.equal(o,source)
+    assert.equal(m.colorWrite,false)
+    seeded.push({...geometry.drawRange})
+  }
+  function prime(){
+    seeded.length=0
+    scene.updateMatrixWorld();camera.updateMatrixWorld()
+    scene.onBeforeRender(renderer,scene,camera)
+    if(proxy.visible)proxy.onAfterRender(renderer,scene,camera,proxy.geometry,proxy.material,null)
+    scene.onAfterRender(renderer,scene,camera)
+    assert.deepEqual(g.drawRange,{start:0,count:Infinity})
+    return seeded
+  }
+  function colour(eye=camera){
+    source.onBeforeRender(renderer,scene,eye,g,material,null)
+    const range={...g.drawRange}
+    source.onAfterRender(renderer,scene,eye,g,material,null)
+    return range
+  }
+  const all={start:0,count:Infinity}
+  // Every run ahead of the lens, then only the far or the near end.
+  for(const [z,turn,start,end] of [[0,0,0,12000],[-25,0,5376,12000],[-25,Math.PI,0,6144]]){
+    camera.position.z=z;camera.rotation.y=turn;camera.updateMatrixWorld()
+    ranges.update(eyePlanes(camera));part.apply(1)
+    assert.deepEqual(colour(),{start,count:end-start})
+    assert.deepEqual(prime(),[colour()])
+  }
+  // The camera can move on after the ranges were chosen. Neither pass may
+  // then draw a triangle that the other leaves out.
+  camera.rotation.y=0
+  assert.deepEqual(prime(),[colour()])
+  assert.deepEqual(colour(camera.clone()),all)
+  part.apply(0)
+  assert.deepEqual(colour(),all)
+  assert.deepEqual(prime(),[all])
+  part.apply(1)
+  // An edited source loses its shorter range in both passes at once.
+  g.attributes.position.needsUpdate=true
+  ranges.update(eyePlanes(camera))
+  assert.deepEqual(prime(),[all])
+  // A hook around the range hooks can change anything about the draw.
+  const wrapped={onBeforeRender:source.onBeforeRender,onAfterRender:source.onAfterRender}
+  for(const key of Object.keys(wrapped)){
+    source[key]=function(...args){wrapped[key].apply(this,args)}
+    assert.deepEqual(prime(),[],key)
+    source[key]=wrapped[key]
+    assert.equal(prime().length,1,key)
+  }
+  ranges.dispose()
+  assert.equal(source.onBeforeRender,before)
+  assert.equal(source.onAfterRender,after)
+  assert.deepEqual(prime(),[all])
+  // So can one that was there before them.
+  for(const key of Object.keys(wrapped)){
+    source[key]=()=>{}
+    const inner=staticRanges(source,material,camera,{levels:[part.levels[0]]})
+    assert.deepEqual(prime(),[],key)
+    inner.dispose()
+    source[key]=key==='onBeforeRender'?before:after
+  }
 })
 
 test('turns reuse one depth-only wall draw while the actual mesh stays intact',()=>{

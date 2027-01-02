@@ -1,6 +1,6 @@
 import {originalGroundEdge} from '../ground-surfaces/vertices.ts'
-import {Box3,BufferAttribute,Float32BufferAttribute,Frustum,Matrix4,Uint16BufferAttribute,Uint32BufferAttribute,
-  Vector3,type BufferGeometry,type Camera,type Mesh} from 'three'
+import {Box3,BufferAttribute,Float32BufferAttribute,Frustum,Matrix4,Mesh,Uint16BufferAttribute,Uint32BufferAttribute,
+  Vector3,type BufferGeometry,type Camera} from 'three'
 
 // Read the same rounded triples that Three uses. A staged, interleaved or
 // customized attribute must still be read through its own accessors.
@@ -83,19 +83,34 @@ export function compatible(a:Edge,b:Edge){
   const left=a.survey??a,right=b.survey??b
   return follows(left,right)&&follows(right,left)
 }
+type Clip={apply(eye:Camera):void,reset():void}
+const clips=new WeakMap<Mesh,Clip&Pick<Mesh,'onBeforeRender'|'onAfterRender'>>()
+// A depth pass can draw a mesh whose hooks do nothing but shorten its range.
+// It has to use the same shorter range, or it hides what the colour pass
+// leaves out. Any other hook, under these or around them, gets no answer.
+export function eyeClip(mesh:Mesh):Clip|undefined{
+  const own=clips.get(mesh)
+  if(own&&mesh.onBeforeRender===own.onBeforeRender&&mesh.onAfterRender===own.onAfterRender)return own
+}
 export function tile(mesh:Mesh,camera:Camera){
   const g=mesh.geometry,blocks=runs(g),before=mesh.onBeforeRender,after=mesh.onAfterRender
   const original={...g.drawRange}
   const selected={enabled:false,span:null as ReturnType<typeof range>}
+  function apply(eye:Camera){
+    const s=selected.span
+    if(eye===camera&&selected.enabled&&s)g.setDrawRange(s.start,s.count)
+  }
+  function reset(){g.setDrawRange(original.start,original.count)}
   mesh.onBeforeRender=function(...args){
     before.apply(this,args)
-    const s=selected.span
-    if(args[2]===camera&&selected.enabled&&s)g.setDrawRange(s.start,s.count)
+    apply(args[2])
   }
   mesh.onAfterRender=function(...args){
-    g.setDrawRange(original.start,original.count)
+    reset()
     after.apply(this,args)
   }
+  if(before===Mesh.prototype.onBeforeRender&&after===Mesh.prototype.onAfterRender)
+    clips.set(mesh,{apply,reset,onBeforeRender:mesh.onBeforeRender,onAfterRender:mesh.onAfterRender})
   return {selected,update(planes?:Frustum){return selected.span=range(blocks,camera,planes)},dispose(){
     mesh.onBeforeRender=before;mesh.onAfterRender=after
   }}

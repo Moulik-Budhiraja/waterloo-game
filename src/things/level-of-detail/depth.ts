@@ -2,6 +2,7 @@ import {panels} from './occlusion.ts'
 import {BufferAttribute,BufferGeometry,DynamicDrawUsage,FrontSide,LessEqualDepth,Material,Matrix4,Mesh,MeshLambertMaterial,ShaderMaterial,Sphere,Vector3,
   type Camera,type Group,type Object3D,type Scene,type WebGLRenderer} from 'three'
 import {sourceVersion} from './clip.ts'
+import {eyeClip} from './ground.ts'
 import {fixturesOnly,roomFinishes} from '../../fixture-surfaces.ts'
 
 // The built surface shader discards parts of these posters and lettering.
@@ -75,8 +76,10 @@ function shellDepth(renderer:WebGLRenderer,world:Scene,eye:Camera,wall:MeshLambe
   })
   return ()=>{
     for(const {object:o,material:m,geometry:g,group} of renderer.renderLists.get(world,0).opaque){
-      if(!g?.index||g.index.count<12000||group||!(o instanceof Mesh)||o.constructor!==Mesh||
-        o.geometry!==g||o.material!==m||o.onBeforeRender!==Mesh.prototype.onBeforeRender||
+      if(!g?.index||g.index.count<12000||group||!(o instanceof Mesh)||o.constructor!==Mesh)continue
+      // The largest walls shorten their own draw range for the eye.
+      const clip=eyeClip(o)
+      if(o.geometry!==g||o.material!==m||!clip&&o.onBeforeRender!==Mesh.prototype.onBeforeRender||
         !(m instanceof MeshLambertMaterial)||m.onBeforeRender!==Material.prototype.onBeforeRender||
         m!==wall&&(!('roomFinishes' in m)||m.roomFinishes!==roomFinishes))continue
       if(!m.visible||m.transparent||!m.colorWrite||!m.depthWrite||!m.depthTest||m.depthFunc!==LessEqualDepth||
@@ -84,8 +87,12 @@ function shellDepth(renderer:WebGLRenderer,world:Scene,eye:Camera,wall:MeshLambe
         m.polygonOffset||m.stencilWrite||m.clippingPlanes?.length||!eligible(g))continue
       previous.copy(o.modelViewMatrix)
       o.modelViewMatrix.multiplyMatrices(eye.matrixWorldInverse,o.matrixWorld)
+      clip?.apply(eye)
       try{renderer.renderBufferDirect(eye,world,g,depth,o,null)}
-      finally{o.modelViewMatrix.copy(previous)}
+      finally{
+        clip?.reset()
+        o.modelViewMatrix.copy(previous)
+      }
     }
   }
 }
