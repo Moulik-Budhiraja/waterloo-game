@@ -28,7 +28,7 @@ export const browserStore:Store={
 // Only detached, deeply frozen plain JSON goes in this set. In particular
 // Object.isFrozen alone cannot rule out accessors, Maps or mutable children.
 const immutable=new WeakSet<object>()
-function reusable(value:unknown){
+export function reusable(value:unknown){
   return value!==null&&typeof value==='object'&&immutable.has(value)
 }
 export function validate(value:unknown,stack=new Set<object>()){
@@ -90,6 +90,7 @@ function checkClone(data:unknown,mode:'check'|'copy'|'freeze'){
   function visit(value:unknown):unknown{
     if(value===null||typeof value==='boolean'||typeof value==='string'||Number.isFinite(value))return value
     if(typeof value!=='object')throw Error()
+    if(!copy&&immutable.has(value))return value
     const prior=seen.get(value)
     if(prior===null)throw Error()
     if(prior)return prior
@@ -120,9 +121,12 @@ function checkClone(data:unknown,mode:'check'|'copy'|'freeze'){
   return visit(data)
 }
 
-function seal(value:object){
+// For a value its caller owns outright. The caller may already know its text.
+export function seal<T extends object>(value:T,text?:string):T{
   checkClone(value,'freeze')
   immutable.add(value)
+  if(text!==undefined)texts.set(value,text)
+  return value
 }
 
 // Results can appear in hundreds of checkpoints. Normalise a new row once.
@@ -130,10 +134,48 @@ function seal(value:object){
 export function reusableRow<T extends object>(row:T):T{
   try{
     validate(row)
-    const data=structuredClone(row)
-    seal(data)
-    return data
+    return seal(structuredClone(row))
   }catch{return row}
+}
+const rows=(value:unknown):value is object[]=>Array.isArray(value)&&value.length>0&&value.every(reusable)
+
+// A record can share what can no longer change. Clone everything else.
+function detach(data:object){
+  const shared=Object.entries(data).filter(([,v])=>reusable(v)||rows(v))
+  if(!shared.length||Array.isArray(data))return structuredClone(data)
+  return Object.assign(structuredClone({...data,...Object.fromEntries(shared.map(([k])=>[k,null]))}),
+    Object.fromEntries(shared.map(([k,v])=>[k,rows(v)?v.slice():v])))
+}
+
+// Long journals are mostly rows that were saved before. Keep the text of each
+// one, and that text as it reads inside another JSON string.
+const texts=new WeakMap<object,string>(),quotes=new WeakMap<object,string>()
+function text(row:object){
+  let s=texts.get(row)
+  if(s===undefined)texts.set(row,s=JSON.stringify(row))
+  return s
+}
+const inside=(s:string)=>JSON.stringify(s).slice(1,-1)
+function quoted(row:object){
+  let s=quotes.get(row)
+  if(s===undefined)quotes.set(row,s=inside(text(row)))
+  return s
+}
+const list=(value:object[],each:(row:object)=>string)=>'['+value.map(each).join(',')+']'
+
+/** The bytes of JSON.stringify for a validated record. */
+export function encode({version,data}:RecordData){
+  if(!data||typeof data!=='object'||Array.isArray(data))return JSON.stringify({version,data})
+  return '{"version":'+version+',"data":{'+Object.entries(data).map(([k,v])=>JSON.stringify(k)+':'+
+    (reusable(v)?text(v):rows(v)?list(v,text):JSON.stringify(v))).join(',')+'}}'
+}
+export const slot='\u0000rows'
+const gap=JSON.stringify(slot)
+/** JSON.stringify(shell) with the rows in place of its `slot`, and how to quote that text as a string. */
+export function splice(shell:object,value:unknown){
+  const [before,after,more]=JSON.stringify(shell).split(gap)
+  if(after===undefined||more!==undefined||!rows(value))return
+  return {text:before+list(value,text)+after,quote:()=>'"'+inside(before)+list(value,quoted)+inside(after)+'"'}
 }
 
 function guard(item:Thing,test:Thing['accepts'],data:unknown,verified:boolean){
@@ -163,9 +205,8 @@ function payload(item:Thing,record:unknown,writing=false){
   const r=record as RecordData
   if(!r||!Number.isSafeInteger(r.version)||r.version<=0||r.version!==item.version)throw Error('Unknown save version')
   validate(r.data)
-  const data=structuredClone(r.data)
   const test=item.accepts
-  if(writing&&test&&readers.has(test)&&data&&typeof data==='object')seal(data)
+  const data=writing&&test&&readers.has(test)&&r.data&&typeof r.data==='object'?seal(detach(r.data)):structuredClone(r.data)
   if(!guard(item,test,data,reusable(data)))throw Error('Save guard rejected data')
   return data
 }

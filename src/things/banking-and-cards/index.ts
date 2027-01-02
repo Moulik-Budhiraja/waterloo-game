@@ -1051,7 +1051,7 @@ export function createBanking(ctx:Context,policy:Policy={}){
     }
   }
 
-  ctx.onCleanup(store.watch(id,s=>{own=s.status}))
+  ctx.onCleanup(store.watch(id,s=>{own=s.status},'status'))
   ctx.onCleanup(store.watch('economy',s=>{
     const waiting=ledger!=='durable'
     ledger=s.status
@@ -1060,7 +1060,7 @@ export function createBanking(ctx:Context,policy:Policy={}){
       for(const o of outcomes.values())settled.add(o.sequence)
       keep();ctx.checkpoint();acknowledge()
     }
-  }))
+  },'status'))
   ctx.onCleanup(()=>{for(const s of sessions.values())finish(s,'stopped');watchers.clear()})
   if(!denied()){for(const h of holders.values())recover(h);keep()}
   const save=():Data=>structuredClone({

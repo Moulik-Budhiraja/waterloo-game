@@ -1,4 +1,4 @@
-import {validate} from '../feature-modules/storage.ts'
+import {readonlyGuard,seal,validate} from '../feature-modules/storage.ts'
 import {check,freeze,graph,integer,key,profiles,valid,type Definition,type Place,type Unit,type View} from './graph.ts'
 export * from './graph.ts'
 export const itemId=(provider:string,source:string,issue=0)=>key(provider,source,issue)
@@ -25,9 +25,10 @@ function identity(id:string){
   integer(tuple[2])
   return tuple as [string,string,number]
 }
-// The host and store both validate detached copies of the just-published journal.
-// Only reuse an exact match. Unrecognized bytes always run through the full replay.
-let validated:string|undefined
+// The host and store both validate the just-published journal. Its entries cannot
+// change, so the same ones pass. Anything else has to match the last valid bytes
+// exactly or run through the full replay.
+let published:RecordEntry[]=[],validated:string|undefined
 const empty=()=>new Map<string,Unit>()
 export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortController().signal){
   let units=empty(),index=graph(units),busy=false,paused=false,restoring=true,minute=0
@@ -79,7 +80,7 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
       const old=index.views.get(id)
       if(old&&old.revision===v.revision&&units.get(id)===next.get(id)&&!ancestors?.has(id))fresh.views.set(id,old)
     }
-    units=next;index=fresh;entries.push(freeze(entry))
+    units=next;index=fresh;entries.push(seal(entry))
   }
   function register(source:string,revision:number,input:Batch){
     ready();check(valid(source)&&source!=='resident-model');integer(revision,1);validate(input)
@@ -300,7 +301,7 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
       try{
         if(!restoring&&!replay&&(request.sale||request.receipt))check(ledger&&request.receipt===ledger.source,'receipt')
         if(ledger){
-          const status=ledger.confirm(freeze(request))
+          const status=ledger.confirm(seal(request))
           check(status==='pending'||status==='durable','payment')
           if(status==='pending')pending.set(key(ledger.source,request.producer,request.serial),entries.length)
         }
@@ -395,9 +396,8 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
     settleSale:(q:Request,ledger:Ledger)=>execute({...q,receipt:ledger.source},false,ledger),
     register,adopt,selection,save():Data{
       live()
-      const data={entries:entries.slice(0,Math.min(entries.length,...pending.values()))}
-      validated=JSON.stringify(data)
-      return data
+      published=entries.slice(0,Math.min(entries.length,...pending.values()))
+      return {entries:published.slice()}
     },
     preview:(q:Request)=>execute(q,true),commit:(q:Request)=>execute(q),
     serial(producer:string){live();return (results.get(producer)?.length??0)+1},
@@ -425,13 +425,15 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
   }
 }
 export type Inventory=ReturnType<typeof createInventory>
-export function accepts(data:unknown){
+export const accepts=readonlyGuard((data:unknown)=>{
   try{
     if(!data)return false
     validate(data)
+    const {entries}=data as Data
+    if(Object.keys(data).length===1&&entries.length===published.length&&entries.every((e,i)=>e===published[i]))return true
     const bytes=JSON.stringify(data)
-    if(bytes!==validated)createInventory(data as Data)
+    if(bytes!==validated&&bytes!==JSON.stringify({entries:published}))createInventory(data as Data)
     validated=bytes
     return true
   }catch{return false}
-}
+})

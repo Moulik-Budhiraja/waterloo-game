@@ -1,6 +1,6 @@
 import {channel,service} from './service.ts'
 import type {Thing} from '../feature-modules/index.ts'
-import {acceptsCheckpoint,checkpointWriter,validate} from '../feature-modules/storage.ts'
+import {acceptsCheckpoint,checkpointWriter,encode,validate} from '../feature-modules/storage.ts'
 
 export type Row={version:number,data:unknown}
 type Status='empty'|'durable'|'upgraded'|'pending'|'unavailable'|'conflict'|'corrupt'|'unsupported'|'migration-failed'|'newer'
@@ -119,7 +119,7 @@ export function createStore(entries:readonly Thing[],backend:()=>Backend=()=>loc
           if(!acceptsCheckpoint(owner,row))throw Error()
         }else if(row.version!==owner.version||owner.accepts?.(structuredClone(row.data))!==true)throw Error()
         record=owned?row:{version:row.version,data:structuredClone(row.data)}
-        encoded=JSON.stringify(record)
+        encoded=encode(record)
       }catch{
         console.warn(id,'write','invalid payload',owner.version)
         return

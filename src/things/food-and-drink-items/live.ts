@@ -47,7 +47,7 @@ export function install(ctx:Context,service:FoodItems){
  const current=()=>book.food
  const journal=new Journal({inventory:i,binding,book,now,minute:()=>residents.minute(),checkpoint:ctx.checkpoint,
   save:()=>{state.save();return true},
-  durable:()=>store.snapshot('inventory-and-ownership').status==='durable',
+  durable:()=>store.snapshot('inventory-and-ownership','status').status==='durable',
   serve(id,item){
    if(d.item||book.food||d.custody||city.out||city.drive.car||life.motion||life.reading||
     !binding.handling.fit?.(item))return false
