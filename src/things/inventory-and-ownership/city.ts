@@ -342,18 +342,19 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
   // stop that ended over there, and an exchange lunch has no food record: bites
   // of that one alone are left to sync().
   const unit=book.food?s.get(book.food):undefined,record=decode(unit?.def.condition)
-  if(unit&&(unit.def.kind!==d.item?.type||unit.def.portions!==d.item.left&&(record||unit.sealedBy))){
+  if(unit&&(unit.def.kind!==d.item?.type||!!unit.thefts?.length!==!!d.item.stolen||unit.def.portions!==d.item.left&&(record||unit.sealedBy))){
     const {id,sealedBy}=unit,changes:Change[]=[]
     if(sealedBy)changes.push({kind:'release',id,case:sealedBy,disposition:'review',place:off('review')})
     changes.push({kind:'retire',id,cause:record?encode({version:1,unit:{...record.unit,outcome:'retired'}}):'consumed'})
     transact(changes,()=>{delete book.food;return store()})
   }
-  if(!disputed){
-    if(d.item&&!book.food)order(d.item,0,store,true)
-    for(const model of models){
-      const offer=d.devices?.offers[model]
-      if(offer&&offer.buyer!==undefined&&!book.units[model])device(model,offer.version,offer.seller.id,offer.buyer,offer.amount,store,true)
-    }
+  // A dispute doesn't stop this. A disputed serving or phone is still named in
+  // the book, so it isn't issued twice. If the book itself was lost, the dispute
+  // hides the earlier serving.
+  if(d.item&&!book.food)order(d.item,0,store,true)
+  for(const model of models){
+    const offer=d.devices?.offers[model]
+    if(offer&&offer.buyer!==undefined&&!book.units[model])device(model,offer.version,offer.seller.id,offer.buyer,offer.amount,store,true)
   }
   // A full pack could also leave a paid car without its card.
   for(const lock of [...d.keys,...d.taken])if(!['cab key','plaza-motorcycle',d.fleet?.vin].includes(lock)&&!book.units[key(lock)]&&!trafficKey(lock))drive(lock,d.keys.includes(lock),store,true)

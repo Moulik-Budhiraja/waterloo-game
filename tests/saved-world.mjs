@@ -98,6 +98,7 @@ export async function open(disk,{folds=true,people=['Lin'],printer=false,others=
   const empty=()=>inv.held('player').find(v=>['shell','dirty'].includes(journal.readUnit(v.id)?.outcome))
   const actions={
     buy:type=>!d.item&&state.purchase(type,false,true),
+    steal:type=>!d.item&&state.purchase(type,true,true),
     bite(){
       const id=d.property.food
       // An exchange lunch has no food record.
@@ -120,6 +121,11 @@ export async function open(disk,{folds=true,people=['Lin'],printer=false,others=
       return !!d.property.food&&journal.give(n,who,()=>{delete d.item;state.save();return true})
     },
     stow:()=>state.property.equip(false),hold:()=>state.property.equip(true),
+    drop:()=>state.property.dropOrder(d.property.food,{city:'waterloo',room:'yard',level:0,anchor:key('loose',d.property.food??''),xyz:[1,0,1],q:[0,0,0,1]}),
+    pick(){
+      const [id]=Object.keys(d.property.looseFood??{})
+      return !!id&&state.property.recoverOrder(id,inv.get(id).revision)
+    },
     arrive:n=>inv.adopt({people:[key('traffic',n)],items:[],marks:[]}),
     satchel(n){
       const bag={id:n,x:n,y:1,z:2,angle:.5},owner=key('city',n),v=inv.get(itemId('satchels',owner,1))
@@ -195,6 +201,7 @@ export async function older(disk,play,options){
   const w=await open(disk,options).finally(()=>{console.error=wrote}),{state,d}=w
   const actions={
     buy:type=>!d.item&&state.purchase(type,false,true),
+    steal:type=>!d.item&&state.purchase(type,true,true),
     bite(){
       if(!d.item||d.custody)return false
       if(!--d.item.left)delete d.item

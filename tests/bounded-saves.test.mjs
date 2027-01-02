@@ -556,6 +556,92 @@ test('back from the older game with a full pack: a meal bought there can be unpa
   assert(w.d.cash<cash)
 })
 
+// A tab that was behind saved over a car taken in another one, so its card is disputed for good.
+async function carDisputed(){
+  const disk=storage();let w=await open(disk)
+  await shopping(w,3)
+  assert(w.act('buy','meal'));w.stop()
+  const a=await open(disk),b=await open(disk)
+  assert(b.act('street',5)&&a.act('hold')&&a.state.save())
+  a.stop()
+  return disk
+}
+const servings=w=>w.inv.byProvider('city-property').filter(v=>v.def.portions&&v.holder==='player')
+for(const [name,then,item] of [
+  ['a bite',act=>act('bite'),['meal',3]],
+  ['another meal',act=>[1,2,3,4].every(()=>act('bite'))&&act('buy','drink'),['drink',3]],
+  ['a phone',act=>act('offer','basic',7),['meal',4]]
+])test('back from the older game while a car card is disputed: '+name,async t=>{
+  const warn=t.mock.method(console,'warn',()=>{}),disk=await carDisputed()
+  assert(await rollback(disk,then))
+  warn.mock.resetCalls()
+  for(let i=0;i<3;i++){
+    const w=await open(disk);w.frame()
+    assert(warn.mock.calls.some(c=>c.arguments[0]==='Disputed city property'))
+    usable(w,name)
+    assert.deepEqual([w.d.item.type,w.d.item.left],item)
+    assert.equal(servings(w).length,1)
+    if(name==='a phone')assert.equal(w.inv.get(w.d.property.phone).def.condition,'basic')
+    if(i===2)await eaten(w,name)
+    w.stop()
+  }
+})
+
+test('a city that lost its property book gets its serving and phone once, however often it loads',async t=>{
+  t.mock.method(console,'warn',()=>{});t.mock.method(console,'error',()=>{})
+  const disk=storage();let w=await open(disk)
+  await shopping(w,3)
+  assert(await rollback(disk,act=>act('offer','basic',7)))
+  w=await open(disk);assert(w.act('buy','meal')&&w.act('hold')&&w.act('bite'));w.stop()
+  const city=JSON.parse(disk.getItem(records.city));delete city.property
+  disk.rows.set(records.city,JSON.stringify(city))
+  let all
+  for(let i=0;i<4;i++){
+    w=await open(disk);w.frame()
+    assert(w.state.save())
+    assert.deepEqual([w.d.item.type,w.d.item.left],['meal',3])
+    // The dispute hides the earlier serving, so only the one in the book shows.
+    assert.deepEqual(servings(w).map(v=>v.id),[w.d.property.food])
+    assert(w.act('hold')&&w.act('stow'))
+    // A phone's ID names the offer it came from, so the earlier one stays the only one.
+    const units=record(disk).data.entries.flatMap(e=>'request' in e?e.request.changes:[]).filter(c=>c.kind==='issue').map(c=>c.id)
+    assert.equal(units.filter(id=>id.includes('basic')).length,1)
+    if(i)assert.deepEqual(units,all)
+    all=units
+    w.stop()
+  }
+})
+
+test('a meal replaced in the older game by one of the same kind is as paid for as the one there',async()=>{
+  for(const first of ['buy','steal'])for(const second of ['buy','steal']){
+    const disk=storage();let w=await open(disk)
+    await shopping(w,3)
+    assert(w.act(first,'meal'));w.stop()
+    // Without a visit it stays the same serving.
+    w=await open(disk);const id=w.d.property.food;w.stop()
+    w=await open(disk);assert.equal(w.d.property.food,id);w.stop()
+    assert(await rollback(disk,act=>[1,2,3,4].every(()=>act('bite'))&&act(second,'meal')))
+    w=await open(disk);w.frame()
+    usable(w,first+' then '+second)
+    const unit=w.inv.get(w.d.property.food),taken=second==='steal'
+    assert.deepEqual([w.d.item.stolen,!!unit.thefts?.length,unit.owner],[taken,taken,taken?'food-counter':'player'])
+    await eaten(w,first+' then '+second)
+  }
+})
+
+test('what the city and the inventory say about theft only differs after a visit to the older game',async()=>{
+  const r=random(9),names=['buy','steal','bite','bite','hold','stow','drop','pick','stopped','released','released','give','clear','lunch']
+  const disk=storage(),met={steal:0,drop:0,pick:0,lunch:0,released:0};let w=await open(disk)
+  for(let i=0;i<400;i++){
+    const name=names[Math.floor(r()*names.length)],n=['buy','steal'].includes(name)?['drink','meal','snack'][Math.floor(r()*3)]:Math.floor(r()*12)
+    if(w.act(name,n)&&name in met)met[name]++
+    if(i%8===7){const {clock}=w,id=w.d.property.food;w.stop();w=await open(disk);w.clock=clock;assert.equal(w.d.property.food,id)}
+    const {item,property:{food}}=w.d
+    if(item)assert.equal(!!w.inv.get(food).thefts?.length,item.stolen,name)
+  }
+  assert(Object.values(met).every(Boolean),JSON.stringify(met))
+})
+
 test('a print that is running carries on after a visit to the older game',async()=>{
   const disk=storage();let w=await open(disk,{printer:true})
   assert(w.act('print')&&w.act('buy','meal'))
