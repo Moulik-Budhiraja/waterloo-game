@@ -95,16 +95,60 @@
   }catch{}
   const fr=root.lang==='fr-CA'
   const retry=document.getElementById('retry')
+  const say=key=>{document.getElementById('status').textContent=copy[key][Number(fr)]}
   function fail(){
     if(document.body.classList.contains('ready'))return
-    document.getElementById('status').textContent=copy.failure[Number(fr)]
+    say('failure')
     retry.hidden=false
     retry.onclick=()=>location.reload()
   }
+  // main.js retries everything it asks for, but the page has to bring in
+  // main.js itself, its style sheet and its list of versions.
+  const tries={},busy=new Set()
+  async function again(lost){
+    const main=lost.id==='game-module',key=lost.src?'src':'href',url=lost[key].split('#')[0]
+    if(busy.has(url))return
+    busy.add(url)
+    let reply
+    while(!reply?.ok){
+      const n=tries[url]=(tries[url]??-1)+1
+      await new Promise(resolve=>{
+        setTimeout(resolve,Math.min(2000,250*2**n)*(.5+Math.random()/2))
+        window.addEventListener('online',resolve,{once:true})
+      })
+      reply=await fetch(url,{method:'HEAD'}).catch(()=>{})
+      // Silence is worth about five minutes. A server that answers and still
+      // does not deliver gets ten goes, and a missing file none.
+      if(reply)tries[url]+=20
+      if(n>=185||reply?.status<500&&!reply.ok){
+        if(main)fail()
+        return
+      }
+      if(main&&!reply?.ok)say('shell.play.waiting')
+    }
+    busy.delete(url)
+    if(main){
+      // The server moved to a new build meanwhile, and this page is from the old one.
+      const tag=reply.headers.get('etag'),v=new URL(url).searchParams.get('v')
+      if(v&&tag&&!tag.includes(v))return location.reload()
+      say('shell.boot.loading')
+    }
+    // A page keeps the failure of a module address for good. A fragment makes
+    // a new address, yet names the same file to the server and the cache.
+    const next=document.createElement(lost.localName)
+    for(const {name,value} of lost.attributes)next.setAttribute(name,value)
+    next[key]=url+'#'+tries[url]
+    lost.replaceWith(next)
+  }
   if(fr)for(const n of document.querySelectorAll('[data-boot]'))n.textContent=copy[n.dataset.boot][1]
   window.addEventListener('error',event=>{
-    if(event.target?.id==='game-module'||!globalThis.Intl)fail()
+    const n=event.target
+    if(!globalThis.Intl)fail()
+    else if(n?.localName==='script'||n?.rel==='stylesheet')again(n)
   },true)
+  // Scripts wait for a style sheet above them, so this one is in or lost by now.
+  const style=document.querySelector('link[rel=stylesheet]')
+  if(style&&!style.sheet)again(style)
   if(!globalThis.Intl?.NumberFormat||!Intl.DateTimeFormat||!Intl.PluralRules)fail()
 })(function accepts(data){
   if(!data||typeof data!=='object'||Object.getPrototypeOf(data)!==Object.prototype||Object.keys(data).length!==3)return false
@@ -112,7 +156,7 @@
   const{locale,text,subtitle}=data
   const scale=(n)=>typeof n==='number'&&n>=1&&n<=2
   return (locale==='en-CA'||locale==='fr-CA')&&scale(text)&&scale(subtitle)
-},{"localized-text-system.document.title":["Waterloo · Campus Walk","Waterloo · Promenade sur le campus"],"shell.boot.brand":["WATERLOO","WATERLOO"],"shell.boot.loading":["Loading campus","Chargement du campus"],"shell.boot.retry":["Try again","Réessayer"],"map.location.quad":["Arts Quad","Cour des arts"],"weather.time.live":["Live","En direct"],"failure":["Unable to load campus. Check the connection and try again.","Impossible de charger le campus. Vérifiez la connexion et réessayez."]})</script>
+},{"localized-text-system.document.title":["Waterloo · Campus Walk","Waterloo · Promenade sur le campus"],"shell.boot.brand":["WATERLOO","WATERLOO"],"shell.boot.loading":["Loading campus","Chargement du campus"],"shell.boot.retry":["Try again","Réessayer"],"map.location.quad":["Arts Quad","Cour des arts"],"weather.time.live":["Live","En direct"],"failure":["Unable to load campus. Check the connection and try again.","Impossible de charger le campus. Vérifiez la connexion et réessayez."],"shell.play.waiting":["Waiting for the connection","En attente de la connexion"]})</script>
   <script id="game-module" type="module" src="main.js?v=__BUILD__"></script>
 </body>
 </html>

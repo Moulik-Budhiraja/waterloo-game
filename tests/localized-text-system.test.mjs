@@ -166,7 +166,7 @@ test('generated boot projection validates the same device envelope before main a
   function boot(record,Intl){
     const root={lang:'en-CA',style:{setProperty(k,v){this[k]=v}}}
     const status={textContent:'Loading campus',dataset:{boot:'shell.boot.loading'}},retry={hidden:true,dataset:{boot:'shell.boot.retry'}}
-    const document={documentElement:root,getElementById:id=>id==='retry'?retry:status,querySelectorAll:()=>[status,retry],
+    const document={documentElement:root,getElementById:id=>id==='retry'?retry:status,querySelector:()=>null,querySelectorAll:()=>[status,retry],
       body:{classList:{contains:()=>false}}}
     runInNewContext(source,{document,window:{addEventListener(){}},Intl,localStorage:{
       getItem(key){assert.equal(key,'waterloo.thing.1.localized-text-system');if(!record)throw Error('storage denied');return JSON.stringify(record)}

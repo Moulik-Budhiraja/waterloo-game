@@ -203,6 +203,15 @@ async function asset(path:string) {
   if(!r.ok)throw Error('Could not load '+path)
   return r
 }
+// The browser fetches these itself, where nothing asks again, and a face that
+// failed stays failed. Supply that one by hand, like any other asset.
+async function face(family:string,weight:string){
+  const faces=await document.fonts.load(weight+' 16px "'+family+'"').catch(()=>[])
+  if(faces.length)return
+  const file=family.toLowerCase().replace(' ','-')+'-'+weight+'.woff2'
+  const bytes=await asset(file).then(r=>r.arrayBuffer())
+  document.fonts.add(await new FontFace(family,bytes,{weight}).load())
+}
 const status=el('status')
 let phase:Parameters<typeof copy>[0]='shell.boot.loading',offline=false,held=0,failed=false
 function progress(next=phase){
@@ -229,6 +238,8 @@ function fail(error:unknown) {
   el('retry').hidden=false
   el('retry').onclick=()=>location.reload()
   document.body.classList.remove('ready')
+  // While walking, every click goes to the scene and there is no cursor.
+  document.exitPointerLock?.()
 }
 async function start(){
   install()
@@ -256,9 +267,11 @@ async function start(){
   const gfx=new Graphics()
   materialGraphics.set(gfx,{renderer})
   const origin=startTarget(places[0],onDuty)
+  // Body text. It can change face later, so nothing waits for it.
+  void face('Inter','600').catch(console.warn)
   const [session,models,vehicles]=await Promise.all([
     bootstrap(origin),
-    getModels(),motorModels(),gfx.load(renderer),loadFountain(),loadLounge(),document.fonts.load('700 44px "Barlow Condensed"'),document.fonts.load('700 15px Inter')
+    getModels(),motorModels(),gfx.load(renderer),loadFountain(),loadLounge(),face('Barlow Condensed','700'),face('Inter','700')
   ])
   progress('shell.boot.trees')
   const data:Campus=session.campus
@@ -373,7 +386,7 @@ async function start(){
     const [u,v]=r.world(-17.45,13.43)
     return !city.state.data.item&&life.visible(p,phys,u,r.y,v)&&Math.abs(p.y-r.y)<.15&&x<=-18.03&&Math.hypot(x+18.06,z-13.43)<.55&&Math.sin(chase.yaw-r.yaw)<-.54
   }
-  const controls:Controls=new Controls(chase,()=>onDuty||travelling||controls.blocked||!controls.permits('look'),toggle,travel)
+  const controls:Controls=new Controls(chase,()=>failed||onDuty||travelling||controls.blocked||!controls.permits('look'),toggle,travel)
   lift.allowed=()=>!!controls.activity?.can('menuChoice',{owner:'lift'}).allowed
   lift.focus=open=>{
     const a=controls.activity
