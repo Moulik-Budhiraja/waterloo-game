@@ -12,7 +12,7 @@ import {CityTerrain} from '../city-terrain-elevation/index.ts'
 import {Texture} from 'three'
 import type {Terrain} from '../../terrain.ts'
 
-type Grid={height:Int16Array<ArrayBuffer>,cover:Uint8Array<ArrayBuffer>}
+export type Grid={height:Int16Array<ArrayBuffer>,cover:Uint8Array<ArrayBuffer>}
 export function grid(b:ArrayBuffer):Grid{
   if(b.byteLength!==133*266+512*256)throw Error('Ground dimensions')
   return {height:new Int16Array(b,0,133*133),cover:new Uint8Array(b,133*266)}
@@ -39,6 +39,8 @@ class GridView {
   get cover(){return this.#snapshot.cover}
 }
 GridView.installReaders()
+// A private copy of one page's heights, without the view's own snapshot.
+export function pageHeights(page:Grid){return heights(page).slice()}
 
 // Verify a private copy of the reference. A provider can hold the directory
 // object across awaits, so check it again at handoff and publication.

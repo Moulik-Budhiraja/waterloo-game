@@ -1,11 +1,11 @@
 import type {Splits} from './borders.ts'
 import {Grid,type Pt,type Ring,type Rect} from '../../geo.ts'
-import type {Part} from './ring.ts'
+import {turf,type Part} from './ring.ts'
 import type {Surfaces} from './index.ts'
 import {surveyGrid,type LocalGround} from '../world-streaming/ground.ts'
 import type {WorldStreaming} from '../world-streaming/index.ts'
 
-export const turf:Part={ring:[],code:1,id:'lawn'}
+export {turf}
 type Edge=[Pt,Pt]
 const same=(a:Pt,b:Pt)=>a[0]===b[0]&&a[1]===b[1]
 
@@ -126,13 +126,14 @@ export class Atlas {
  regions=new Grid<SurveyPart>(16)
  parts:SurveyPart[]=[]
  splits?:Splits
+ readonly bytes:ArrayBuffer
  private x:number
  private z:number
  private cuts?:Grid<Edge>
  constructor(key:string,buffer:ArrayBuffer,splits?:Splits){
   this.splits=splits
   // A caller can reuse or transfer its input after the page is decoded.
-  buffer=buffer.slice(0)
+  this.bytes=buffer=buffer.slice(0)
   const view=new SurveyView(buffer),decoder=new TextDecoder()
   let off=0
   function int(){const n=view.getInt32(off,true);off+=4;return n}
@@ -241,9 +242,11 @@ export async function streamPlans(world:WorldStreaming,index:Surfaces,date:strin
     if(local.visible&&index.terrain){
      const data=await surveyGrid(world,page,signal)
      signal.throwIfAborted()
+     const cooked=index.workers&&await index.cook(key,()=>!signal.aborted,plan,data)
+     signal.throwIfAborted()
      const base=Object.create(index.base!) as LocalGround
      base.pages=new Map([[key,data]])
-     build=index.stageTile(key,plan,base)
+     build=index.stageTile(key,plan,base,cooked)
     }
    }catch(e){reject(e);throw e}
    const drop=()=>{build?.drop();if(pages.get(key)===plan)pages.delete(key)}

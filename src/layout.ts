@@ -1,10 +1,8 @@
-import {graduateGrade,graduateFloor} from './graduate-steps.ts'
+import {graduateFloor} from './graduate-steps.ts'
 import {separatorFloor} from './albert-separator.ts'
-import {needlesWalk} from './needles-walk.ts'
-import {atScienceApproach,scienceGrades,cimLane} from './science-approaches.ts'
+import {atScienceApproach} from './science-approaches.ts'
 import {isCage,cage} from './bike-cage.ts'
 import {stepWalk} from './arts-steps.ts'
-import {merchantGrade} from './merchant-grade.ts'
 import {craftsId,craftOpening} from './west-crafts-plan.ts'
 import {clinicEntries} from './eye-clinic-plan.ts'
 import {ecThreeEntries} from './ec-three-plan.ts'
@@ -19,8 +17,7 @@ import {chemistryRise} from './science-plan.ts'
 import {joinScience} from './science-joins.ts'
 import {joinEast} from './eng-east-joins.ts'
 import {terraceApproach} from './terrace.ts'
-import {creekGrades} from './park-plan.ts'
-import {campusGrades} from './rack-pads.ts'
+import {groundGrades} from './ground-grades.ts'
 import {couttsTread} from './coutts-steps.ts'
 import {m3Origin,m3Yaw,m3Entries,m3Apron,m3Place} from './m3-plan.ts'
 import {pasEntries,pasOrigin,pasYaw} from './psychology-plan.ts'
@@ -121,8 +118,7 @@ export class Plan {
   constructor(data:Campus,terrain:Ground) {
     this.terrain=terrain
     this.data=data
-    const grades={graduate:[graduateGrade],'campus-props':campusGrades(terrain,data.props),merchant:[merchantGrade],science:scienceGrades,
-      'cim-lane':[cimLane],needles:[needlesWalk],creek:creekGrades(terrain)}
+    const grades=groundGrades(terrain,data.props)
     terrain.grade(Object.values(grades).flat(),grades)
     for(const street of data.streets){
       if(street.name==='Barrel Yards Bouldevard')street.name='Barrel Yards Boulevard'

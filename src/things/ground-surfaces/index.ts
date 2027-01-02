@@ -19,6 +19,9 @@ import {Faces} from './faces.ts'
 import {tileAt} from './tiles.ts'
 import {writeTile} from './vertices.ts'
 import type {WorldStreaming} from '../world-streaming/index.ts'
+import {pageHeights,type Grid,type LocalGround} from '../world-streaming/ground.ts'
+import {unpackTile} from './transfer.ts'
+import type {TileWorkers} from './workers.ts'
 import {Atlas,streamPlans} from './atlas.ts'
 import {Corridor,type Part} from './ring.ts'
 import type {Ground} from '../../height.ts'
@@ -92,6 +95,7 @@ function winner(c:Cell,x:number,z:number){
 type V=number[]
 function cross(a:V,b:V,x:number,z:number){return (b[0]-a[0])*(z-a[2])-(b[2]-a[2])*(x-a[0])}
 type ContactChange={previous:ReturnType<Surfaces['groundAt']>,current:ReturnType<Surfaces['groundAt']>,body:object,tick:number}
+type Cooked={page:Atlas,open():{geometry:T.BufferGeometry,faces:Faces}|undefined}
 export class Surfaces{
  ring?:Corridor
  base?:Ground
@@ -124,8 +128,36 @@ export class Surfaces{
   this.manifest=await streamPlans(world,this,date)
   this.world=world
  }
+ workers?:TileWorkers
+ // Workers know the shipped survey and nothing else. Anything changed in
+ // this session, or compiled by other code, is built on this thread.
+ private get shipped(){
+  const {compile,compileSteps}=Surfaces.prototype
+  return !this.original&&!this.overrides.size&&this.compile===compile&&this.compileSteps===compileSteps
+ }
+ // Undefined, now or later, means the caller still has to build the tile.
+ cook(key:string,wanted:()=>boolean,page=this.pages.get(key),grid:Grid|undefined=(this.base as LocalGround|undefined)?.pages?.get(key as `${number}_${number}`)):Promise<Cooked|undefined>|undefined{
+  if(!this.workers||!this.ring||!page||!grid||!this.shipped)return
+  const revision=this.revision
+  return this.workers.build({key,plan:page.bytes,splits:page.splits,height:pageHeights(grid)},wanted)?.then(tile=>tile&&{
+   page,open:()=>this.revision===revision&&this.shipped?unpackTile(tile,page.parts):undefined
+  })
+ }
+ // Contacts go live in the same turn as the mesh which carries them.
+ adopt(key:string,cooked:Cooked){
+  const tile=this.pages.get(key)===cooked.page?cooked.open():undefined
+  if(!tile)return
+  this.tiles.set(key,tile.faces)
+  tile.faces.retireWithGeometry(this.tiles,key)
+  return tile.geometry
+ }
  private prepared=new Map<string,{geometry?:T.BufferGeometry}>()
- stageTile(key:string,page:Atlas,base:Ground){
+ stageTile(key:string,page:Atlas,base:Ground,cooked?:Cooked){
+  const made=cooked?.open()
+  if(made){
+   made.faces.retireWithGeometry(this.tiles,key)
+   return this.stageGeometry(key,this.revision,made.geometry,made.faces)
+  }
   const next=new Surfaces(),revision=this.revision
   next.pages.set(key,page);next.ring=this.ring;next.base=base;next.overrides=this.overrides
   const [i,j]=key.split('_').map(Number),g=this.terrain!.shape(256*i,256*j,next)

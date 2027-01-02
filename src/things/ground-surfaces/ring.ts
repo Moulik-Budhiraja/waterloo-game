@@ -6,6 +6,7 @@ import {curbSections,streetCurbs} from '../../streets.ts'
 
 
 export type Part={ring:Ring,code:number,id:string,holes?:Ring[],rank?:number}
+export const turf:Part={ring:[],code:1,id:'lawn'}
 type Edge=[Pt,Pt]
 type Section={a:V[],b:V[],part:Part}
 const horizontal=([x,,z]:V):Pt=>[x,z]
