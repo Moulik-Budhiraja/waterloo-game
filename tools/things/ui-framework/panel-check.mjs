@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-export async function checkPanels({test,width,touch,page,at,view,read,state,capture,press,pose,rows}){
+export async function checkPanels({test,width,touch,page,at,view,read,state,capture,press,pose,call,rows}){
   const click=selector=>touch?page.tap(selector):page.click(selector)
   const count=selector=>page.locator(selector).count()
   const peek=()=>page.evaluate(()=>[phonePanel.getBoundingClientRect().top,phonePanel.querySelector('time')?.textContent,phonePanel.className])
@@ -69,15 +69,15 @@ export async function checkPanels({test,width,touch,page,at,view,read,state,capt
     await press('Escape')
     assert.deepEqual(await state(),before)
   }
-  if(test===8)await menu({page,view,capture,at,read,press})
+  if(test===8)await menu({page,view,capture,at,read,press,call})
   if(test===9)await lifecycle({page,view,rows,capture,at,read,press,pose})
   const trace=await page.evaluate(()=>walk.ui.trace())
   rows.push({view,trace,commands:trace.filter(e=>e.type==='commit').length,world:trace.filter(e=>e.type==='world').length})
   assert.equal(rows.at(-1).world,0)
 }
 
-async function menu({page,view,capture,at,read,press}){
-  await press('e')
+async function menu({page,view,capture,at,read,press,call}){
+  await call()
   const labels=await page.locator('#stops button').evaluateAll(ns=>ns.map(n=>n.dataset.stop))
   assert.deepEqual(labels,['1','2','3','6','7','8','9','10'])
   await press('Escape')

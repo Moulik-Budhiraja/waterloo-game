@@ -47,7 +47,8 @@ export function standingY(room,u,v,nearY){
   }
   return base
 }
-export function approaches(room,targets=actions(room).filter(a=>a.product||a.refill||a.run),step=.18){
+// A finite limit stops each target's search after that many positions.
+export function approaches(room,targets=actions(room).filter(a=>a.product||a.refill||a.run),step=.18,limit=Infinity){
   if(!targets.length)return []
   const nav=navigation(room,step)
   const main=new Set(nav.targets.map(t=>nav.component(t,.29)).filter(v=>v>0))
@@ -61,7 +62,7 @@ export function approaches(room,targets=actions(room).filter(a=>a.product||a.ref
   // through a reachable till, and wait for the handoff before looking.
   function buyLunch(){
     const options=actions(room).filter(q=>chickenBox(q.product))
-    const route=approaches(room,options,step).find(q=>q.positions.length)
+    const route=approaches(room,options,step,limit).find(q=>q.positions.length)
     if(!route)return
     const [u,v,yaw]=route.positions[0],[x,z]=room.world(u,v)
     p.teleport(x,standingY(room,u,v),z,yaw);cam.place(yaw,.14)
@@ -74,6 +75,7 @@ export function approaches(room,targets=actions(room).filter(a=>a.product||a.ref
     const [u,v]=room.toRoom([x,z]),positions=[]
     if(point.hotSauce)buyLunch()
     const seek=(a0,b0,angles,pitches=[.14])=>{
+      if(positions.length>=limit)return
       if((a0-u)**2+(b0-v)**2>radius*radius||!main.has(nav.component([a0,b0])))return
       const [a,b]=room.world(a0,b0),y=standingY(room,a0,b0,point.y)
       if(phys.blocked(a,y+.11,b)||crowd.selected.some(s=>Math.abs(s.y-y)<.65&&Math.hypot(s.x-a,s.z-b)<.474))return
@@ -105,8 +107,8 @@ export function approaches(room,targets=actions(room).filter(a=>a.product||a.ref
 
 // Simulate the lateral moves from each aisle seat. Retain the actual
 // entry point and full list of intermediate seats for reproducible routes.
-export function rowRoutes(room,targets=actions(room),step=.18){
-  const direct=approaches(room,targets,step).map(q=>({...q,via:[]}))
+export function rowRoutes(room,targets=actions(room),step=.18,limit=Infinity){
+  const direct=approaches(room,targets,step,limit).map(q=>({...q,via:[]}))
   const table=new Map(direct.map(q=>[q.point,q]))
   const queue=direct.filter(q=>q.positions.length&&(q.point.left||q.point.right))
   const p=new Walker(),cam=new Chase(),life=new Life()

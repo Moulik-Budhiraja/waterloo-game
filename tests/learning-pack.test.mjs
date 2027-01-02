@@ -18,7 +18,7 @@ function world(borrow=true,saved){
     state:{data,record(note){history.push(note);return save()},save},p:{elapsed:1},
     workers:[{id:'p0161'}],crowd:{encounters:{}},drive:{},clock:()=>630,workDay:()=>0,otherDuty:()=>false,
     show(_title,lines,rows){body=lines;choices=rows},close(){choices=[]},notify(note){notices.push(note)}}
-  const learning=new Learning(city,{active:{l:{b:{id:43250595}},level:0,toRoom:()=>[36.191,18.614]}})
+  const rooms={active:{l:{b:{id:43250595}},level:0,toRoom:()=>[36.191,18.614]}},learning=new Learning(city,rooms)
   if(borrow){
     life.course(shelf).perform()
     assert.equal(inv.get(copy).place.parent,pack)
@@ -33,7 +33,7 @@ function world(borrow=true,saved){
     assert.equal(inv.get(copy).holder,on?'player':null)
   }
   const status=()=>{learning.page();return english(body.at(-1))}
-  return {life,term,learning,city,inv,wear,history,notices,status,choice:key=>choices.find(c=>c.field.key===key)?.[1]}
+  return {life,term,learning,rooms,city,inv,wear,history,notices,status,choice:key=>choices.find(c=>c.field.key===key)?.[1]}
 }
 
 function fill(inv){
@@ -145,6 +145,26 @@ for(const hold of [false,true])test(`Davis return requires possession at offer a
   assert.equal(term.owner,hold?'p0269':undefined)
   assert.equal(inv.get(copy).holder,hold?'p0269':null)
   if(!hold)assert.equal(inv.get(copy).place.anchor,'Davis')
+})
+
+test('only Davis takes the course copy back, and other racks still lend their own guides',()=>{
+  const {life,term,inv,rooms}=world(),davis=rooms.active,before={...term}
+  // A park rack, the West health lobby and an MC bookcase, which lends the same title.
+  for(const [active,book] of [[undefined,6],[{l:{b:{id:1}},level:0},1],[{l:{b:{id:43250630}},level:3},5]]){
+    rooms.active=active
+    assert.equal(life.course({book}),false,'the copy in the hands is not theirs to take')
+    life.reading=undefined
+    assert.equal(life.course({book}),book===5?false:undefined)
+    life.reading={id:book===5?2:book}
+    assert.equal(life.course({book}),undefined,'their own guide can go back')
+    life.reading={id:5}
+    assert.deepEqual(term,before)
+    assert.equal(inv.get(copy).place.parent,pack)
+  }
+  rooms.active=davis
+  life.course(shelf).perform()
+  assert.equal(term.owner,undefined)
+  assert.equal(inv.get(copy).place.anchor,'Davis')
 })
 
 test('Davis take-out and Jin study recheck the pack, including during study',()=>{

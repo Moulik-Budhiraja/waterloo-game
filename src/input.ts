@@ -14,6 +14,15 @@ export type Vertical=Readonly<{id:string,variant:'jump'|'grab'|'dive'|'rise',ena
 // Only the pad moves, from -1 to 1 to the right and forward.
 export type Grip=Readonly<{enabled:()=>boolean,refuse?:()=>void,
   input:(e:Readonly<{phase:'down'|'change'|'up'|'cancel',device:string,pointer:string,x?:number,y?:number}>)=>void}>
+// A game played over a surface takes the pointer, the keys and stick that walk, and the jump key.
+// Points run from -1 to 1 to the right and up the canvas. Space and the left button reach it as the primary action.
+export type Desk=Readonly<{
+  point:(x:number,y:number)=>void,
+  // One fresh press of a direction key.
+  step:(x:number,y:number)=>void,
+  axes:(x:number,y:number,dt:number)=>void}>
+const directions:Record<string,readonly [number,number]>={KeyD:[1,0],KeyA:[-1,0],KeyW:[0,1],KeyS:[0,-1],
+  ArrowRight:[1,0],ArrowLeft:[-1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}
 export class Controls {
   blocked=false
   filter?:(e:KeyboardEvent)=>void
@@ -37,6 +46,7 @@ export class Controls {
   cancelPassage?:()=>boolean
   permits(intent:'move'|'run'|'jump'|'look'|'interact'){return !!this.activity&&route(this.activity,intent)}
   keys=new Set<string>()
+  private dropped=new Set<string>()
   input:Input={right:0,forward:0,run:false,jump:false}
   tilt(dx:number,dy:number,width:number){
     const d=Math.max(width*.32,Math.hypot(dx,dy))
@@ -58,6 +68,7 @@ export class Controls {
   suspended=false
   hudFullySuspended=false
   vertical?:Vertical
+  desk?:Desk
   lastInput=-1
   pointerState=()=>"unlocked"
   private release=()=>{}
@@ -113,8 +124,33 @@ export class Controls {
       }
     })
     a.addEventListener('mouseleave',()=>{entered=false})
+    const aim=(e:MouseEvent)=>{
+      const b=a.getBoundingClientRect()
+      this.desk?.point(2*(e.clientX-b.left)/b.width-1,1-2*(e.clientY-b.top)/b.height)
+    }
+    const playing=()=>!!this.desk&&this.focused&&!paused()&&!document.hidden
+    this.bindDesk=desk=>{
+      if(this.desk)throw Error('Desk already bound')
+      // A locked pointer stays free afterwards. The next click takes it back.
+      const was=free||owned||!!pending?.valid
+      if(pending)pending.valid=false
+      if(document.pointerLockElement===a)document.exitPointerLock()
+      this.interrupt([a])
+      this.desk=desk;cursor(true)
+      document.body.classList.toggle('at-table',true)
+      return ()=>{
+        if(this.desk!==desk)return
+        this.desk=undefined
+        document.body.classList.toggle('at-table',false)
+        // Nothing held during the game may move the player after it.
+        for(const key of [...Object.keys(directions),'Space']){this.keys.delete(key);this.dropped.delete(key)}
+        this.interrupt([a,s]);this.padReset?.()
+        cursor(was)
+      }
+    }
     this.relative=(x,y)=>{if(active()&&!free)cam.rotate(x,y)}
     document.addEventListener('mousemove',e=>{
+      if(playing()&&e.target===a&&!(e as MouseEvent & {sourceCapabilities?:{firesTouchEvents:boolean}}).sourceCapabilities?.firesTouchEvents)aim(e)
       if(!active()||free||(!owned&&e.target!==a)||
         (e as MouseEvent & {sourceCapabilities?:{firesTouchEvents:boolean}}).sourceCapabilities?.firesTouchEvents)return
       if(!entered&&!owned){entered=true;return}
@@ -131,6 +167,11 @@ export class Controls {
       try{a.requestPointerLock()?.catch(()=>{if(pending===attempt)reject()})}catch{reject()}
     }
     a.addEventListener('mousedown',e=>{
+      if(!suppress&&playing()&&e.button===0&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
+        aim(e);mouseHeld=true
+        this.arbitration?.edge('primary',true,'Mouse0','mouse')
+        return
+      }
       if(!suppress&&active()&&e.button===2)this.aimHold?.(true)
       if(suppress||!active()||e.button!==0||e.altKey||e.ctrlKey||e.metaKey||(e as MouseEvent & {sourceCapabilities?:{firesTouchEvents:boolean}}).sourceCapabilities?.firesTouchEvents)return
       const reacquire=free
@@ -143,7 +184,11 @@ export class Controls {
     })
     window.addEventListener('mouseup',e=>{
       if(e.button===2)this.aimHold?.(false)
-      if(e.button===0&&mouseHeld){mouseHeld=false;this.arbitration?.edge('primary',false,'Mouse0','mouse')}
+      if(e.button!==0||!mouseHeld)return
+      mouseHeld=false
+      // Letting go away from the surface takes nothing.
+      if(this.desk&&e.target!==a)this.arbitration?.service.cancelControl('primary','mouse','Mouse0','outside')
+      else this.arbitration?.edge('primary',false,'Mouse0','mouse')
     })
     window.addEventListener('focus',()=>{this.focused=true})
     window.addEventListener('pageshow',()=>{this.focused=document.hasFocus?.()??true})
@@ -298,7 +343,14 @@ export class Controls {
       if(!this.focused||e.isComposing||e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable]'))return
       if(['Space','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.code))e.preventDefault()
       if(!e.repeat&&/^Key[WASD]$/.test(e.code)&&!free)lock()
-      if(e.repeat)return
+      if(e.repeat){if(this.dropped.delete(e.code))this.keys.add(e.code);return}
+      const direction=directions[e.code]
+      if(this.desk&&(direction||e.code==='Space')){
+        this.keys.add(e.code)
+        if(direction)this.desk.step(...direction)
+        else this.arbitration?.edge('primary',true,'Space')
+        return
+      }
       if(e.code==='Space'&&this.cancelPassage?.())return
       if(cam.follow&&['KeyX','BracketLeft','BracketRight'].includes(e.code)){
         if(!e.shiftKey&&!e.defaultPrevented&&active()&&!this.keys.has(e.code)){
@@ -323,7 +375,16 @@ export class Controls {
       this.lastInput=performance.now()
     })
     // Release gameplay keys before the UI suppresses a keyup on a newly focused button.
-    window.addEventListener('keyup',e=>{this.keys.delete(e.code);if(e.code==='KeyE')this.arbitration?.edge('interact',false,'KeyE')},true)
+    window.addEventListener('keyup',e=>{
+      this.keys.delete(e.code);this.dropped.delete(e.code)
+      // macOS reports no keyup for a key released while Command is down, so let go of them all with it.
+      const command=e.key==='Meta'
+      if(command)for(const k of this.keys)if(!k.startsWith('Shift')){this.keys.delete(k);this.dropped.add(k)}
+      if(command||e.code==='KeyE')this.arbitration?.edge('interact',false,'KeyE')
+      // A knock held through Command is lifted, not played.
+      if(command&&this.desk)this.arbitration?.service.cancelControl('primary','keyboard','Space','command')
+      if(e.code==='Space')this.arbitration?.edge('primary',false,'Space')
+    },true)
     window.addEventListener('blur',()=>{this.focused=false;this.clear()})
     document.addEventListener('visibilitychange',()=>{if(document.hidden)this.clear()})
     a.onpointerdown=e=>{if(pointer!==-1||paused())return
@@ -332,14 +393,16 @@ export class Controls {
       if(this.suspended)return
       drag=0;start=e.timeStamp
       const b=a.getBoundingClientRect()
-      tap=this.arbitration?.service.tap(2*(e.clientX-b.left)/b.width-1,1-2*(e.clientY-b.top)/b.height,e.pointerType==='touch'?'finger':'pen',String(e.pointerId))
+      if(this.desk)aim(e)
+      else tap=this.arbitration?.service.tap(2*(e.clientX-b.left)/b.width-1,1-2*(e.clientY-b.top)/b.height,e.pointerType==='touch'?'finger':'pen',String(e.pointerId))
       a.focus();a.setPointerCapture(e.pointerId);pointer=e.pointerId;lastX=e.clientX;lastY=e.clientY
     }
     a.onpointermove=e=>{
       if(paused()||e.pointerId!==pointer)return
       const f=e.pointerType==='touch'?1.42:1
       drag+=Math.hypot(e.clientX-lastX,e.clientY-lastY)
-      if(active())cam.rotate((e.clientX-lastX)*f,(e.clientY-lastY)*f,cam.options.touch)
+      if(this.desk)aim(e)
+      else if(active())cam.rotate((e.clientX-lastX)*f,(e.clientY-lastY)*f,cam.options.touch)
       lastX=e.clientX;lastY=e.clientY
     }
     a.onlostpointercapture=a.onpointercancel=e=>{if(e.pointerId===pointer)pointer=-1}
@@ -468,18 +531,21 @@ export class Controls {
   // A vehicle may take the button over the body's own meaning, which returns afterwards.
   readonly bindVertical:(binding:Vertical,over?:boolean)=>()=>void
   readonly bindGrip:(node:HTMLElement,grip:Grip)=>()=>void
+  readonly bindDesk:(desk:Desk)=>()=>void
   private touchJump=false
   private spaceEdge=false
-  clear(){this.touching=false;this.padDeflection=0;this.padReset?.();this.onClear?.();this.input.jumpHeld=false;this.touchJump=this.spaceEdge=this.sprint=false;this.release();this.keys.clear();this.stickX=this.stickY=0;this.input.jump=this.input.run=this.input.explicit=false;this.input.right=this.input.forward=0}
+  clear(){this.touching=false;this.padDeflection=0;this.padReset?.();this.onClear?.();this.input.jumpHeld=false;this.touchJump=this.spaceEdge=this.sprint=false;this.release();this.keys.clear();this.dropped.clear();this.stickX=this.stickY=0;this.input.jump=this.input.run=this.input.explicit=false;this.input.right=this.input.forward=0}
   tick(dt:number,cam:Chase){
     const down=(...k:string[])=>k.some(key=>this.keys.has(key))?1:0
     const look=!cam.follow||!cam.views.active&&cam.camera.aspect>0&&this.permits('look')
     cam.arrows(dt,look?down('ArrowLeft')-down('ArrowRight'):0,look?down('ArrowUp')-down('ArrowDown'):0)
     this.input.jumpHeld=this.touchJump||this.keys.has('Space')
-    const x=down('KeyD')-down('KeyA'),y=down('KeyW')-down('KeyS')
+    const x=this.desk?down('KeyD','ArrowRight')-down('KeyA','ArrowLeft'):down('KeyD')-down('KeyA')
+    const y=this.desk?down('KeyW','ArrowUp')-down('KeyS','ArrowDown'):down('KeyW')-down('KeyS')
     const touch=this.touching||this.stickX||this.stickY
     // Only a focused pad sample may clear the neutral latch set on blur.
     const [sx,sy]=touch?[this.stickX,this.stickY]:this.focused===false?[0,0]:this.pad?.()??[0,0]
+    if(!this.suspended)this.desk?.axes(x+sx,y+sy,dt)
     this.input.right=x+sx
     this.input.forward=y+sy
     // An anchored action can listen for cancellation while walking is disabled.
@@ -500,7 +566,8 @@ export class Controls {
       if(this.sprintToggle||this.sprintPointer===-1)this.sprint=false
     }
     this.spaceEdge=false
-    if(this.hudFullySuspended||!this.permits('jump'))this.input.jump=this.input.jumpHeld=false
+    if(this.desk)this.input.right=this.input.forward=0
+    if(this.desk||this.hudFullySuspended||!this.permits('jump'))this.input.jump=this.input.jumpHeld=false
     return this.input
   }
 }

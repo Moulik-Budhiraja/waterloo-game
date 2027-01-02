@@ -119,7 +119,7 @@ export class Sockets {
     }
     const axis=new Vector3(0,dy,dz).transformDirection(pose)
     const y=sizes[d.body],end=d.half+.02
-    const beam=(.45+2.43*low)/(.45+2.43),rear=Math.min(1,(.727*low+2.41*d.brake)/3.137)
+    const up=d.lamps??1,beam=up*(.45+2.43*low)/(.45+2.43),rear=up*Math.min(1,(.727*low+2.41*d.brake)/3.137)
     const id='id' in d&&typeof d.id==='number'?d.id:'player'
     let car=this.cars.get(d)
     if(!car||car.id!==id)this.cars.set(d,car=mounts(id))

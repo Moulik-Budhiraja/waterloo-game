@@ -53,6 +53,8 @@ export class Crowd {
   detailAt?:(x:number,z:number)=>boolean
   detailResidents?: (remaining:Resident[])=>void
   guidance=new Map<number,Guidance>()
+  /** Residents out on an arranged trip, by resident ID, with the number of the one body they have meanwhile. */
+  readonly errands=new Map<string,number>()
   belongings?:(selected:Resident[])=>void
   residentRole?:(n:number,ns:string,k:string,slot:number)=>void
   residentPatron?:(n:number,building:number,level:number,slot:number,action:string)=>void

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {apply} from '../../queue.mjs'
 import {lane,offers} from '../../t3.mjs'
+import {limit} from '../../policy.mjs'
 import {admission,space,ttl,job,release,writes} from './model.mjs'
 
 const task=(id,more={})=>({id,title:id,instructions:'Fixture',role:'test',...more})
@@ -140,28 +141,28 @@ test('bad, delayed and replayed readings cannot issue or redeem a reservation',(
  }
  assert.equal(gate.claim(hold).length,1)
 })
-test('restore all eight slots, preserve existing deficits, targets and active leases',()=>{
+test('restore every host slot, preserve existing deficits, targets and active leases',()=>{
  const {add,gate,disk,host,running,state,type}=fixture(0)
  for(const set of seed(10))add(set)
  add([task('ignored',{model:'neon'}),task('guest',{pool:'community'})])
  assert.deepEqual(gate.reserve(),[])
- disk.bytes=space(10)
+ disk.bytes=space(limit+2)
  const expected=host('offers')
  const tickets=gate.reserve()
  assert.deepEqual(tickets.map(h=>h.offer),expected)
- assert.deepEqual(tickets.map(h=>type(h.offer.id)).sort(),['audit','audit','expand','expand','expand','new','repair','repair'])
+ assert.deepEqual(tickets.map(h=>type(h.offer.id)).sort(),['audit','audit','audit','expand','expand','expand','new','repair','repair','repair'])
  const fake=structuredClone(tickets[0])
  fake.offer.target.model='different'
  assert.deepEqual(gate.claim(fake),[])
  const active=tickets.map(h=>gate.claim(h)[0])
- assert.equal(running(),8)
+ assert.equal(running(),limit)
  disk.bytes=0
  const leases=structuredClone(state.tasks.filter(t=>t.lease))
  assert.deepEqual(gate.reserve(),[])
  assert.deepEqual(state.tasks.filter(t=>t.lease),leases)
  host('release',active[5])
  assert.deepEqual(gate.reserve(),[])
- disk.bytes=space(8)
+ disk.bytes=space(limit)
  assert.deepEqual(gate.reserve().map(h=>h.offer),host('offers'))
 })
 test('any lane can borrow all idle places and contributors keep their own budget',()=>{
@@ -333,9 +334,9 @@ test('all capacity transitions from zero through eight, in either claim order',(
  }
 })
 
-test('full capacity control: repeatedly taking only the first of eight bypasses the mix',()=>{
+test('full capacity control: repeatedly taking only the first of a full batch bypasses the mix',()=>{
  function firstOnly(allowance){
-  const {gate,add,disk,host,type}=fixture(8)
+  const {gate,add,disk,host,type}=fixture(limit)
   for(const set of seed(40))add(set)
   const counts={expand:0,new:0,audit:0,repair:0}
   for(let i=0;i<20;i++){
@@ -348,6 +349,6 @@ test('full capacity control: repeatedly taking only the first of eight bypasses 
   }
   return counts
  }
- assert.deepEqual(firstOnly(8),{expand:20,new:0,audit:0,repair:0})
+ assert.deepEqual(firstOnly(limit),{expand:20,new:0,audit:0,repair:0})
  assert.deepEqual(firstOnly(1),{expand:7,new:3,audit:5,repair:5})
 })

@@ -222,8 +222,7 @@ export async function loadManifest(date:string){
 export async function loadPlan(m:Manifest,key:string,signal?:AbortSignal){
  const integrity=m.pages[key]
  if(!integrity)throw Error('No ground plan '+key)
- const timeout=AbortSignal.timeout(45000)
- const r=await fetch(base+key+'.bin',{signal:signal?AbortSignal.any([signal,timeout]):timeout,integrity})
+ const r=await fetch(base+key+'.bin',{signal,integrity})
  if(!r.ok)throw Error('Missing surface plan '+key)
  return new Atlas(key,await r.arrayBuffer(),m.splits?.[key])
 }
