@@ -2,7 +2,7 @@ import {Grid,bounds,distSq,inRing,type Ring} from '../../geo.ts'
 import {distance,type Point,type Edge} from './search.ts'
 
 type Wall={a:Point,b:Point,r:number}
-export type Floor={outer:Ring[],holes:Ring[],walls:Wall[],radius:number,edge:Edge}
+export type Floor={outer:Ring[],holes:Ring[],walls:Wall[],radius:number,edge:Edge,step?:number}
 function crosses(a:Point,b:Point,c:Point,d:Point){
  const side=(a:Point,b:Point,c:Point)=>(b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1])
  return side(a,b,c)*side(a,b,d)<0&&side(c,d,a)*side(c,d,b)<0
@@ -14,7 +14,7 @@ export function touches(a:Point,b:Point,w:Wall,r:number){
 }
 // Search lazily when the straight line between two openings hits furniture.
 // Every shortcut is tested as a capsule against the original barrier segments.
-export function detour({edge,outer,holes,walls,radius}:Floor){
+export function detour({edge,outer,holes,walls,radius,step=Math.min(.25,radius)}:Floor){
  const {a,b}=edge,grid=new Grid<Wall>(2)
  for(const ring of [...outer,...holes])ring.forEach((p,i)=>walls.push({a:p,b:ring[(i+1)%ring.length],r:0}))
  for(const w of walls)grid.addBox(w,bounds([w.a,w.b]),w.r+radius)
@@ -27,7 +27,6 @@ export function detour({edge,outer,holes,walls,radius}:Floor){
  if(!inside(a)||!inside(b)||!clear(a,a)||!clear(b,b))return []
  type State={p:Point,x:number,z:number,g:number,f:number,parent?:State}
  const queue:State[]=[{p:a,x:0,z:0,g:0,f:distance(a,b)}],seen=new Set<string>()
- const step=Math.min(.25,radius)
  while(queue.length){
   const u=queue.pop()!,id=u.x+','+u.z
   if(seen.has(id))continue

@@ -1,3 +1,11 @@
+WWS IMAGearedHeadDrillPress
+Work With Sounds / Werstas
+https://commons.wikimedia.org/wiki/File:WWS_IMAGearedHeadDrillPress.ogg
+CC BY 4.0 International https://creativecommons.org/licenses/by/4.0/
+Previous changes — No prior edit described. Model IMA IG 30-8, recorded 4 January 2015.
+Project changes — Mixed to mono, cut to 2.4 seconds of the running press with four short cutting passes laid over it, faded and levelled.
+commons-39552395 → pse-drill-press r1 (assets/things/metalworking-station/drill.mp3)
+
 WalksForGames
 Fantozzi
 https://freesound.org/people/Fantozzi/packs/10338/

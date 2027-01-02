@@ -31,11 +31,16 @@ function coverage(material:Finish){
   if(!map||!material.alphaTest||!map.image?.width)return
   let mask=masks.get(map)
   if(!mask){
-    const {width,height}=map.image,canvas=document.createElement('canvas')
-    canvas.width=width;canvas.height=height
-    const ctx=canvas.getContext('2d')!
-    ctx.drawImage(map.image,0,0)
-    const data=ctx.getImageData(0,0,width,height).data
+    const {width,height}=map.image
+    // A printed texture already has its pixels at hand.
+    let data:ArrayLike<number>|undefined=map instanceof T.DataTexture&&map.format===T.RGBAFormat&&map.type===T.UnsignedByteType?map.image.data!:undefined
+    if(!data){
+      const canvas=document.createElement('canvas')
+      canvas.width=width;canvas.height=height
+      const ctx=canvas.getContext('2d')!
+      ctx.drawImage(map.image,0,0)
+      data=ctx.getImageData(0,0,width,height).data
+    }
     const cut=255*material.alphaTest,alpha=new Uint8Array(Math.ceil(width*height/8))
     for(let i=0;i<width*height;i++)if(data[i*4+3]>=cut)alpha[i>>3]|=1<<(i&7)
     mask={alpha,bits:true,width,height,flip:map.flipY,cut}

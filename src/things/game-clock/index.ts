@@ -6,7 +6,7 @@ export type Request={owner:string,id:string,reason:string,untilMs?:number,durati
 export type Receipt={status:'complete'|'interrupted'|'stale'|'refused'|'failed',old:number,requested:number,reached:number,
   revision:number,crossed:Event[],reasons:string[],durable:boolean,error?:string,owner?:string,id?:string,reason?:string}
 type Pending={id:string,instant:number,kind?:Kind,reason?:string,payload?:unknown}
-type View={now:Civil,read:(owner:string)=>unknown,schedule:(event:Pending)=>void,interrupt:(reason:string)=>void}
+type View={now:Civil,live:boolean,read:(owner:string)=>unknown,schedule:(event:Pending)=>void,interrupt:(reason:string)=>void}
 export interface Participant<T>{
   due?(from:number,to:number):boolean
   snapshot():T
@@ -193,7 +193,7 @@ export function createClock(initial:number,options:{saved?:Saved,checkpoint?:(re
         return freeze(event)
       }
       function view(who:string):View{
-        return {now,read:id=>freeze(structuredClone(drafts.get(id))),
+        return {now,live:tick,read:id=>freeze(structuredClone(drafts.get(id))),
           schedule:e=>{future.push(make(who,e))},interrupt:r=>{if(!r)throw Error('Missing reason');reasons.push(r)}}
       }
       // Split continuous participant work at Toronto midnight and offset transitions.

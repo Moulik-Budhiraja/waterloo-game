@@ -142,8 +142,10 @@ function unpaidRelief(){
  assert.equal(city.data.people[c.customer].pickup.day,c.day)
  c.minute=1079
  assert.ok(shiftPage(city,c).choices.has('Work until 18:00'))
- c.minute=1080
+ // A live last minute would be paid. This wait for relief is skipped to the end.
+ c.minute=1080;c.skipped=true
  run('Take meal break')
+ c.skipped=false
  assert.deepEqual([s().phase,s().minute,s().paid,city.data.cash],['meal',1110,0,99])
  return f
 }
@@ -288,7 +290,8 @@ for(const lee of [true,false])test(`18:30 meal call-out ${lee?'hands over to Lee
  assert.equal(page.text.split('\n')[0],lee?'Lee took over.':'Lee is busy. Pickup is suspended.')
  assert.doesNotMatch(page.text,/14:20/)
  assert.equal(s().paid,240)
- assert.deepEqual(s().receipts,receipts)
+ // Only the till wage learns that its shift was left. The lessons and every amount stay.
+ assert.deepEqual(s().receipts,receipts.map(r=>r.task==='Biryani till'?{...r,missed:true}:r))
  assert.equal(city.data.cash,cash)
 })
 for(const route of ['decline','call out','miss'])test(`natural reserve handoff updates the displayed ${route} reply without rewriting history`,()=>{

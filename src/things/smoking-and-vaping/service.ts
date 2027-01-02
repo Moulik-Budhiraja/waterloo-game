@@ -292,8 +292,21 @@ export function connect(ctx:Context,ledger:Ledger){
     const result=s.action?.update(frame)
     if(result)cancel(token,result)
   }
+  // An answer is asked for again until its day ends, or its pause does if that runs past midnight.
+  // A break somebody took also counts towards the next one's 90 minutes and the day's three. An
+  // overnight shift keeps the day it opened on, so those stay for two days.
+  let swept=''
+  function sweep(date:string,t:number){
+    if(date===swept)return
+    swept=date
+    const old=Object.entries(ledger.windows).filter(([,w])=>w.day<date&&!w.receipt.busy&&w.receipt.deadline<=t&&
+      (w.started===null||w.started<=t-2*1440*minute))
+    for(const [token] of old)delete ledger.windows[token]
+    if(old.length)ctx.checkpoint()
+  }
   function observe(t:number){
     const {date}=clock.at(t)
+    sweep(date,t)
     for(const r of ctx.people.selected){
       if(r.route||r.seat||r.evacuating||r.terrace!==undefined||!r.actor||ctx.people.guidance.has(r.id)||
         !['idle','stand','talk','browse'].includes(r.action))continue

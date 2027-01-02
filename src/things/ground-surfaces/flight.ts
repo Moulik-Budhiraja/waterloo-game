@@ -26,7 +26,7 @@ export function drawGround<T>(terrain:Terrain,camera:T.PerspectiveCamera,draw:()
 
 // Use the same resolved polygons, voids and split curb runs on the long,
 // cloud-covered horizontal leg, including the parts beyond resident terrain.
-export async function paintPlans(ctx:CanvasRenderingContext2D,index:Surfaces,cx:number,cz:number,w:number,h:number){
+export async function paintPlans(ctx:CanvasRenderingContext2D,index:Surfaces,cx:number,cz:number,w:number,h:number,signal?:AbortSignal){
  const m=index.manifest!
  const colours=['','#728d50','#77684e','#bfb9ac','#b4aca1','#67686b','#44717b','#77915b','#6c854a']
  const path=(ring:Ring)=>{
@@ -39,7 +39,7 @@ export async function paintPlans(ctx:CanvasRenderingContext2D,index:Surfaces,cx:
  })
  // Fetch in small batches. Don't accumulate a second resident city.
  for(let i=0;i<queue.length;i+=3){
-  const pages=await Promise.all(queue.slice(i,i+3).map(k=>index.pages.get(k)??loadPlan(m,k)))
+  const pages=await Promise.all(queue.slice(i,i+3).map(k=>index.pages.get(k)??loadPlan(m,k,signal)))
   for(const [j,page] of pages.entries()){
    const [x,z]=queue[i+j].split('_').map(n=>Number(n)*256)
    ctx.save();ctx.beginPath();ctx.rect(x,z,256,256);ctx.clip()

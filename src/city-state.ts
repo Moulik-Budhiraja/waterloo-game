@@ -2,7 +2,7 @@ import {ref,literal,type Reference} from './things/localized-text-system/index.t
 import {alias,cents,label,original,remember,type History,verbatim} from './things/localized-text-system/city.ts'
 import {recover,paymentCheck} from './things/economy/city.ts'
 import {groceryDebits} from './care.ts'
-import {box,issue,steward,type Stock} from './supply.ts'
+import {box,issue,lunchOn,steward,type Stock} from './supply.ts'
 import {account,message,type Account} from './device-market.ts'
 import {Custody,validReceipt,type Receipt} from './custody.ts'
 import type {Product} from './actions.ts'
@@ -19,10 +19,14 @@ export type Item={type:Product,left:number,stolen:boolean,refill?:true,prepared?
 export function unopenedOrder(item?:Item):item is Item{
   return !!item&&!item.prepared&&!item.refill&&!item.stolen&&item.left===portions[item.type]
 }
-export type Memory={riceOrder?:number,pickup?:{day:number,product:string},trust:number,met:boolean,hits:number,relayed?:boolean,lunchReceived?:Product}
+export type Memory={riceOrder?:number,pickup?:{day:number,product:string},trust:number,met:boolean,hits:number,relayed?:boolean,lunchReceived?:Product,lunchDay?:number}
 export type IncidentReceipt={participants?:Record<number,string>,id:string,description:string,fine:number,witnesses:number[],victim?:number}
-export type Save=History & {groceryReceipt?:string,paymentSequence?:number,property?:import("./things/inventory-and-ownership/city.ts").Book,phoneAccount?:import('./things/phone-network-and-numbers/account.ts').Ledger,phoneReceipts?:PhoneReceipt[],incidents?:IncidentReceipt[],residentSerial?:number,clockTransaction?:number,supply?:Stock,learning?:import('./learning.ts').Term,picnic?:import('./picnic.ts').Picnic,lester?:import('./repairs.ts').Incident,health?:import('./recovery.ts').Episode,employment?:import("./shifts.ts").Roster,devices?:Account,custody?:Receipt,pendingReturn?:Receipt,serial?:number,busDuty?:import("./duty.ts").State,fleet?:import("./fleet.ts").State,transitPass?:{owner:string,valid:boolean},cash:number,jobs:number,owed:number,reports:number,people:Record<number,Memory>,work?:Order,item?:Item,keys:string[],taken:string[]}
+export type Save=History & {groceryReceipt?:string,paymentSequence?:number,property?:import("./things/inventory-and-ownership/city.ts").Book,phoneAccount?:import('./things/phone-network-and-numbers/account.ts').Ledger,phoneReceipts?:PhoneReceipt[],incidents?:IncidentReceipt[],residentSerial?:number,clockTransaction?:number,supply?:Stock,learning?:import('./learning.ts').Term,notices?:import('./things/email-and-notices/journal.ts').Journal,picnic?:import('./picnic.ts').Picnic,lester?:import('./repairs.ts').Incident,health?:import('./recovery.ts').Episode,employment?:import("./shifts.ts").Roster,devices?:Account,custody?:Receipt,pendingReturn?:Receipt,serial?:number,busDuty?:import("./duty.ts").State,fleet?:import("./fleet.ts").State,transitPass?:{owner:string,valid:boolean},cash:number,jobs:number,owed:number,reports:number,people:Record<number,Memory>,work?:Order,item?:Item,keys:string[],taken:string[]}
+// Crowd numbers that stand for a named resident.
+export const named=new Map<number,string>()
 export function firstName(id:number){
+  const name=named.get(id)
+  if(name)return name
   if(id===steward)return 'Lin'
   const staff:Record<number,string>={9000000054:'Jas',9000000026:'Lee',9000000001:'Shift lead',9000000018:'Ira',9000000021:'Nell'}
   if(staff[id])return staff[id]
@@ -37,6 +41,7 @@ export class CityState {
   money?:import("./things/economy/city.ts").CityMoney
   legacyCashPayment?:(party:string,reason:string,cost:number,opening:number)=>boolean
   invalidWallet=false
+  today=()=>0
   property?:import("./things/inventory-and-ownership/city.ts").Binding
   custody=new Custody(this)
   data:Save={cash:45,jobs:0,history:[],people:{},keys:[],taken:[],reports:0,owed:0}
@@ -82,9 +87,17 @@ export class CityState {
   fleetTransfer?:(next:import('./fleet.ts').State,apply:()=>boolean)=>boolean
   cycleTransfer?:(apply:()=>boolean)=>boolean
   canSave=()=>true
+  // Why the last save was refused, until one goes through.
+  unsaved?:'conflict'|'failed'
   save():boolean{
-    if(this.property)return this.property.save(()=>this.persist())
-    return this.persist()
+    const ok=this.property?this.property.save(()=>this.persist()):this.persist()
+    this.unsaved=ok?undefined:this.changedElsewhere()?'conflict':'failed'
+    return ok
+  }
+  private changedElsewhere(){
+    try{
+      return !!this.money?.conflict?.()||!!this.lastCity&&(this.store?.getItem(key)??null)!==this.lastCity.text
+    }catch{return false}
   }
   // Care can still be byte-for-byte current after a different tab paid.
   // Include the wallet mirror in case its city write was lost too.
@@ -153,10 +166,11 @@ export class CityState {
     this.residents?.ensure(id)
     return this.data.people[id]??={trust:0,met:false,hits:0}
   }
+  lunch(id:number){return lunchOn(this.data.people[id],this.today())}
   order(customer:Contact,from?:Contact,phone?:PhoneReceipt){
     if(this.data.custody)return false
     const d=this.data
-    if(d.work||from?.id===customer.id||this.remember(customer.id).trust<0||(!from&&(d.reports||d.people[customer.id]?.lunchReceived)))return false
+    if(d.work||from?.id===customer.id||this.remember(customer.id).trust<0||(!from&&(d.reports||this.lunch(customer.id))))return false
     const fee=from?4+Math.round(Math.hypot(from.x-customer.x,from.z-customer.z)/85):8+Math.min(6,d.jobs)
     d.work={serial:d.serial=(d.serial??0)+1,customer,from,fee,kind:from?'message':'lunch',collected:!from}
     if(phone){
@@ -195,7 +209,7 @@ export class CityState {
     if(this.data.custody)return false
     const d=this.data,person=d.people[id]
     return d.item===item&&(this.food&&!item.exchange?this.food.offer(id,item):unopenedOrder(item))&&
-      d.work===work&&work?.customer.id!==id&&!person?.lunchReceived&&(person?.trust??0)>=0
+      d.work===work&&work?.customer.id!==id&&!this.lunch(id)&&(person?.trust??0)>=0
   }
   share(id:number,item:Item,work:Save['work']){
     if(!this.canShare(id,item,work))return false
@@ -207,6 +221,7 @@ export class CityState {
         return true
       }
       person.lunchReceived=item.type
+      person.lunchDay=this.today()
       person.trust++
       this.residents?.line(id,"share")
       delete this.data.item
@@ -250,8 +265,9 @@ export class CityState {
       const sender=w.from&&this.remember(w.from.id),previous=sender&&{...sender}
       let pay=w.fee
       if(w.kind==='lunch'){
-        if(customer.lunchReceived||!unopenedOrder(item))return false
+        if(this.lunch(id)||!unopenedOrder(item))return false
         customer.lunchReceived=item.type
+        customer.lunchDay=this.today()
         pay+=prices[item.type]
         delete d.item
       }
@@ -272,6 +288,8 @@ export class CityState {
       customer.trust=prior.trust
       if('lunchReceived' in prior)customer.lunchReceived=prior.lunchReceived
       else delete customer.lunchReceived
+      if('lunchDay' in prior)customer.lunchDay=prior.lunchDay
+      else delete customer.lunchDay
       if(!hadCustomer)delete d.people[id]
       if(w.from&&sender&&previous){
         if('relayed' in previous)sender.relayed=previous.relayed

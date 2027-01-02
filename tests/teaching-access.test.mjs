@@ -62,7 +62,7 @@ test('all public seats and controls have a usable approach and space for their o
   let seats=0,actions=0
   const misses=[],overlaps=[]
   for(const l of venues)for(const n of storeys(l)){
-    const r=interior(l,n),result=publicUse(r)
+    const r=interior(l,n),result=publicUse(r,.18,1)
     seats+=result.seats
     actions+=result.actions
     if(result.misses.length)misses.push(result)

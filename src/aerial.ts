@@ -90,7 +90,7 @@ export class Aerial {
       g.fillStyle='#6c854a';g.fillRect(0,0,c.width,c.height)
       g.translate(c.width/2,c.height/2);g.scale(c.width/w,c.height/h);g.translate(-cx,-cz)
       g.lineJoin=g.lineCap='round'
-      if(ground.surfaces?.manifest)await paintPlans(g,ground.surfaces,cx,cz,w,h)
+      if(ground.surfaces?.manifest)await paintPlans(g,ground.surfaces,cx,cz,w,h,ground.flight)
       else {
         const colors:Record<string,string>={grass:'#728d50',wood:'#536e48',pitch:'#77915b',parking:'#636568',paved:'#b4aca1',water:'#44717b',garden:'#6a8247'}
         for(const area of mapAreas(data)){

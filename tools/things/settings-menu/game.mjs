@@ -47,6 +47,8 @@ async function start(browser,temp,files,{width=960,height=540,touch=false,ratio=
     return file?r.fulfill({path:file}):r.fulfill({status:404})
   })
   await page.addInitScript(t=>{
+    // Start on bare ground, whatever fell in this world's forecast.
+    localStorage['waterloo.atmosphere.v1']??='{"sky":"Clear"}'
     for(const type of ['webglcontextlost','webglcontextrestored'])window.addEventListener(type,e=>console.log('Graphics context '+type+' '+
       [e.target.id,e.target.width,e.target.height,e.statusMessage,performance.memory?.usedJSHeapSize,Math.round(performance.now())].join(' ')),true)
     // Chrome runs muted. Listen to each audio context where its levels are made.

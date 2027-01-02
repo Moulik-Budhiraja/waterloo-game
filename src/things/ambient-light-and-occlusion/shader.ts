@@ -116,11 +116,12 @@ export function bindMaterial(m:T.Material,values:Uniforms,qa:boolean,air?:Graphi
 }
 // Explicit materials must return to their weather hook after every view.
 // Keep the functions for reuse while the underlying hooks stay the same.
-export function materialBinding(m:T.Material,values:Uniforms,qa:boolean,air?:Graphics["air"]){
+export function materialBinding(m:T.Material&{finishBinding?:unknown},values:Uniforms,qa:boolean,air?:Graphics["air"]){
   const compile=m.onBeforeCompile,key=m.customProgramCacheKey
-  let original:string
+  let original:string,live=false,finish:unknown
   const wrapped:typeof compile=function(s,r){
     compile.call(m,s,r)
+    if(!live)return
     const ground=s.fragmentShader.includes('vec4 groundMask=')
     const rail=roles.get(m)==='rail'
     if(!rail&&!s.fragmentShader.includes('#include <lights_fragment_begin>'))return
@@ -147,7 +148,11 @@ export function materialBinding(m:T.Material,values:Uniforms,qa:boolean,air?:Gra
     s.fragmentShader=sampling+s.fragmentShader.replace('#include <lights_fragment_begin>',`
       #include <lights_fragment_begin>
       vec3 aoPoint=${point};
+#ifdef AMBIENT_FACE
+      vec3 aoFace=AMBIENT_FACE;
+#else
       vec3 aoFace=normalize(cross(dFdx(aoPoint),dFdy(aoPoint)));
+#endif
       vec3 aoNormal=inverseTransformDirection(normal,viewMatrix);
       vec4 aoWeights; vec3 aoLocal; float aoFactor;
       ${m.transparent||tracked.get(m)?.kind==='rooms'?'aoLocal=vec3(0.);aoWeights=vec4(0.);aoFactor=1.;':'irradiance+=ambientChange(aoPoint,aoFace,aoNormal,aoWeights,aoLocal,aoFactor);'}`)
@@ -173,10 +178,15 @@ export function materialBinding(m:T.Material,values:Uniforms,qa:boolean,air?:Gra
       }
       #include <opaque_fragment>`)
   }
-  const cache=()=>(key===T.Material.prototype.customProgramCacheKey?original:key.call(m))+'-ambient-v3-'+(tracked.get(m)?.kind??roles.get(m)??m.type)+(qa?'-qa':'')
+  const cache=()=>(key===T.Material.prototype.customProgramCacheKey?original:key.call(m))+
+    (live?'-ambient-v3-'+(tracked.get(m)?.kind??roles.get(m)??m.type)+(qa?'-qa':''):'')
   function restore(){
+    // Weather may have been hooked on top since. This hook then stays in
+    // the chain and must add nothing, or the next binding declares it all twice.
+    live=false
     if(m.onBeforeCompile===wrapped)m.onBeforeCompile=compile
     if(m.customProgramCacheKey===cache)m.customProgramCacheKey=key
+    if(m.finishBinding===wrapped)m.finishBinding=finish
     m.needsUpdate=true
   }
   return {
@@ -184,7 +194,10 @@ export function materialBinding(m:T.Material,values:Uniforms,qa:boolean,air?:Gra
       return air===current&&compile===m.onBeforeCompile&&key===m.customProgramCacheKey
     },
     attach(){
-      original=key.call(m)
+      original=key.call(m);live=true
+      // A later binding reuses the program from an earlier one. Have the
+      // renderer replace the uniforms, or it samples maps already released.
+      finish=m.finishBinding;m.finishBinding=wrapped
       m.customProgramCacheKey=cache;m.onBeforeCompile=wrapped;m.needsUpdate=true
       return restore
     }

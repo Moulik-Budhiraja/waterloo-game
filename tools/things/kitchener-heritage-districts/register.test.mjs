@@ -55,13 +55,22 @@ test('districts check only their four schedules and refresh once per change batc
  globalThis.location=new URL('https://example.test/')
  t.mock.method(globalThis,'fetch',async url=>new Response(await file(url.split('/').at(-1))))
  const forItem=t.mock.fn(reader.forItem),between=t.mock.method(time,'between')
+ // A tick hands over the events it crossed. Each observed place looks its
+ // week up there, so record those lookups and expect no clock query.
+ const checked=()=>{
+  between.mock.resetCalls()
+  const get=t.mock.method(Map.prototype,'get')
+  try{time.step(60)}finally{get.mock.restore()}
+  assert.equal(between.mock.callCount(),0)
+  return get.mock.calls.map(c=>c.arguments[0]).filter(k=>typeof k==='string'&&k.startsWith('landmark-register/'))
+ }
  const {service}=thing.setup({get:()=>({...reader,forItem}),signal:new AbortController().signal,onCleanup:fn=>cleanup.push(fn)})
  await service.ready()
  assert.equal(forItem.mock.callCount(),1)
- time.step(60)
- assert.equal(between.mock.callCount(),4)
- assert.equal(forItem.mock.callCount(),1)
  const districts=reader.forItem(thing.id).map(p=>p.id)
+ // The four districts keep the same hours and share one registered week.
+ assert.deepEqual(checked(),districts.map(()=>'landmark-register/'+districts[0]+'.0'))
+ assert.equal(forItem.mock.callCount(),1)
  const end=clock+180000
  for(const [i,place] of ['waterloo-public-library-main',...districts].entries()){
    assert.equal(reader.change(place,1,i,{kind:'close',reason:'inspection',place,end}).status,'committed')
@@ -72,8 +81,6 @@ test('districts check only their four schedules and refresh once per change batc
  for(const id of districts)assert.equal(reader.availability(id,'grounds').open,true)
  assert.equal(forItem.mock.callCount(),6)
  stop()
- between.mock.resetCalls()
- time.step(60)
- assert.equal(between.mock.callCount(),0)
+ assert.deepEqual(checked(),[])
  assert.equal(forItem.mock.callCount(),6)
 })

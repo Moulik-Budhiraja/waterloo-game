@@ -36,7 +36,7 @@ export function operations(records:readonly Landmark[],revision:string,check:()=
   const weeks=new Map<string,Schedule>()
   for(const p of records){
     if(!p.zones.length||new Set(p.zones.map(z=>z.portal)).size!==p.zones.length)throw Error('Bad portals')
-    const signature=JSON.stringify([p.hours.week,p.hours.exceptions,p.hours.season])
+    const signature=JSON.stringify([p.hours.week,p.hours.exceptions,p.hours.season,p.hours.holiday,p.hours.yearly])
     const plan=weeks.get(signature)??schedule(clock,p.id,p.hours,cleanup)
     weeks.set(signature,plan)
     plans.set(p.id,{...plan,id:p.id})

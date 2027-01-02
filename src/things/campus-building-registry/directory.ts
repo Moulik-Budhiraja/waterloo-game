@@ -13,7 +13,7 @@ async function digest(data:ArrayBuffer){
  return Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('')
 }
 async function read(transport:Transport,file:string,signal:AbortSignal){
- const response=await transport(base+file,{cache:'no-cache',signal})
+ const response=await transport(base+file,{signal})
  signal.throwIfAborted()
  if(!response.ok)return response.status
  // Content-Length can refer to compressed bytes or be absent. Cap the
@@ -37,7 +37,7 @@ async function read(transport:Transport,file:string,signal:AbortSignal){
  }finally{stream.releaseLock()}
 }
 export async function loadHeader(signal:AbortSignal,transport:Transport=fetch):Promise<Header>{
- const raw=await read(transport,'release.json',AbortSignal.any([signal,AbortSignal.timeout(45000)]))
+ const raw=await read(transport,'release.json',signal)
  if(typeof raw==='number')throw Error('Campus release HTTP '+raw)
  const {header,digest:expected}=JSON.parse(decoder.decode(raw))
  if(header.version!==1||!valid(header.release)||!valid(header.places)||!valid(header.entrances)||

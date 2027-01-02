@@ -1,4 +1,6 @@
+import {emailMessages} from '../email-and-notices/messages.ts'
 import {laserMessages} from '../laser-cutting-and-cnc/messages.ts'
+import {metalworkingMessages} from '../metalworking-station/messages.ts'
 import {bodyMessages} from '../hud-core-readouts/messages.ts'
 import {touchMessages} from '../touch-hud-layout/messages.ts'
 import {settingsMessages} from '../settings-menu/messages.ts'
@@ -7,8 +9,11 @@ import {workbenchMessages} from '../crafting-interface/messages.ts'
 import {craftingMessages} from '../crafting-system/messages.ts'
 import {materialMessages} from '../crafting-materials/messages.ts'
 import {sportsMessages} from '../sports-rules/messages.ts'
+import {athleticsMessages} from '../warriors-athletics-schedule/messages.ts'
 import {traitMessages} from '../personality-traits/messages.ts'
 import {moodMessages} from '../moods-and-emotions/messages.ts'
+import {datingMessages} from '../dating-and-romance/messages.ts'
+import {gameMessages} from '../tabletop-minigames/messages.ts'
 import type {Profile} from './formats.ts'
 
 export type Channel='interface'|'speech'|'sound'|'display'|'help'
@@ -101,7 +106,11 @@ export const messages=[
   ...materialMessages,
   ...traitMessages,
   ...moodMessages,
+  ...datingMessages,
   ...sportsMessages,
+  ...athleticsMessages,
+  ...gameMessages,
+  ...emailMessages,
   message('crafting-system.printer.quote','Printer material, inserts, cost and supports',
     {name:'literal',grams:'count',price:'cents',polymer:['pla','petg','reclaimed'],inserts:['with','without'],support:['one','none']},
     printerQuote('reclaimed',' + 20 g inserts','no supports'),printerQuote('recyclé',' + inserts 20 g','sans support')),
@@ -132,6 +141,7 @@ export const messages=[
     'Select {name} · {method} · {seconds} s · Q{quality} · {risk}%',
     'Sélectionner {name} · {method} · {seconds} s · Q{quality} · {risk} %'),
   ...laserMessages,
+  ...metalworkingMessages,
   message('jump-and-landing.notice.injury','Fall injury and remaining health',{leg:['leftLeg','rightLeg'],loss:'count',hp:'count'},
     {select:'leg',branches:{leftLeg:'Left leg · −{loss} HP · {hp} HP left',rightLeg:'Right leg · −{loss} HP · {hp} HP left'}},
     {select:'leg',branches:{leftLeg:'Jambe gauche · −{loss} PV · {hp} PV restants',rightLeg:'Jambe droite · −{loss} PV · {hp} PV restants'}}),
@@ -605,6 +615,10 @@ export const messages=[
   message("shifts.button.wait-10-minutes","shifts · button",{},"Wait 10 minutes",null),
   message("shifts.button.wait-for-next-class","shifts · button",{},"Wait for next class",null),
   message("shifts.button.wait-one-week","shifts · button",{},"Wait one week",null),
+  message("shifts.button.wait-days","shifts · button",{"count":"count"},
+    {select:"count",branches:{one:"Wait {count} day",other:"Wait {count} days"}},
+    {select:"count",branches:{one:"Attendre {count} jour",many:"Attendre {count} jours",other:"Attendre {count} jours"}}),
+  message("shifts.button.quit","shifts · button",{},"Quit the job","Démissionner"),
   message("shifts.button.wait-until-11-00","shifts · button",{},"Wait until 11:00",null),
   message("shifts.button.wait-until-14-00","shifts · button",{},"Wait until 14:00",null),
   message("shifts.button.wait-until-14-20","shifts · button",{},"Wait until 14:20",null),
@@ -636,6 +650,14 @@ export const messages=[
   message("shifts.response.shift-complete-count-3-on-time","shifts · response",{"count":"count"}," · Shift complete · {count}/3 on time",null),
   message("shifts.response.task-earned-amount","shifts · response",{"task":"literal","amount":"cents"},"{task} · Earned {amount}",null),
   message("shifts.response.the-lead-covered-your-30-minute-unpaid-break","shifts · response",{},"The lead covered your 30-minute unpaid break.",null),
+  message("shifts.response.earned-amount-before-break","shifts · response",{"amount":"cents"},"Earned {amount}. The lead covered your 30-minute unpaid break.","Salaire versé : {amount}. Votre pause non payée de 30 minutes a été couverte."),
+  message("shifts.response.earned-for-minutes-worked","shifts · response",{"amount":"cents"}," You earned {amount}."," Vous avez gagné {amount}."),
+  message("shifts.response.customer-refused","shifts · response",{"name":"literal","next":["waiting","none"]},
+    {select:"next",branches:{waiting:"{name} doesn’t trust you and won’t order. Ask the next customer.",none:"{name} doesn’t trust you and won’t order. Nobody else is waiting."}},
+    {select:"next",branches:{waiting:"{name} ne vous fait pas confiance et refuse de commander. Servez la personne suivante.",none:"{name} ne vous fait pas confiance et refuse de commander. Personne d’autre n’attend."}}),
+  message("shifts.response.quit","shifts · response",{},"You quit the job. You can apply again any time.","Vous avez quitté votre emploi. Vous pouvez postuler de nouveau quand vous voulez."),
+  message("shifts.response.welcome-back","shifts · response",{},"Welcome back. Your finished lessons still count.","Bon retour parmi nous. Vos leçons terminées comptent toujours."),
+  message("shifts.panel.wages-late","shifts · panel",{},"Wage payment failed. It will be tried again.","Le versement du salaire a échoué. Il sera tenté de nouveau."),
   message("shifts.response.dismissed","shifts · response · dismissed",{},"Two missed shifts. Your job ended. Reapply in a week.",null),
   message("shifts.response.value-biryani-please","shifts · response",{"value":"literal"},"{value} biryani, please.",null),
   message("shifts.response.we-need-someone-through-closing-handoff","shifts · response",{},"We need someone through closing handoff.",null),
@@ -1013,6 +1035,8 @@ export const messages=[
   message("connections.history.cancelled-job","connections · history",{},"Cancelled job","Travail annulé"),
   message("connections.notice.retrieve-backpack-for-take","connections · notice",{},"Pick up your backpack to take food without paying.","Ramassez votre sac à dos pour prendre de la nourriture sans payer."),
   message("connections.notice.retrieve-backpack-for-keys","connections · notice",{},"Pick up your backpack to use the car keys.","Ramassez votre sac à dos pour utiliser les clés de la voiture."),
+  message("connections.notice.backpack-full-for-keys","connections · notice",{},"Your backpack is full. Make room for the car keys.","Votre sac à dos est plein. Faites de la place pour les clés de la voiture."),
+  message("connections.notice.backpack-full-for-order","connections · notice",{},"Your backpack is full. Make room for the order.","Votre sac à dos est plein. Faites de la place pour la commande."),
   message("connections.notice.car-access-costs-12","connections · notice",{},"Car access costs $12",null),
   message("connections.notice.delivery-payment-failed","connections · notice",{},"Payment failed. Try the delivery again.","Le paiement a échoué. Réessayez la livraison."),
   message("connections.notice.dropped-satchel","connections · notice",{},"Dropped satchel",null),
@@ -1030,6 +1054,8 @@ export const messages=[
   message("connections.notice.step-closer-and-check-your-order","connections · notice",{},"Step closer and check your order.",null),
   message("connections.notice.step-closer-to-hand-over-the-order","connections · notice",{},"Step closer to hand over the order.",null),
   message("connections.notice.throw-failed","connections · notice",{},"Couldn’t throw. Try again from another spot.","Lancer impossible. Réessayez depuis un autre endroit."),
+  message("connections.notice.save-conflict","Saving stopped",{},"Progress isn’t being saved. This game is open in another tab. Reload to continue.","La partie n’est plus sauvegardée. Elle est ouverte dans un autre onglet. Rechargez la page pour continuer."),
+  message("connections.notice.save-failed","Saving stopped",{},"Progress isn’t being saved. Keep this tab open and check browser storage.","La partie n’est plus sauvegardée. Gardez cet onglet ouvert et vérifiez le stockage du navigateur."),
   message("connections.notice.stop-where-there-is-room-by-a-door","connections · notice",{},"Stop where there is room by a door",null),
   message("connections.notice.your-bag-is-full-open-your-phone","connections · notice",{},"Your bag is full. Open your phone.","Votre sac est plein. Ouvrez le téléphone."),
   message("connections.page.calling-customer","connections · page",{},"Calling customer","Appel au client"),
@@ -1144,6 +1170,7 @@ export const messages=[
   message("main.notice.return-lead-before-travel","main · notice",{},"Wait until Mina has the leash back before travelling.","Attendez que Mina ait repris la laisse avant de partir."),
   message("main.notice.set-the-books-down-before-fast-travel","main · notice",{},"Before fast travel, return the books to Nora or deliver them to Ivo’s porch.","Avant le déplacement rapide, rapportez les livres à Nora ou déposez-les sur le perron d’Ivo."),
   message("main.notice.stow-food-before-travel","main · notice",{},"Make room in your bag or set down your food or drink before travelling.","Avant de partir, faites de la place dans votre sac ou posez votre nourriture ou votre boisson."),
+  message("main.notice.travel-while-moving","main · notice",{},"You can’t fast travel while moving. Wait for the next stop or pull over, then open the map again.","Déplacement rapide impossible en mouvement. Attendez le prochain arrêt ou arrêtez-vous, puis rouvrez la carte."),
   message("main.notice.travel-unavailable-try-again","main · notice",{},"Travel unavailable. Try again.","Déplacement indisponible. Réessayez."),
   message("math-community.counter.order-a-math-c-d-coffee","math-community · counter",{},"Order a Math C&D coffee",null),
   message('messaging-backend.choice.accept','Accept a plan',{},'Accept invitation','Accepter l’invitation'),
@@ -1253,6 +1280,7 @@ export const messages=[
   message("recovery.history.attended-health-services","recovery · history",{},"Attended Health Services",null),
   message("recovery.history.back-to-ordinary-activity","recovery · history",{},"Back to ordinary activity",null),
   message("recovery.notice.appointment-missed-rebook-from-recovery","recovery · notice",{},"Appointment missed · Rebook from Recovery",null),
+  message("recovery.notice.appointment-not-completed","recovery · notice",{},"Appointment not completed · Finish what you’re doing, then try again","Rendez-vous non terminé · Terminez ce que vous faites, puis réessayez"),
   message("recovery.notice.getting-tired-slow-down-to-catch-your-breat","recovery · notice",{},"Getting tired · Slow down to catch your breath",null),
   message("recovery.notice.health-services-reception-closed","recovery · notice",{},"Health Services · Reception closed",null),
   message("recovery.notice.health-services-take-a-number-at-reception","recovery · notice",{},"Health Services · Take a number at reception",null),
@@ -1260,6 +1288,7 @@ export const messages=[
   message("recovery.notice.light-activity-walk-10-m","recovery · notice",{},"Light activity · Cover 10 m",null),
   message("recovery.notice.mkv-home-with-a-friend","recovery · notice",{},"MKV · Home with a friend",null),
   message("recovery.notice.ready-to-run-again","recovery · notice",{},"Ready to run again",null),
+  message("recovery.notice.rest-complete-not-healed","recovery · notice",{},"Rest complete · Not fully healed","Repos terminé · Guérison incomplète"),
   message("recovery.notice.ride-unavailable-rest-here-or-try-again","recovery · notice",{},"Ride unavailable · Rest here or try again",null),
   message("recovery.notice.short-walk-complete-phone-recovery","recovery · notice",{},"10 m complete · Phone → Recovery",null),
   message("recovery.notice.walking-slowly-phone-recovery","recovery · notice",{},"Walking slowly · Phone → Recovery",null),
@@ -1578,6 +1607,7 @@ export const messages=[
   message('map.location.lester','Street',{},'Lester Street','Rue Lester'),
   message('map.location.station','Train stop',{name:'literal'},'{name} Station','Station {name}'),
   message('map.location.train','Train destination',{name:'literal'},'ION   •   {name}','ION   •   {name}'),
+  message('map.location.last','Train sign at the last stop; two short lines on a phone',{},'ION   •   Last stop · Exit here','ION   •   Terminus · Descendre ici'),
   message('map.trip.declined','Transfer',{time:'literal'},'{time} · Pass declined','{time} · Laissez-passer refusé'),
   message('map.trip.hold','Transfer',{time:'literal',stop:'literal'},'{time} · Hold · {stop}','{time} · Attente · {stop}'),
   message('map.trip.fairway','Transfer train number',{time:'literal'},'{time} · Fairway · 6004','{time} · Fairway · 6004'),
@@ -1780,6 +1810,7 @@ export const messages=[
   message('cycle.status.first','Cycle feedback',{},'Let Maya off first','Laissez d’abord descendre Maya'),
   message('cycle.status.rental','Cycle feedback',{},'Rental unavailable','Location indisponible'),
   message('cycle.status.rental-debt','Rental refused',{debt:'cents'},'Rental unavailable: {debt} outstanding','Location indisponible : solde dû de {debt}'),
+  message('cycle.status.debt-paid','Rental debt paid',{debt:'cents'},'Paid the {debt} you owed. You can rent again.','Solde de {debt} réglé. Vous pouvez louer de nouveau.'),
   message('cycle.status.returned-short','Rental returned with a balance',{paid:'cents',debt:'cents'},'Returned: paid {paid}, {debt} outstanding','Retour : montant payé {paid}, solde dû {debt}'),
   message('cycle.status.declined','Cycle feedback',{},'Sale declined','Vente refusée'),
   message('cycle.status.grip','Cycle feedback',{},'Move beside the right grip','Placez-vous à côté de la poignée droite'),
@@ -1893,6 +1924,7 @@ export const messages=[
   message('shell.play.map','Map button',{},'Open campus map','Ouvrir la carte du campus'),
   message('shell.play.map-tip','Map shortcut',{},'Open campus map (M)','Ouvrir la carte du campus (M)'),
   message('shell.play.jump','Jump button and hint',{},'Jump','Sauter'),
+  message('shell.play.waiting','Connection lost or slow',{},'Waiting for the connection','En attente de la connexion'),
   message('shell.play.boundary','World edge warning',{},'Campus boundary','Limite du campus'),
   message('shell.play.dialog','Default dialog heading',{},'City interactions','Interactions en ville'),
   message('shell.help.move','Movement hint',{},'Move','Se déplacer'),
