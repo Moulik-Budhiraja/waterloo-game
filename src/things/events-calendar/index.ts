@@ -28,10 +28,33 @@ function matches(r:Session,f:Filter,t:number){
 }
 function index(){
   const rows=new Map<string,Session>(),years=new Set<number>()
+  // A wait reads several ranges for each boundary it crosses. Keep the rows by
+  // start, each with the latest release so far, so that a range visits its own
+  // days and not every season.
+  let sorted:{row:Session,start:number,latest:number}[]|undefined
+  function range(from:number,until:number){
+    if(!sorted){
+      let latest=-Infinity
+      sorted=[...rows.values()].map(row=>({row,start:Math.min(row.setup,row.open-3600000),latest})).sort((a,b)=>a.start-b.start)
+      for(const e of sorted)e.latest=latest=Math.max(latest,e.row.release)
+    }
+    let first=0,end=sorted.length
+    while(first<end){
+      const mid=Math.floor((first+end)/2)
+      if(sorted[mid].latest<from)first=mid+1
+      else end=mid
+    }
+    const found:Session[]=[]
+    for(let i=first;i<sorted.length&&sorted[i].start<=until;i++){
+      const {row}=sorted[i]
+      if(!row.cancelled&&row.release>=from)found.push(row)
+    }
+    return found
+  }
   function load(year:number){
     if(years.has(year))return
     for(const row of edition(year))rows.set(row.id,row)
-    years.add(year)
+    years.add(year);sorted=undefined
   }
   function get(id:string){
     if(typeof id!=='string')return null
@@ -43,9 +66,10 @@ function index(){
       !b.rows.length||new Set(b.rows.map(c=>c.id)).size!==b.rows.length)throw Error('Invalid registration')
     const changes=b.rows.map(c=>amend(get(c.id)!,c,b.instant))
     for(const r of changes)rows.set(r.id,r)
+    sorted=undefined
     return changes
   }
-  return {get,load,rows,apply}
+  return {get,load,rows,apply,range}
 }
 function rebuild(s:Saved){
   const data=index(),serial=new Map<string,number>(),seen=new Set<string>()
@@ -120,7 +144,7 @@ export function createCalendar(clock:GameClock,saved?:Saved,checkpoint=()=>{},se
   function range(from:number,until:number){
     integer(from);integer(until,from,max)
     for(let y=clock.at(from).year;y<=clock.at(until).year;y++)data.load(y)
-    return [...data.rows.values()].filter(r=>!r.cancelled&&r.release>=from&&Math.min(r.setup,r.open-3600000)<=until)
+    return data.range(from,until)
   }
   function list(from:number,until:number,filter:Filter={}){
     return freeze(range(from,until).filter(r=>!cancelled(r)&&from<until&&r.open<until&&r.close>from&&

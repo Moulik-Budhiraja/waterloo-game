@@ -314,7 +314,7 @@ export function createClock(initial:number,options:{saved?:Saved,checkpoint?:(re
     return null
   }
   return {now:()=>current,at,resolve,serviceInstant,boundary,nextOccurrence,calendar:book.calendar,
-    registerCalendar,registerSchedule,step,save,get revision(){return revision},
+    registerCalendar,registerSchedule,step,save,get revision(){return revision},get transaction(){return transaction},
     participate:<T>(owner:string,p:Participant<T>)=>install(participants,name(owner),p),
     subscribe:(owner:string,fn:(message:Event|Receipt)=>void)=>install(listeners,name(owner),fn,()=>{}),
     active:(q:string,t=current.instant)=>lookup(q).active(t),next:(q:string,t=current.instant)=>lookup(q).next(t),
