@@ -8,13 +8,16 @@ import {storeys} from '../../src/levels.ts'
 import {actions,rowRoutes} from '../../tests/activity.mjs'
 
 const round=n=>+n.toFixed(3)
-export function publicUse(r,step=.18){
+export function publicUse(r,step=.18,limit=Infinity){
   const points=actions(r)
   const detail=q=>{
     const {x,y,z,seat,label}=q.point
     return {kind:seat!==undefined?'Seat':label,at:r.toRoom([x,z]).map(round),height:round(y-r.y)}
   }
-  const routes=points.length?rowRoutes(r,points,step):[]
+  let routes=points.length?rowRoutes(r,points,step,limit):[]
+  // Lateral moves start from the middle position, which a limit changes.
+  // Confirm any miss with the full search.
+  if(limit<Infinity&&routes.some(q=>!q.positions.length))routes=rowRoutes(r,points,step)
   // An oblique doorway can be wider than the player but fall between
   // samples. Retry the full connected route, including adjacent seats.
   let refined=0
